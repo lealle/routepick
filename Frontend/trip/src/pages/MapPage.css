@@ -1,0 +1,598 @@
+/* ============================
+   전체 레이아웃
+============================ */
+.mappage-container {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ============================
+   왼쪽 사이드바
+============================ */
+.sidebar {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  color: black;
+  z-index: 10;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+}
+
+/* 탭 버튼 영역 */
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid #ddd;
+}
+
+/* 탭 버튼 공통 */
+.tab-btn {
+  flex: 1;
+  padding: 15px;
+  background: #f5f5f5;
+  color: black;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* 활성 탭 */
+.tab-btn.active {
+  background: white;
+  border-bottom: 3px solid #2196f3;
+}
+
+/* ============================
+   검색 탭
+============================ */
+.search-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow-y: hidden;
+}
+
+.search-tip {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 10px;
+}
+
+/* 맛집 / 관광 버튼 묶음 */
+.search-buttons {
+  display: flex;
+  margin-bottom: 15px;
+}
+
+/* 검색 결과 박스 */
+.search-results-box {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* 검색 결과 없음 메시지 */
+.search-empty {
+  text-align: center;
+  color: #999;
+  margin-top: 50px;
+}
+
+/* 검색 결과 리스트 */
+.search-results-list {
+  list-style: none;
+  padding: 0;
+}
+
+/* 개별 검색 아이템 */
+.search-item {
+  padding: 15px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.search-item-title {
+  font-weight: bold;
+  font-size: 16px;
+  color: black;
+}
+
+.search-item-sub {
+  font-size: 13px;
+  color: #666;
+}
+
+/* 담기 버튼 */
+.btn-add {
+  background: #e3f2fd;
+  color: #1976d2;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* ============================
+   일정 탭
+============================ */
+.itinerary-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0;
+  overflow-y: hidden;
+}
+
+/* 일정 목록 스크롤 영역 */
+.itinerary-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px;
+}
+
+/* 일정 없음 */
+.itinerary-empty {
+  text-align: center;
+  color: #999;
+  margin-top: 50px;
+}
+
+/* 3일 코스 최적화 버튼 */
+.btn-optimize {
+  width: auto;
+  margin: 10px 20px 0 20px;
+  padding: 15px;
+  background: #2196f3;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+/* 다시 편집하기 버튼 */
+.btn-edit {
+  width: auto;
+  margin: 10px 20px 0 20px;
+  padding: 15px;
+  background: #757575;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+/* ============================
+   지도 영역
+============================ */
+.map-container {
+  flex: 1;
+  position: relative;
+}
+
+/* ============================
+   "여기에서 다시 찾기" 버튼
+============================ */
+.reSearch-btn-box {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+}
+
+.reSearch-btn {
+  padding: 10px 20px;
+  background: white;
+  color: #333;
+  border: none;
+  border-radius: 20px;
+  font-weight: bold;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.searchbox-overlay {
+  position:fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;  /* 최상위에 위치 해야함 */
+  width: 350px;
+}
+
+/* test */
+.test-tab {
+  display: flex;        /* flex 컨테이너로 변경 */
+  flex-direction: row;  /* 가로 정렬 (기본값이라 생략 가능) */
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 최적화 이후 Day 섹션 */
+.day-box {
+  margin-bottom: 24px;
+}
+
+/* Day 헤더 */
+.day-header {
+  padding: 12px 4px;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 12px;
+}
+
+/* Day 제목 */
+.day-title {
+  font-size: 22px;         /* 크기 약간 키움 */
+  font-weight: 800;         /* 아주 두껍게 */
+  color: #1a1a1a;
+  padding-left: 12px;       /* 선과 글자 사이 간격 */
+  border-left: 5px solid #ff8c00; /* 주황색 포인트 바 */
+  margin: 30px 0 15px 0;    /* 위아래 여백으로 구분감 확실히 */
+  display: flex;
+  align-items: center;
+  letter-spacing: -0.5px;
+}
+
+/* ✅ (추가) 사이드바 + 옆 패널을 가로로 배치 */
+.sidebar-container {
+  display: flex;
+  flex: 0 0 auto;
+  height: 100%;
+}
+
+/* =========================
+   주변 추천 맛집 패널 (핵심 수정)
+========================= */
+.nearby-panel {
+  /* 너비 설정 (320px) */
+  width: 370px;
+  background: white;
+  
+  /* 왼쪽 선 */
+  border-left: 1px solid #ddd;
+  
+  /* 오른쪽 선을 '실선'으로 강제 지정 (이게 있어야 일직선이 됩니다) */
+  border-right: none;
+  
+  /* 그림자는 보조 역할로 유지 */
+  box-shadow: 5px 0 15px rgba(0, 0, 0, 0.1);
+  
+  /* 지도보다 위에 뜨게 설정 */
+  position: relative;
+  z-index: 50; 
+  
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* 주변 추천 맛집 내용 컨테이너 (중복 제거 및 통합) */
+.nearby-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  
+  /* 상단 패딩을 주어 헤더 위치 조정 */
+  padding: 20px 0 0 0;
+  
+  overflow-y: hidden;
+  border: none;
+}
+
+/* 주변 추천 맛집 탭 헤더 */
+.nearby-tabs {
+  display: flex;
+  align-items: center;
+  background: #f5f5f5;
+  height: 52px;
+  position: relative;
+  padding-right: 48px; 
+  
+  border-bottom: 1px solid #ddd; /* 하단 선 추가 */
+}
+
+/* 제목 탭 (글자 크기 키움) */
+.nearby-tab-btn {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  padding: 15px;
+  background: white;
+  border: none;
+  border-bottom: 3px solid white;
+  
+  font-weight: bold;
+  font-size: 20px; /* 요청하신대로 글자 크기 확대 */
+  text-align: left;
+}
+
+/* 닫기 버튼 */
+.nearby-close-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  
+  /* 크기 설정 (클릭하기 편하게 큼직하게) */
+  width: 48px;
+  height: 100%; /* 헤더 높이만큼 꽉 채움 */
+  
+  border: none;
+  background: transparent;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: #666;
+  
+  /* X 글자 중앙 정렬 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+
+/* 헤더 = Day 헤더 느낌 */
+.nearby-header {
+  padding: 12px 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nearby-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #000;
+}
+
+.nearby-close {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* 스크롤 영역 = itinerary-scroll (패딩 정리) */
+.nearby-scroll {
+  flex: 1;
+  overflow-y: auto; /* 스크롤바 생성 위치 */
+  
+  /* 상단 0, 좌우하단 20px -> 내용물은 여백 유지하되 스크롤바는 끝까지 */
+  padding: 0 20px 20px 20px;
+}
+
+.nearby-empty {
+  text-align: center;
+  color: #999;
+  margin-top: 40px;
+}
+
+/* =========================
+   저장하기 드롭다운
+========================= */
+.save-dropdown-wrapper {
+  position: relative;
+  display: flex;
+  width: auto;
+  margin: 10px 20px 0 20px;
+  margin-top: 10px;
+}
+
+.btn-save-main {
+  text-decoration: none; 
+  display: flex;
+  flex: 1;
+  padding: 15px;
+  background: #2196f3;
+  color: white;
+  border: none;
+  border-radius: 8px 0 0 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-save-toggle {
+  width: 48px;
+  background: #1976d2;
+  color: white;
+  border: none;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* 드롭다운 메뉴 */
+.save-dropdown-menu {
+  position: absolute;
+  bottom: 55px;
+  right: 0;
+  width: 180px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 100;
+}
+
+.save-dropdown-item {
+  padding: 12px 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.save-dropdown-item:hover {
+  background: #f5f5f5;
+}
+
+/* =========================
+   주변 추천 맛집 탭 헤더
+========================= */
+.nearby-tabs {
+  display: flex;
+  align-items: center;
+  background: #f5f5f5;
+  height: 52px;
+  position: relative;
+  padding-right: 48px;
+  border-bottom: none;
+}
+
+/* 제목 탭 */
+.nearby-tab-btn {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  padding: 15px;
+  background: white;
+  border: none;
+  border-bottom: 3px solid white; /* 이것만 사용 */
+  font-weight: bold;
+  font-size: 17px;
+  text-align: left;
+}
+
+/* 닫기 버튼 */
+.nearby-close-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  font-size: 1.2rem;  
+  color: #333;     
+   
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 기존 nearby-tab은 content 영역으로만 사용 */
+.nearby-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0 0 0;
+  overflow-y: hidden;
+  border: none;
+}
+
+/* ============================================================
+   👇 [추가] 1. 삭제 버튼(X) 크기 축소
+============================================================ */
+/* 일정 리스트 내부에 있는 버튼(주로 삭제 버튼)을 타겟팅합니다. */
+.itinerary-scroll button {
+  /* 버튼 크기를 작고 정사각형으로 강제 고정 */
+  width: 24px !important;
+  height: 24px !important;
+  
+  /* 내부 여백 제거 (이게 없으면 버튼이 커집니다) */
+  padding: 0 !important;
+  
+  /* 글자(X) 크기 및 정렬 */
+  font-size: 12px !important;
+  line-height: 1 !important;
+  
+  /* Bootstrap 등 기본 스타일 덮어쓰기 */
+  min-width: auto !important;
+  border-radius: 4px !important;
+  
+  /* 중앙 정렬 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================
+   👇 [추가] 2. 사이드바 접기/펼치기 애니메이션 & 버튼
+============================================================ */
+
+/* 2-1. 사이드바 컨테이너 애니메이션 설정 */
+.sidebar-container {
+  display: flex;
+  flex: 0 0 auto;
+  height: 100%;
+  
+  /* 너비와 투명도가 부드럽게 변하도록 설정 */
+  transition: width 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+  overflow: hidden; /* 닫힐 때 내부 내용 숨김 */
+}
+
+/* 2-2. 닫혔을 때 스타일 (React에서 className="closed"를 줄 때) */
+.sidebar-container.closed {
+  width: 0 !important;      /* 너비를 0으로 줄임 */
+  opacity: 0;               /* 투명하게 */
+  transform: translateX(-20px); /* 살짝 왼쪽으로 이동하는 느낌 */
+}
+
+/* 2-3. 열렸을 때 스타일 (React에서 className="open"를 줄 때) */
+.sidebar-container.open {
+  opacity: 1;
+  transform: translateX(0);
+  /* width는 내부 컨텐츠(sidebar + panel)에 맞춰 자동 조절 */
+}
+
+/* 2-4. 토글 버튼 (◀ ▶) 스타일 */
+.sidebar-toggle-btn {
+  /* 위치: 사이드바 바로 옆, 수직 중앙 */
+  position: relative;
+  z-index: 100; /* 지도보다 위에 */
+  
+  /* 세로 중앙 정렬 */
+  margin-top: auto;
+  margin-bottom: auto;
+  
+  /* 박스 스타일 제거 (배경, 테두리, 그림자) */
+  background: transparent; /* 배경 투명 */
+  border: none;            /* 테두리 없음 */
+  box-shadow: none;        /* 그림자 없음 */
+  border-radius: 0;
+  
+  /* 클릭 영역 확보 */
+  width: 24px; 
+  height: 40px;
+  padding: 0;    /* 여백 제거 */
+  
+  /* 화살표 아이콘 스타일 강화 */
+  color: #444;        /* 진한 회색 */
+  font-size: 18px;    /* 화살표 크기 키움 */
+  font-weight: bold;  /* 굵게 */
+  cursor: pointer;
+  line-height: 1;     /* 수직 정렬 보정 */
+  
+  /* 중앙 정렬 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+  /* 부드러운 호버 효과를 위한 트랜지션 */
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+/* 마우스를 올렸을 때 효과 */
+.sidebar-toggle-btn:hover {
+  color: #000;             /* 완전 검정색으로 변경 */
+  transform: scale(1.2);   /* 1.2배 살짝 커짐 */
+  background: transparent; /* 배경색 변경 없음 */
+}
+
+/* 닫혔을 때 색상 변경 (선택 사항 - 필요 없으면 지워도 됨) */
+.sidebar-container.closed + .sidebar-toggle-btn {
+  color: #2196f3; /* 닫혔을 땐 파란색 화살표 */
+}

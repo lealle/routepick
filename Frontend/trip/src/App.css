@@ -1,0 +1,21 @@
+/* --- Global Styles: 전역 기본 설정만 유지 --- */
+
+/* 박스 모델을 border-box로 설정하여 레이아웃 계산을 쉽게 합니다. */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* 링크 기본 스타일 */
+a {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* 버튼, 입력 필드 등 기본 요소 초기화 (필요시 추가) */
+button {
+    cursor: pointer;
+    border: none;
+}

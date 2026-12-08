@@ -1,0 +1,161 @@
+/* components/FoodSidebar.css */
+
+.food-sidebar {
+  /* MapPage의 nearby-panel과 동일한 너비(370px) */
+  width: 370px;
+  height: 100%;
+  
+  background: #ffffff;
+  
+  /* 왼쪽 선 (사이드바와 경계) */
+  border-left: 1px solid #ddd;
+  
+  /* 선 제거 */
+  border-right: none;
+  
+  /* 그림자 효과 (nearby-panel과 통일) */
+  box-shadow: 5px 0 15px rgba(0, 0, 0, 0.1);
+  
+  /* 지도보다 위에 뜨게 설정 */
+  position: relative;
+  z-index: 50;
+  
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.food-sidebar-header {
+  /* 패딩: 위, 오른쪽(버튼 자리 확보), 아래, 왼쪽 */
+  padding: 12px 50px 12px 20px;
+  
+  border-bottom: 1px solid #eee;
+  display: flex;
+  justify-content: space-between; /* 내용은 왼쪽 정렬 */
+  align-items: center;
+  
+  position: relative; /* 버튼 절대 위치의 기준점 */
+  min-height: 50px;   /* 헤더 최소 높이 확보 */
+}
+
+.food-base-place {
+  font-size: 0.85rem;
+  color: #555;
+  margin: 0;
+}
+
+.food-close-btn {
+  /* 오른쪽 상단 모서리에 고정 */
+  position: absolute;
+  top: 0;
+  right: 0;
+  
+  /* 크기 설정 (클릭하기 편하게 큼직하게) */
+  width: 48px;
+  height: 100%; /* 헤더 높이만큼 꽉 채움 */
+  
+  border: none;
+  background: transparent;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: #666;
+  
+  /* X 글자 중앙 정렬 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.food-radius-box {
+  padding: 10px 12px;
+  border-bottom: 1px solid #eee;
+}
+
+/* 리스트 영역 스타일 통일 */
+.food-list {
+  flex: 1;
+  overflow-y: auto;
+  /* 상단 0, 좌우하단 20px -> 스크롤바는 끝에 붙이고 내용은 안쪽으로 */
+  padding: 0 20px 20px 20px; 
+}
+
+/* 음식점 아이템 */
+.food-item {
+  padding: 10px 12px;
+}
+
+/* 상단: 이름 + 플러스 */
+.food-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0px;
+}
+
+/* 음식점 이름 */
+.food-item-title {
+  font-weight: bold;
+  font-size: 0.95rem;
+  color: #222;
+  line-height: 1.2;     
+  margin: 0;           
+}
+
+/* + 버튼 */
+.food-add-icon {
+  border: none;
+  background: none;
+  color: #1976d2;
+  font-weight: bold;
+  cursor: pointer;
+
+  font-size: 24px;
+  padding: 0px 4px;     
+  margin-top: -2px;
+  line-height: 1;
+}
+
+/* ⭐ 평점 / 리뷰 */
+.food-item-sub {
+  font-size: 0.85rem;
+  color: #666;
+  margin-top: 1px;        
+  line-height: 1.2;     
+}
+
+/* 주소 스타일 */
+.food-item-address {
+  font-size: 12px;
+  color: #888;
+  
+  /* 🔥 [수정] -10px -> 1px로 변경하여 겹치지 않고 바로 아래에 붙게 함 */
+  margin-top: 1px; 
+  line-height: 1.2;
+}
+
+/* 음식점 hover 효과 */
+.food-item {
+  transition: background-color 0.15s ease;
+}
+
+.food-item:hover {
+  background-color: #f3f8ff;
+  border-radius: 8px;
+}
+
+.food-item-image {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+
+.food-image-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2f2f2;
+  color: #999;
+  font-size: 12px;
+}
