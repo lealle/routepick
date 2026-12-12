@@ -19,6 +19,7 @@ import com.example.project.ai.domain.AiGenerationJob;
 import com.example.project.ai.dto.AiGenerationRequest;
 import com.example.project.ai.exception.AiGenerationBusyException;
 import com.example.project.ai.exception.AiJobNotFoundException;
+import com.example.project.ai.ratelimit.AiRateLimiter;
 import com.example.project.ai.repository.AiGenerationJobRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -43,16 +44,18 @@ public class AiGenerationJobService {
 
     private final AiGenerationJobRepository jobs;
     private final AiGenerationRunner runner;
+    private final AiRateLimiter rateLimiter;
     private final TaskExecutor executor;
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final AiGenerationProperties properties;
 
-    public AiGenerationJobService(AiGenerationJobRepository jobs, AiGenerationRunner runner,
+    public AiGenerationJobService(AiGenerationJobRepository jobs, AiGenerationRunner runner, AiRateLimiter rateLimiter,
             @Qualifier(AiGenerationConfig.EXECUTOR) TaskExecutor executor, ObjectMapper objectMapper,
             Clock aiGenerationClock, AiGenerationProperties properties) {
         this.jobs = jobs;
         this.runner = runner;
+        this.rateLimiter = rateLimiter;
         this.executor = executor;
         this.objectMapper = objectMapper;
         this.clock = aiGenerationClock;
@@ -68,6 +71,8 @@ public class AiGenerationJobService {
         if (running.isPresent()) {
             return new SubmitResult(running.get(), true);
         }
+        // 새 작업을 만들 때만 횟수를 차감합니다(새로고침·연타로 같은 작업을 돌려받는 건 세지 않음).
+        rateLimiter.consume(userId, AiRateLimiter.Kind.GENERATE);
 
         AiGenerationJob job;
         try {

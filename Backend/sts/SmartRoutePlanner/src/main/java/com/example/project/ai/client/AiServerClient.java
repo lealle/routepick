@@ -25,9 +25,23 @@ public class AiServerClient {
 
     private final RestClient restClient;
 
+    public static final String INTERNAL_KEY_HEADER = "X-Internal-Api-Key";
+
     @Autowired
     public AiServerClient(RestClient.Builder builder, AiGenerationProperties properties) {
-        this(builder.baseUrl(properties.baseUrl()).requestFactory(requestFactory(properties)).build());
+        this(configure(builder, properties).build());
+        if (properties.internalApiKey().isEmpty()) {
+            log.warn("app.ai-generation.internal-api-key가 비어 있습니다. AI 서버가 키를 요구하면 모든 호출이 401/503이 됩니다.");
+        }
+    }
+
+    /** 기본 주소, 타임아웃, 내부 키 헤더를 붙입니다. */
+    public static RestClient.Builder configure(RestClient.Builder builder, AiGenerationProperties properties) {
+        builder.baseUrl(properties.baseUrl()).requestFactory(requestFactory(properties));
+        if (!properties.internalApiKey().isEmpty()) {
+            builder.defaultHeader(INTERNAL_KEY_HEADER, properties.internalApiKey());
+        }
+        return builder;
     }
 
     /** 테스트에서 가짜 서버에 붙인 RestClient를 넣을 때 씁니다. */
@@ -43,10 +57,15 @@ public class AiServerClient {
     }
 
     public JsonNode generate(AiGenerationRequest request) {
+        return post("/generate", request);
+    }
+
+    /** 경로 재최적화(/optimize)·주변 맛집(/nearby)처럼 받은 내용을 그대로 넘기는 호출. */
+    public JsonNode post(String path, Object request) {
         JsonNode body;
         try {
             body = restClient.post()
-                    .uri("/generate")
+                    .uri(path)
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
                     .body(request)
@@ -54,7 +73,7 @@ public class AiServerClient {
                     .body(JsonNode.class);
         } catch (RestClientResponseException e) {
             // AI 서버의 오류 본문(detail=str(e))에는 내부 정보가 들어 있을 수 있어 로그에만 상태 코드를 남깁니다.
-            log.warn("AI 서버 오류 응답 status={}", e.getStatusCode().value());
+            log.warn("AI 서버 오류 응답 path={} status={}", path, e.getStatusCode().value());
             throw new AiServerException("AI_SERVER_ERROR", "AI 서버가 일정을 만들지 못했습니다.", e);
         } catch (ResourceAccessException e) {
             boolean timeout = e.getCause() instanceof SocketTimeoutException;

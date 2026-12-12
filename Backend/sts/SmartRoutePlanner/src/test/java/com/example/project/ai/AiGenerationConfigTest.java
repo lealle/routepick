@@ -30,7 +30,8 @@ class AiGenerationConfigTest {
     @Test
     @DisplayName("스레드와 대기열이 모두 차면 기다리지 않고 거절한다(→ 503)")
     void rejectsWhenFull() throws InterruptedException {
-        AiGenerationProperties small = new AiGenerationProperties(null, null, null, null, null, null, 1, 1, 1);
+        AiGenerationProperties small = new AiGenerationProperties(null, null, null, null, null, null, 1, 1, 1,
+                null, null, null, null, null);
         ThreadPoolTaskExecutor executor = new AiGenerationConfig().aiGenerationExecutor(small);
         executor.initialize();
         CountDownLatch release = new CountDownLatch(1);

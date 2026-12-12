@@ -3,6 +3,7 @@ package com.example.project.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -78,6 +79,24 @@ class AiServerClientTest {
         server.expect(requestTo("http://localhost:8000/generate")).andRespond(withException(new ConnectException("refused")));
         assertThatThrownBy(() -> client.generate(request))
                 .isInstanceOfSatisfying(AiServerException.class, e -> assertThat(e.getCode()).isEqualTo("AI_SERVER_UNAVAILABLE"));
+    }
+
+    @Test
+    @DisplayName("내부 키가 설정돼 있으면 모든 호출에 X-Internal-Api-Key를 붙이고, 설정값을 출력해도 키는 가려진다")
+    void sendsInternalKey() {
+        AiGenerationProperties props = new AiGenerationProperties(null, null, null, null, null, null, null, null, null,
+                " key-123 ", null, null, null, null);
+        RestClient.Builder builder = AiServerClient.configure(RestClient.builder(), props);
+        MockRestServiceServer keyed = MockRestServiceServer.bindTo(builder).build();
+        AiServerClient keyedClient = new AiServerClient(builder.build());
+        keyed.expect(requestTo("http://localhost:8000/optimize"))
+                .andExpect(header("X-Internal-Api-Key", "key-123"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        keyedClient.post("/optimize", java.util.Map.of("places", List.of()));
+
+        keyed.verify();
+        assertThat(props.toString()).doesNotContain("key-123").contains("****");
     }
 
     @Test

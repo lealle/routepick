@@ -53,6 +53,9 @@ dependencies {
     // 3. Swagger (SpringDoc)
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.2.0'
 	implementation 'org.hashids:hashids:1.0.3'
+
+    // [R4] 사용자별 AI 호출 횟수 제한 (토큰 버킷)
+    implementation 'com.bucket4j:bucket4j-core:8.10.1'
 }
 
 tasks.named('test') {

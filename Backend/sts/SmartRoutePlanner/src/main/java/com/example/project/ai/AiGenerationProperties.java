@@ -16,6 +16,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param corePoolSize   동시에 처리할 작업 수
  * @param maxPoolSize    최대 동시 처리 수
  * @param queueCapacity  대기 가능한 작업 수. 넘치면 503
+ * @param internalApiKey AI 서버에 보낼 내부 키(X-Internal-Api-Key). AI 서버의 INTERNAL_API_KEY와 같은 값. 환경변수로만 넣습니다
+ * @param generatePerMinute 사용자 한 명이 1분에 새로 만들 수 있는 생성 작업 수
+ * @param generatePerDay    하루 생성 작업 수
+ * @param assistPerMinute   경로 재최적화·주변 맛집 검색의 1분 횟수
+ * @param assistPerDay      경로 재최적화·주변 맛집 검색의 하루 횟수
  */
 @ConfigurationProperties(prefix = "app.ai-generation")
 public record AiGenerationProperties(
@@ -27,7 +32,12 @@ public record AiGenerationProperties(
         Long pollAfterMs,
         Integer corePoolSize,
         Integer maxPoolSize,
-        Integer queueCapacity) {
+        Integer queueCapacity,
+        String internalApiKey,
+        Integer generatePerMinute,
+        Integer generatePerDay,
+        Integer assistPerMinute,
+        Integer assistPerDay) {
 
     public AiGenerationProperties {
         baseUrl = baseUrl == null || baseUrl.isBlank() ? "http://localhost:8000" : baseUrl;
@@ -39,9 +49,21 @@ public record AiGenerationProperties(
         corePoolSize = corePoolSize == null ? 2 : corePoolSize;
         maxPoolSize = maxPoolSize == null ? 4 : maxPoolSize;
         queueCapacity = queueCapacity == null ? 20 : queueCapacity;
+        internalApiKey = internalApiKey == null ? "" : internalApiKey.strip();
+        generatePerMinute = generatePerMinute == null ? 3 : generatePerMinute;
+        generatePerDay = generatePerDay == null ? 20 : generatePerDay;
+        assistPerMinute = assistPerMinute == null ? 20 : assistPerMinute;
+        assistPerDay = assistPerDay == null ? 200 : assistPerDay;
+    }
+
+    @Override
+    public String toString() {
+        // 내부 키가 로그에 찍히지 않게 가립니다.
+        return "AiGenerationProperties[baseUrl=" + baseUrl + ", internalApiKey=" + (internalApiKey.isEmpty() ? "(없음)" : "****") + "]";
     }
 
     public static AiGenerationProperties defaults() {
-        return new AiGenerationProperties(null, null, null, null, null, null, null, null, null);
+        return new AiGenerationProperties(null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null);
     }
 }

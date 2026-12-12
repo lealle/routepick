@@ -42,6 +42,7 @@ import com.example.project.ai.dto.AiGenerationRequest;
 import com.example.project.ai.exception.AiGenerationBusyException;
 import com.example.project.ai.exception.AiJobNotFoundException;
 import com.example.project.ai.exception.AiServerException;
+import com.example.project.ai.ratelimit.AiRateLimiter;
 import com.example.project.ai.repository.AiGenerationJobRepository;
 import com.example.project.ai.service.AiGenerationJobService;
 import com.example.project.ai.service.AiGenerationJobService.SubmitResult;
@@ -56,7 +57,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
         "spring.datasource.url=jdbc:h2:mem:aijob;MODE=Oracle;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
-@Import({ AiGenerationJobService.class, AiGenerationRunner.class, AiGenerationJobServiceTest.TestBeans.class })
+@Import({ AiGenerationJobService.class, AiGenerationRunner.class, AiRateLimiter.class, AiGenerationJobServiceTest.TestBeans.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class AiGenerationJobServiceTest {
 
@@ -111,9 +112,11 @@ class AiGenerationJobServiceTest {
             return new MutableClock();
         }
 
+        /** 횟수 제한은 AiRateLimiterTest·AiGenerationRateLimitTest에서 따로 확인하므로 여기서는 넉넉하게 둡니다. */
         @Bean
         AiGenerationProperties aiGenerationProperties() {
-            return AiGenerationProperties.defaults();
+            return new AiGenerationProperties(null, null, null, null, null, null, null, null, null,
+                    null, 1000, 1000, null, null);
         }
 
         @Bean
