@@ -3,6 +3,7 @@ package com.example.project.member.service;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.global.exception.AlreadyLikedException;
 import com.example.project.global.exception.LikeNotFoundException;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
+@Transactional // delete 쿼리 메서드는 트랜잭션 안에서만 동작합니다.
 public class MemberLikeRouteService {
 
     private final MemberLikeRouteRepository likeRepo;
