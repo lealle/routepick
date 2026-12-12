@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
-import com.example.project.place.service.PlaceService;
 import com.example.project.route.domain.Route;
 import com.example.project.route.domain.RoutePlace;
 import com.example.project.route.dto.PlaceSummaryDto;
@@ -39,13 +38,15 @@ public class RouteService {
     private final RouteRepository routeRepository;
     private final RoutePlaceRepository routePlaceRepository;
     private final TravelUserRepository travelUserRepository;
-    private final PlaceService placeService;
 
     /**
-     * 일정 생성
+     * 일정 생성 (DB 저장만)
+     * <p>
+     * 장소는 {@link com.example.project.route.service.RouteCommandService}가 트랜잭션 밖에서
+     * 미리 조회·저장해서 {@code places}로 넘겨줍니다. 이 메서드 안에서는 외부 API를 부르지 않습니다.
      */
     @Transactional
-    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId) {
+    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, Map<String, Place> places) {
 
         TravelUser user = travelUserRepository.findById(loginUserId)
                 .orElseThrow(() ->
@@ -68,8 +69,8 @@ public class RouteService {
          // [안쪽 for문]: 해당 날짜의 장소(Place)들을 순회합니다.
             for (RouteCreateRequestDto.SimplePlaceDto sp : day) {
 
-            	Place place = placeService.savePlaceFromGoogle(sp.getPlaceId());
-            	
+                Place place = requirePlace(places, sp.getPlaceId());
+
                 RoutePlace rp = new RoutePlace();
                 
                 rp.setRoute(saved);
@@ -197,7 +198,8 @@ public class RouteService {
      * 일정 수정 (최종 수정본)
      */
     @Transactional
-    public void updateRoute(Long routeId, RouteCreateRequestDto dto, Integer loginUserId) {
+    public void updateRoute(Long routeId, RouteCreateRequestDto dto, Integer loginUserId,
+                            Map<String, Place> places) {
 
         // 1. 기존 일정 조회 및 기본 정보 업데이트
         Route route = routeRepository.findById(routeId)
@@ -218,9 +220,8 @@ public class RouteService {
             int orderIndex = 1;
             for (RouteCreateRequestDto.SimplePlaceDto sp : day) {
 
-                // [수정 포인트] findById가 아니라 savePlaceFromGoogle 사용!
-                // sp.getPlaceId()는 이제 String(Google ID)입니다.
-                Place place = placeService.savePlaceFromGoogle(sp.getPlaceId());
+                // sp.getPlaceId()는 Google placeId(String)입니다. 장소는 미리 조회해 둔 것을 씁니다.
+                Place place = requirePlace(places, sp.getPlaceId());
 
                 RoutePlace rp = new RoutePlace();
                 rp.setRoute(route);
@@ -247,6 +248,24 @@ public class RouteService {
 
         routePlaceRepository.deleteByRouteId(routeId);
         routeRepository.deleteById(routeId);
+    }
+
+    /**
+     * 수정 전에 작성자인지 먼저 확인합니다 (읽기 트랜잭션).
+     * 작성자가 아니면 Google API를 부르기 전에 거절해 외부 호출 비용을 쓰지 않습니다.
+     */
+    public void checkOwner(Long routeId, Integer loginUserId) {
+        Route route = routeRepository.findById(routeId)
+                .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkOwner(route, loginUserId);
+    }
+
+    private Place requirePlace(Map<String, Place> places, String googlePlaceId) {
+        Place place = places.get(googlePlaceId);
+        if (place == null) {
+            throw new IllegalStateException("미리 조회되지 않은 장소입니다. placeId=" + googlePlaceId);
+        }
+        return place;
     }
 
     /** 일정 작성자만 수정·삭제할 수 있습니다. */

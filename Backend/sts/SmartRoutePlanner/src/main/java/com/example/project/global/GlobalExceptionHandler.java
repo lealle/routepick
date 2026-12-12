@@ -1,10 +1,12 @@
 package com.example.project.global;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.project.global.exception.CustomException;
+import com.example.project.global.exception.ExternalApiUnavailableException;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -26,6 +28,23 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.badRequest().body(response);
+    }
+
+    // -------------------------------
+    // 1-1) 외부 API 일시 장애 → 503 (클라이언트는 잠시 후 재시도)
+    // -------------------------------
+    @ExceptionHandler(ExternalApiUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleExternalApiUnavailable(ExternalApiUnavailableException e) {
+
+        ErrorResponse response = ErrorResponse.builder()
+                .success(false)
+                .message(e.getMessage())
+                .code("EXTERNAL_API_UNAVAILABLE")
+                .build();
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(response);
     }
 
     // -------------------------------

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,6 @@ import org.springframework.security.access.AccessDeniedException;
 
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
-import com.example.project.place.service.PlaceService;
 import com.example.project.route.domain.Route;
 import com.example.project.route.dto.RouteCreateRequestDto;
 import com.example.project.route.repository.RoutePlaceRepository;
@@ -30,7 +30,6 @@ class RouteServiceOwnerTest {
     @Mock private RouteRepository routeRepository;
     @Mock private RoutePlaceRepository routePlaceRepository;
     @Mock private TravelUserRepository travelUserRepository;
-    @Mock private PlaceService placeService;
 
     @InjectMocks private RouteService routeService;
 
@@ -66,7 +65,7 @@ class RouteServiceOwnerTest {
         RouteCreateRequestDto dto = new RouteCreateRequestDto();
         dto.setPlaces(List.of());
 
-        assertThatThrownBy(() -> routeService.updateRoute(10L, dto, 2))
+        assertThatThrownBy(() -> routeService.updateRoute(10L, dto, 2, Map.of()))
                 .isInstanceOf(AccessDeniedException.class);
         verify(routePlaceRepository, never()).deleteByRouteId(any());
     }
