@@ -1,6 +1,7 @@
 package com.example.project.review.repository;
 
 import com.example.project.review.domain.Review;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -17,6 +18,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
      * 특정 일정(Route)과 특정 일차에 대한 리뷰 목록을
      * 작성 시간 기준 오름차순으로 조회한다.
      */
+    @EntityGraph(attributePaths = "user") // 작성자 닉네임을 함께 가져옴 (리뷰 수만큼 추가 쿼리 방지)
     List<Review> findByRoute_IdAndDayIndexOrderByCreatedAtAsc(Long routeId, int dayIndex);
 
     /**
