@@ -28,7 +28,7 @@
   - 단건 연관(ManyToOne)은 `@EntityGraph`/`JOIN FETCH`로 한 쿼리에 붙이는 게 가장 확실합니다.
   - 컬렉션(사진 목록)을 fetch join하면 행이 곱해지고 컬렉션 두 개 이상은 MultipleBagFetchException이 나서, batch size로 IN 묶음 조회를 택했습니다.
 - **일정별 "첫 장소"를 DB에서 1개씩 고르지 않은 이유**: 일정마다 최솟값 서브쿼리를 쓰면 JPQL이 복잡해지고 DB마다 다릅니다. 일정당 장소가 수십 개 수준이라 전부 가져와 메모리에서 고르는 편이 단순합니다. 일정당 장소가 수백 개로 늘면 대표 장소 ID를 Route에 저장(비정규화)하는 쪽으로 바꾸는 게 맞습니다.
-- **OSIV(open-in-view)는 이번에 끄지 않음**: `GET /api/v1/users/me/likes`, `/routes`가 엔티티를 그대로 응답해서, 끄면 직렬화 중 지연 로딩 오류가 납니다. 이 두 API를 DTO 응답으로 바꾼 뒤 끄는 것을 다음 단계로 남깁니다 (응답 모양이 바뀌므로 프론트 확인 필요).
+- **OSIV(open-in-view)는 이번에 끄지 않음**: `GET /api/user/likes`, `GET /api/user/routes`가 엔티티를 그대로 응답해서, 끄면 직렬화 중 지연 로딩 오류가 납니다. 이 두 API를 DTO 응답으로 바꾼 뒤 끄는 것을 다음 단계로 남깁니다 (응답 모양이 바뀌므로 프론트 확인 필요).
 
 ## 테스트
 - `QueryCountTest` (5, H2 실제 DB)
