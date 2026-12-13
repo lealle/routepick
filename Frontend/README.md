@@ -112,6 +112,6 @@ AI Service (AWS Lambda / Python)
 External APIs / RDS  
 
 ## 사용한 tool
-- Notion : (team-notion-removed)
-- Figma : (team-figma-removed)
+- Notion : 팀 워크스페이스 (비공개)
+- Figma : 팀 디자인 파일 (비공개)
 - 발표 자료 : 프로젝트 3차 최종발표 (비공개)

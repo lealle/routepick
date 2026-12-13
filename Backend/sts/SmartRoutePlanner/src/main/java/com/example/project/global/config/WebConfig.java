@@ -17,7 +17,6 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(
                 		
                         "http://localhost:5173",  // Vite (React)
-                        "http://localhost:5173",
                         "http://localhost:3000"   // CRA (혹시 사용하는 경우)
                 )
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
