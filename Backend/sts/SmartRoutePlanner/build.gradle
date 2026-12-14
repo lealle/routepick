@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'jacoco' // 테스트 커버리지 측정 (Gradle 내장 플러그인)
     // 중요: 4.0.0 -> 3.3.5 (또는 3.x 최신 안정 버전)으로 변경
     id 'org.springframework.boot' version '3.3.5' 
     id 'io.spring.dependency-management' version '1.1.6'
@@ -54,10 +55,37 @@ dependencies {
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.2.0'
 	implementation 'org.hashids:hashids:1.0.3'
 
+    // 4. 외부 API 장애 대응 (재시도·서킷 브레이커) - 코어 모듈만 사용, 설정은 ExternalApiConfig
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.2.0'
+    implementation 'io.github.resilience4j:resilience4j-retry:2.2.0'
+
+    // 5. 장소 정보 캐시 (Spring Cache + Caffeine) - 설정은 CacheConfig
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+
     // [R4] 사용자별 AI 호출 횟수 제한 (토큰 버킷)
     implementation 'com.bucket4j:bucket4j-core:8.10.1'
 }
 
+// DB가 필요한 테스트는 @Tag("db")를 붙이고 기본 실행에서 뺍니다.
+// DB가 준비된 환경에서는 ./gradlew test -PincludeDbTests 로 함께 돌립니다.
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        if (!project.hasProperty('includeDbTests')) {
+            excludeTags 'db'
+        }
+    }
+    finalizedBy 'jacocoTestReport'
+}
+
+jacoco {
+    toolVersion = '0.8.12'
+}
+
+tasks.named('jacocoTestReport') {
+    dependsOn 'test'
+    reports {
+        xml.required = true  // CI 요약용
+        html.required = true // 사람이 보는 보고서: build/reports/jacoco/test/html/index.html
+    }
 }

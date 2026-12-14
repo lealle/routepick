@@ -29,4 +29,13 @@ public interface RoutePlaceRepository extends JpaRepository<RoutePlace, Long> {
     void deleteByRouteId(Long routeId);
     
     Optional<RoutePlace> findFirstByRouteIdOrderByDayIndexAscOrderIndexAsc(Long routeId);
+
+    /**
+     * 여러 일정의 장소를 한 번에 순서대로 조회 (목록 화면의 대표 장소용).
+     * 일정마다 따로 조회하던 것을 IN 한 번으로 바꿉니다.
+     */
+    @Query("SELECT rp FROM RoutePlace rp JOIN FETCH rp.place "
+            + "WHERE rp.route.id IN :routeIds "
+            + "ORDER BY rp.route.id ASC, rp.dayIndex ASC, rp.orderIndex ASC")
+    List<RoutePlace> findAllWithPlaceByRouteIds(@Param("routeIds") List<Long> routeIds);
 }

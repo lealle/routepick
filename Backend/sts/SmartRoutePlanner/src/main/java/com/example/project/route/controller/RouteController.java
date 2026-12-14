@@ -3,9 +3,13 @@ package com.example.project.route.controller;
 import com.example.project.route.dto.RouteCreateRequestDto;
 import com.example.project.route.dto.RouteDetailResponseDto;
 import com.example.project.route.dto.RouteListItemDto;
+import com.example.project.route.service.RouteCommandService;
 import com.example.project.route.service.RouteService;
 
+import com.example.project.member.domain.TravelUser;
+
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -28,11 +32,14 @@ import java.util.List;
 public class RouteController {
 
     private final RouteService routeService;
+    private final RouteCommandService routeCommandService;
 
     /** 일정 생성 */
     @PostMapping
-    public Long createRoute(@RequestBody RouteCreateRequestDto dto) {
-        return routeService.createRoute(dto);
+    public Long createRoute(@RequestBody RouteCreateRequestDto dto,
+                            @AuthenticationPrincipal TravelUser loginUser) {
+        // 작성자는 요청 body의 memberId가 아니라 로그인한 사용자로 정합니다.
+        return routeCommandService.createRoute(dto, loginUser.getId());
     }
 
     /** 일정 상세 조회 */
@@ -55,16 +62,18 @@ public class RouteController {
     @PutMapping("/{routeId}")
     public void updateRoute(
             @PathVariable("routeId") Long routeId,
-            @RequestBody RouteCreateRequestDto dto
+            @RequestBody RouteCreateRequestDto dto,
+            @AuthenticationPrincipal TravelUser loginUser
     ) {
-        routeService.updateRoute(routeId, dto);
+        routeCommandService.updateRoute(routeId, dto, loginUser.getId());
     }
 
     /** 일정 삭제 */
     @DeleteMapping("/{routeId}")
     public void deleteRoute(
-            @PathVariable("routeId") Long routeId
+            @PathVariable("routeId") Long routeId,
+            @AuthenticationPrincipal TravelUser loginUser
     ) {
-        routeService.deleteRoute(routeId);
+        routeService.deleteRoute(routeId, loginUser.getId());
     }
 }

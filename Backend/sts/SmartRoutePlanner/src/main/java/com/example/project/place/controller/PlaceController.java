@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.project.place.domain.Place;
 import com.example.project.place.dto.PlaceRequestDto;
 import com.example.project.place.dto.PlaceResponseDto;
+import com.example.project.place.service.PlaceResolver;
 import com.example.project.place.service.PlaceService;
 
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class PlaceController {
 
     private final PlaceService placeService;
+    private final PlaceResolver placeResolver;
 
     /**
      * Place 저장
@@ -102,7 +104,8 @@ public class PlaceController {
      */
     @GetMapping("/google")
     public PlaceResponseDto savePlaceFromGoogle(@RequestParam String placeId) {
-        Place place = placeService.savePlaceFromGoogle(placeId);
+        // 외부 API 호출은 트랜잭션 밖에서 (PlaceResolver 참고)
+        Place place = placeResolver.resolve(placeId);
         return toDto(place);
     }
 

@@ -9,5 +9,7 @@ python/.env
 sts/SmartRoutePlanner/src/main/resources/application.properties
 sts/SmartRoutePlanner/src/main/resources/application.properties
 *.properties
+# Gradle wrapper 설정은 저장소에 있어야 ./gradlew가 동작합니다 (CI 포함)
+!**/gradle/wrapper/gradle-wrapper.properties
 /sts/SmartRoutePlanner/src/main/resources
 *.pyc

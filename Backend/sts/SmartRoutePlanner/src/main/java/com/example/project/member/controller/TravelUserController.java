@@ -35,7 +35,7 @@ public class TravelUserController {
     // 2) 프로필 수정
     // =========================
     @PutMapping("/profile")
-    public ResponseEntity<TravelUser> updateProfile(
+    public ResponseEntity<UserInfoResponse> updateProfile(
             Principal principal,
             @RequestBody UpdateProfileRequest req) {
 

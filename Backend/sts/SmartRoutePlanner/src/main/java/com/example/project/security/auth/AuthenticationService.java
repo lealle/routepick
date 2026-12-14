@@ -30,6 +30,9 @@ public class AuthenticationService {
   private final AuthenticationManager authenticationManager;
 
   public AuthenticationResponse register(RegisterRequest request) {
+    if (repository.findByEmail(request.getEmail()).isPresent()) {
+      throw new IllegalStateException("이미 가입된 이메일입니다.");
+    }
     var user = TravelUser.builder()
         .nickname(request.getNickname())
         .gender(request.getGender())

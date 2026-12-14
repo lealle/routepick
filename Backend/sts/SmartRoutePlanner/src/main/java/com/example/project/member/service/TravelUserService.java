@@ -47,7 +47,7 @@ public class TravelUserService {
     // ================================
     // ❗ 2) 프로필 수정 (닉네임, 성별, 나이)
     // ================================
-    public TravelUser updateProfile(Principal principal, UpdateProfileRequest req) {
+    public UserInfoResponse updateProfile(Principal principal, UpdateProfileRequest req) {
 
         TravelUser user = repository.findByEmail(principal.getName())
                 .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
@@ -56,7 +56,15 @@ public class TravelUserService {
         user.setGender(req.getGender());
         user.setAge(req.getAge());
 
-        return repository.save(user);
+        TravelUser saved = repository.save(user);
+        return new UserInfoResponse(
+                saved.getId(),
+                saved.getNickname(),
+                saved.getEmail(),
+                saved.getAge(),
+                saved.getGender(),
+                saved.getRole()
+        );
     }
 
     // ================================

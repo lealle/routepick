@@ -1,18 +1,25 @@
 package com.example.project.place.service;
 
+import java.net.URI;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import com.example.project.global.cache.CacheNames;
 import com.example.project.global.exception.PlaceApiException;
+import com.example.project.global.external.GoogleApiProperties;
+import com.example.project.global.external.ResilientCaller;
 import com.example.project.place.dto.PlaceRequestDto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -35,17 +42,40 @@ import lombok.Setter;
 @Service
 public class GooglePlacesClient {
 
-    @Value("${google.places.api-key}")
-    private String apiKey;
+    private final RestTemplate restTemplate;
+    private final ResilientCaller caller;
+    private final String apiKey;
+    private final String baseUrl;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    public GooglePlacesClient(@Qualifier("googleRestTemplate") RestTemplate restTemplate,
+                              @Qualifier("googlePlacesCaller") ResilientCaller caller,
+                              GoogleApiProperties props,
+                              @Value("${google.places.api-key}") String apiKey) {
+        this.restTemplate = restTemplate;
+        this.caller = caller;
+        this.baseUrl = props.placesBaseUrl();
+        this.apiKey = apiKey;
+    }
 
     /**
      * placeId 기반 Google Place Details 조회 (New API)
+     * <p>
+     * 타임아웃·5xx는 재시도하고, 실패가 계속되면 서킷이 열려 바로 503으로 응답합니다.
+     * 없는 placeId(404 등 4xx)는 재시도 없이 {@link PlaceApiException}(400)입니다.
+     * <p>
+     * 성공한 응답만 placeId 키로 잠깐(기본 1시간) 캐시합니다. 실패(예외)는 캐시하지 않습니다.
+     * {@code sync = true}: 같은 placeId를 여러 요청이 동시에 처음 부르면 Google 호출은 하나만 나가고
+     * 나머지는 그 결과를 기다려 받습니다(같은 서버 안에서). 캐시는 재시도·서킷 브레이커 바깥에 있어서
+     * 캐시 적중은 Google 호출 수에도, 서킷 실패율 계산에도 들어가지 않습니다.
      */
+    @Cacheable(cacheNames = CacheNames.PLACE_DETAILS, key = "#placeId", sync = true)
     public PlaceRequestDto fetchPlaceDetails(String placeId) {
 
-        String url = "https://places.googleapis.com/v1/places/" + placeId + "?languageCode=ko";
+        // placeId는 경로 변수로 인코딩해서 넣습니다 ("../" 같은 값이 경로를 바꾸지 못하게).
+        URI url = UriComponentsBuilder.fromHttpUrl(baseUrl)
+                .path("/v1/places/{placeId}")
+                .queryParam("languageCode", "ko")
+                .build(placeId);
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Goog-Api-Key", apiKey);
@@ -65,13 +95,19 @@ public class GooglePlacesClient {
 
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        ResponseEntity<PlaceDetailsResponse> responseEntity =
-                restTemplate.exchange(
-                        url,
-                        HttpMethod.GET,
-                        entity,
-                        PlaceDetailsResponse.class
-                );
+        ResponseEntity<PlaceDetailsResponse> responseEntity;
+        try {
+            responseEntity = caller.call(() -> restTemplate.exchange(
+                    url,
+                    HttpMethod.GET,
+                    entity,
+                    PlaceDetailsResponse.class
+            ));
+        } catch (HttpClientErrorException e) {
+            // 4xx: 잘못된 placeId 등 요청 문제. 재시도해도 같은 결과입니다.
+            throw new PlaceApiException(
+                    "Google Place Details 요청 실패(" + e.getStatusCode().value() + "), placeId=" + placeId, e);
+        }
 
         PlaceDetailsResponse response = responseEntity.getBody();
 

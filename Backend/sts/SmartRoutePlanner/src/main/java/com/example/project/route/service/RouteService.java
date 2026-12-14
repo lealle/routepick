@@ -2,18 +2,20 @@ package com.example.project.route.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
-import com.example.project.place.service.PlaceService;
 import com.example.project.route.domain.Route;
 import com.example.project.route.domain.RoutePlace;
 import com.example.project.route.dto.PlaceSummaryDto;
@@ -37,17 +39,19 @@ public class RouteService {
     private final RouteRepository routeRepository;
     private final RoutePlaceRepository routePlaceRepository;
     private final TravelUserRepository travelUserRepository;
-    private final PlaceService placeService;
 
     /**
-     * 일정 생성
+     * 일정 생성 (DB 저장만)
+     * <p>
+     * 장소는 {@link com.example.project.route.service.RouteCommandService}가 트랜잭션 밖에서
+     * 미리 조회·저장해서 {@code places}로 넘겨줍니다. 이 메서드 안에서는 외부 API를 부르지 않습니다.
      */
     @Transactional
-    public Long createRoute(RouteCreateRequestDto dto) {
+    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, Map<String, Place> places) {
 
-        TravelUser user = travelUserRepository.findById(dto.getMemberId().intValue())
+        TravelUser user = travelUserRepository.findById(loginUserId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("회원 없음 id=" + dto.getMemberId()));
+                        new IllegalArgumentException("회원 없음 id=" + loginUserId));
 
         Route route = new Route();
         route.setUser(user);
@@ -66,8 +70,8 @@ public class RouteService {
          // [안쪽 for문]: 해당 날짜의 장소(Place)들을 순회합니다.
             for (RouteCreateRequestDto.SimplePlaceDto sp : day) {
 
-            	Place place = placeService.savePlaceFromGoogle(sp.getPlaceId());
-            	
+                Place place = requirePlace(places, sp.getPlaceId());
+
                 RoutePlace rp = new RoutePlace();
                 
                 rp.setRoute(saved);
@@ -172,21 +176,20 @@ public class RouteService {
 
         List<Route> routes =
                 routeRepository.findAllByUser_Id(memberId.intValue());
+        if (routes.isEmpty()) {
+            return List.of();
+        }
 
-     // Stream map을 사용하여 각 Route마다 첫 번째 장소를 찾아서 DTO 생성
+        // 일정마다 첫 장소를 따로 조회하면 일정 수만큼 쿼리가 늘어납니다(N+1).
+        // 모든 일정의 장소를 한 번에 순서대로 가져와 일정별 첫 장소만 고릅니다.
+        List<Long> routeIds = routes.stream().map(Route::getId).toList();
+        Map<Long, Place> firstPlaceByRoute = new HashMap<>();
+        for (RoutePlace rp : routePlaceRepository.findAllWithPlaceByRouteIds(routeIds)) {
+            firstPlaceByRoute.putIfAbsent(rp.getRoute().getId(), rp.getPlace());
+        }
+
         return routes.stream()
-                .map(route -> {
-                    // 1. 해당 루트의 첫 번째 장소(RoutePlace) 조회
-                    RoutePlace firstRp = routePlaceRepository
-                            .findFirstByRouteIdOrderByDayIndexAscOrderIndexAsc(route.getId())
-                            .orElse(null);
-
-                    // 2. RoutePlace에서 Place(장소 원본) 꺼내기 (없으면 null)
-                    Place firstPlace = (firstRp != null) ? firstRp.getPlace() : null;
-
-                    // 3. DTO 생성 (Route + Place 정보)
-                    return new RouteListItemDto(route, firstPlace);
-                })
+                .map(route -> new RouteListItemDto(route, firstPlaceByRoute.get(route.getId())))
                 .collect(Collectors.toList());
     }
 
@@ -195,11 +198,13 @@ public class RouteService {
      * 일정 수정 (최종 수정본)
      */
     @Transactional
-    public void updateRoute(Long routeId, RouteCreateRequestDto dto) {
+    public void updateRoute(Long routeId, RouteCreateRequestDto dto, Integer loginUserId,
+                            Map<String, Place> places) {
 
         // 1. 기존 일정 조회 및 기본 정보 업데이트
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkOwner(route, loginUserId);
 
         route.setTitle(dto.getTitle());
         route.setStartDate(dto.getStartDate());
@@ -215,9 +220,8 @@ public class RouteService {
             int orderIndex = 1;
             for (RouteCreateRequestDto.SimplePlaceDto sp : day) {
 
-                // [수정 포인트] findById가 아니라 savePlaceFromGoogle 사용!
-                // sp.getPlaceId()는 이제 String(Google ID)입니다.
-                Place place = placeService.savePlaceFromGoogle(sp.getPlaceId());
+                // sp.getPlaceId()는 Google placeId(String)입니다. 장소는 미리 조회해 둔 것을 씁니다.
+                Place place = requirePlace(places, sp.getPlaceId());
 
                 RoutePlace rp = new RoutePlace();
                 rp.setRoute(route);
@@ -237,8 +241,38 @@ public class RouteService {
      * 일정 삭제
      */
     @Transactional
-    public void deleteRoute(Long routeId) {
+    public void deleteRoute(Long routeId, Integer loginUserId) {
+        Route route = routeRepository.findById(routeId)
+                .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkOwner(route, loginUserId);
+
         routePlaceRepository.deleteByRouteId(routeId);
         routeRepository.deleteById(routeId);
+    }
+
+    /**
+     * 수정 전에 작성자인지 먼저 확인합니다 (읽기 트랜잭션).
+     * 작성자가 아니면 Google API를 부르기 전에 거절해 외부 호출 비용을 쓰지 않습니다.
+     */
+    public void checkOwner(Long routeId, Integer loginUserId) {
+        Route route = routeRepository.findById(routeId)
+                .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkOwner(route, loginUserId);
+    }
+
+    private Place requirePlace(Map<String, Place> places, String googlePlaceId) {
+        Place place = places.get(googlePlaceId);
+        if (place == null) {
+            throw new IllegalStateException("미리 조회되지 않은 장소입니다. placeId=" + googlePlaceId);
+        }
+        return place;
+    }
+
+    /** 일정 작성자만 수정·삭제할 수 있습니다. */
+    private void checkOwner(Route route, Integer loginUserId) {
+        Integer ownerId = route.getUser() != null ? route.getUser().getId() : null;
+        if (!Objects.equals(ownerId, loginUserId)) {
+            throw new AccessDeniedException("본인이 만든 일정만 수정·삭제할 수 있습니다.");
+        }
     }
 }
