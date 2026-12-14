@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.example.project.global.exception.PlaceApiException;
 import com.example.project.place.domain.Place;
@@ -75,6 +76,32 @@ class PlaceResolverTest {
 
         assertThatThrownBy(() -> placeResolver.resolveAll(List.of("x"))).isInstanceOf(PlaceApiException.class);
         verify(placeService, never()).savePlace(any());
+    }
+
+    @Test
+    void 동시에_먼저_저장된_장소가_있으면_그_줄을_다시_읽어_쓴다() {
+        PlaceRequestDto fetched = dto("new", 37.5, 127.0);
+        Place savedByOther = place("new");
+        when(placeService.findByGooglePlaceIds(Set.of("new")))
+                .thenReturn(List.of())               // 처음 조회: 아직 없음
+                .thenReturn(List.of(savedByOther));  // 유니크 제약에 걸린 뒤 다시 조회
+        when(googlePlacesClient.fetchPlaceDetails("new")).thenReturn(fetched);
+        when(placeService.savePlace(fetched)).thenThrow(new DataIntegrityViolationException("uk_place_google_place_id"));
+
+        Map<String, Place> result = placeResolver.resolveAll(List.of("new"));
+
+        assertThat(result.get("new")).isSameAs(savedByOther);
+    }
+
+    @Test
+    void 유니크_제약에_걸렸는데_다시_읽어도_없으면_원래_예외를_던진다() {
+        PlaceRequestDto fetched = dto("new", 37.5, 127.0);
+        when(placeService.findByGooglePlaceIds(Set.of("new"))).thenReturn(List.of());
+        when(googlePlacesClient.fetchPlaceDetails("new")).thenReturn(fetched);
+        when(placeService.savePlace(fetched)).thenThrow(new DataIntegrityViolationException("other"));
+
+        assertThatThrownBy(() -> placeResolver.resolveAll(List.of("new")))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

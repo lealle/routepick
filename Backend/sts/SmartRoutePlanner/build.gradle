@@ -58,6 +58,10 @@ dependencies {
     // 4. 외부 API 장애 대응 (재시도·서킷 브레이커) - 코어 모듈만 사용, 설정은 ExternalApiConfig
     implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.2.0'
     implementation 'io.github.resilience4j:resilience4j-retry:2.2.0'
+
+    // 5. 장소 정보 캐시 (Spring Cache + Caffeine) - 설정은 CacheConfig
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
 }
 
 // DB가 필요한 테스트는 @Tag("db")를 붙이고 기본 실행에서 뺍니다.

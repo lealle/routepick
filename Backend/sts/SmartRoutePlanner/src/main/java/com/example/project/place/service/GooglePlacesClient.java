@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -15,6 +16,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import com.example.project.global.cache.CacheNames;
 import com.example.project.global.exception.PlaceApiException;
 import com.example.project.global.external.GoogleApiProperties;
 import com.example.project.global.external.ResilientCaller;
@@ -60,7 +62,13 @@ public class GooglePlacesClient {
      * <p>
      * 타임아웃·5xx는 재시도하고, 실패가 계속되면 서킷이 열려 바로 503으로 응답합니다.
      * 없는 placeId(404 등 4xx)는 재시도 없이 {@link PlaceApiException}(400)입니다.
+     * <p>
+     * 성공한 응답만 placeId 키로 잠깐(기본 1시간) 캐시합니다. 실패(예외)는 캐시하지 않습니다.
+     * {@code sync = true}: 같은 placeId를 여러 요청이 동시에 처음 부르면 Google 호출은 하나만 나가고
+     * 나머지는 그 결과를 기다려 받습니다(같은 서버 안에서). 캐시는 재시도·서킷 브레이커 바깥에 있어서
+     * 캐시 적중은 Google 호출 수에도, 서킷 실패율 계산에도 들어가지 않습니다.
      */
+    @Cacheable(cacheNames = CacheNames.PLACE_DETAILS, key = "#placeId", sync = true)
     public PlaceRequestDto fetchPlaceDetails(String placeId) {
 
         // placeId는 경로 변수로 인코딩해서 넣습니다 ("../" 같은 값이 경로를 바꾸지 못하게).

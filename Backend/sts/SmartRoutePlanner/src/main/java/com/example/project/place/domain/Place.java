@@ -9,7 +9,10 @@ import lombok.Setter;
 @Entity
 @Getter
 @Setter
-@Table(name = "place")
+// 같은 Google 장소가 두 줄로 저장되면 findOptionalByGooglePlaceId가 결과 2건으로 실패해
+// 그 장소가 들어간 일정 저장이 계속 500이 됩니다. DB에서 한 줄만 허용합니다.
+@Table(name = "place",
+        uniqueConstraints = @UniqueConstraint(name = "uk_place_google_place_id", columnNames = "google_place_id"))
 public class Place {
 
     @Id

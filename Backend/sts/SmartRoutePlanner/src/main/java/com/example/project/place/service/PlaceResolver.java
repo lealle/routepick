@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import com.example.project.global.exception.PlaceApiException;
@@ -26,6 +27,8 @@ import lombok.RequiredArgsConstructor;
  *   <li>새 장소를 저장 (장소별 짧은 쓰기 트랜잭션)</li>
  * </ol>
  * 같은 placeId가 일정에 여러 번 나와도 Google 호출은 한 번입니다.
+ * Google 응답은 {@link GooglePlacesClient}에서 잠깐 캐시되고, 동시에 같은 새 장소를 저장하는 경우는
+ * DB 유니크 제약으로 한 줄만 남깁니다.
  */
 @Component
 @RequiredArgsConstructor
@@ -56,9 +59,24 @@ public class PlaceResolver {
             if (dto == null || dto.getLat() == 0 || dto.getLng() == 0) {
                 throw new PlaceApiException("Google Place Details 좌표 정보 없음 placeId=" + id);
             }
-            resolved.put(id, placeService.savePlace(dto));
+            resolved.put(id, saveOrReuse(id, dto));
         }
         return resolved;
+    }
+
+    /**
+     * 두 요청이 같은 새 장소를 동시에 저장하면 한쪽은 유니크 제약(uk_place_google_place_id)에 걸립니다.
+     * 그때는 먼저 저장된 줄을 다시 읽어 그대로 씁니다. 이 클래스는 트랜잭션이 없어서
+     * 실패한 저장 트랜잭션만 롤백되고, 다시 읽는 쿼리는 새 트랜잭션에서 돕니다.
+     */
+    private Place saveOrReuse(String id, PlaceRequestDto dto) {
+        try {
+            return placeService.savePlace(dto);
+        } catch (DataIntegrityViolationException e) {
+            return placeService.findByGooglePlaceIds(Set.of(id)).stream()
+                    .findFirst()
+                    .orElseThrow(() -> e);
+        }
     }
 
     public Place resolve(String googlePlaceId) {
