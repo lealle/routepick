@@ -5,8 +5,10 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,11 +45,11 @@ public class RouteService {
      * 일정 생성
      */
     @Transactional
-    public Long createRoute(RouteCreateRequestDto dto) {
+    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId) {
 
-        TravelUser user = travelUserRepository.findById(dto.getMemberId().intValue())
+        TravelUser user = travelUserRepository.findById(loginUserId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("회원 없음 id=" + dto.getMemberId()));
+                        new IllegalArgumentException("회원 없음 id=" + loginUserId));
 
         Route route = new Route();
         route.setUser(user);
@@ -195,11 +197,12 @@ public class RouteService {
      * 일정 수정 (최종 수정본)
      */
     @Transactional
-    public void updateRoute(Long routeId, RouteCreateRequestDto dto) {
+    public void updateRoute(Long routeId, RouteCreateRequestDto dto, Integer loginUserId) {
 
         // 1. 기존 일정 조회 및 기본 정보 업데이트
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkOwner(route, loginUserId);
 
         route.setTitle(dto.getTitle());
         route.setStartDate(dto.getStartDate());
@@ -237,8 +240,20 @@ public class RouteService {
      * 일정 삭제
      */
     @Transactional
-    public void deleteRoute(Long routeId) {
+    public void deleteRoute(Long routeId, Integer loginUserId) {
+        Route route = routeRepository.findById(routeId)
+                .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkOwner(route, loginUserId);
+
         routePlaceRepository.deleteByRouteId(routeId);
         routeRepository.deleteById(routeId);
+    }
+
+    /** 일정 작성자만 수정·삭제할 수 있습니다. */
+    private void checkOwner(Route route, Integer loginUserId) {
+        Integer ownerId = route.getUser() != null ? route.getUser().getId() : null;
+        if (!Objects.equals(ownerId, loginUserId)) {
+            throw new AccessDeniedException("본인이 만든 일정만 수정·삭제할 수 있습니다.");
+        }
     }
 }

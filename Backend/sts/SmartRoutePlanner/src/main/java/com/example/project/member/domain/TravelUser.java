@@ -9,6 +9,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import com.example.project.route.domain.Route;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.example.project.security.token.Token;
 import com.example.project.security.user.Role;
 
@@ -25,7 +26,9 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data
 @Builder
@@ -74,15 +77,26 @@ public class TravelUser implements UserDetails {
     @Column(length = 1)
     private String regflag;
 
+    @JsonIgnore // 비밀번호 해시는 응답에 절대 포함하지 않습니다.
+    @ToString.Exclude
     @Column(length = 300)
     private String password;
 
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "user")
     private List<Token> tokens;
 
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "user")
     private List<Route> routes;
 
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "user")
     private List<MemberLikeRoute> likedRoutes;
 
