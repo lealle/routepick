@@ -2,6 +2,7 @@ package com.example.project.route.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -174,21 +175,20 @@ public class RouteService {
 
         List<Route> routes =
                 routeRepository.findAllByUser_Id(memberId.intValue());
+        if (routes.isEmpty()) {
+            return List.of();
+        }
 
-     // Stream map을 사용하여 각 Route마다 첫 번째 장소를 찾아서 DTO 생성
+        // 일정마다 첫 장소를 따로 조회하면 일정 수만큼 쿼리가 늘어납니다(N+1).
+        // 모든 일정의 장소를 한 번에 순서대로 가져와 일정별 첫 장소만 고릅니다.
+        List<Long> routeIds = routes.stream().map(Route::getId).toList();
+        Map<Long, Place> firstPlaceByRoute = new HashMap<>();
+        for (RoutePlace rp : routePlaceRepository.findAllWithPlaceByRouteIds(routeIds)) {
+            firstPlaceByRoute.putIfAbsent(rp.getRoute().getId(), rp.getPlace());
+        }
+
         return routes.stream()
-                .map(route -> {
-                    // 1. 해당 루트의 첫 번째 장소(RoutePlace) 조회
-                    RoutePlace firstRp = routePlaceRepository
-                            .findFirstByRouteIdOrderByDayIndexAscOrderIndexAsc(route.getId())
-                            .orElse(null);
-
-                    // 2. RoutePlace에서 Place(장소 원본) 꺼내기 (없으면 null)
-                    Place firstPlace = (firstRp != null) ? firstRp.getPlace() : null;
-
-                    // 3. DTO 생성 (Route + Place 정보)
-                    return new RouteListItemDto(route, firstPlace);
-                })
+                .map(route -> new RouteListItemDto(route, firstPlaceByRoute.get(route.getId())))
                 .collect(Collectors.toList());
     }
 
