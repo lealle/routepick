@@ -1,5 +1,6 @@
 package com.example.project.global.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.format.FormatterRegistry;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -14,12 +15,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
 
         registry.addMapping("/**") 
-                .allowedOrigins(
-                		
-                        "http://localhost:5173",  // Vite (React)
-                        "http://localhost:5173",
-                        "http://localhost:3000"   // CRA (혹시 사용하는 경우)
-                )
+                .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("*")
@@ -27,9 +23,13 @@ public class WebConfig implements WebMvcConfigurer {
     }
     
     private final HashidToLongConverter hashidToLongConverter;
+    private final String[] allowedOrigins;
 
-    public WebConfig(HashidToLongConverter hashidToLongConverter) {
+    // 허용 출처는 환경별 설정(app.cors.allowed-origins, 쉼표 구분)으로 주입하고, 없으면 로컬 개발용 기본값을 쓴다.
+    public WebConfig(HashidToLongConverter hashidToLongConverter,
+                     @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000}") String[] allowedOrigins) {
         this.hashidToLongConverter = hashidToLongConverter;
+        this.allowedOrigins = allowedOrigins;
     }
 
     @Override
