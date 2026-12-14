@@ -4,6 +4,7 @@ from pydantic import BaseModel
 import uvicorn
 import os
 from dotenv import load_dotenv
+from modules.internal_auth import InternalKeyMiddleware, load_settings, parse_origins
 
 # --- 모듈 import (기존 기능 유지를 위해 모두 필요) ---
 from modules.enricher import PlaceProcessor
@@ -36,12 +37,18 @@ print("="*40 + "\n")
 
 app = FastAPI()
 
+# --- [R4] 보호 설정 ---
+# 1) Spring 서버만 부를 수 있게 내부 API 키 검사 (키가 없으면 모두 거절, 로컬 개발만 AI_ALLOW_NO_KEY=true)
+# 2) 브라우저 직접 호출용 CORS는 CORS_ALLOWED_ORIGINS에 적은 주소만 허용 (기본: 없음)
+# Starlette는 나중에 추가한 미들웨어가 바깥쪽이라, CORS를 마지막에 넣어 401 응답에도 CORS 헤더가 붙게 합니다.
+_internal_key, _allow_no_key = load_settings()
+app.add_middleware(InternalKeyMiddleware, api_key=_internal_key, allow_no_key=_allow_no_key)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=parse_origins(os.getenv("CORS_ALLOWED_ORIGINS")),
+    allow_credentials=False,
+    allow_methods=["POST"],
+    allow_headers=["Content-Type"],
 )
 
 # --- [중요] 모듈 초기화 (새로운 키 이름 전달) ---
@@ -94,8 +101,9 @@ def generate_course(request: TripRequest):
         return result
 
     except Exception as e:
+        # 오류 내용(키 이름, 외부 API 응답 등)은 서버 로그에만 남기고 응답에는 넣지 않습니다.
         print(f"❌ Server Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="GENERATION_FAILED")
 
 
 # =========================================================
@@ -156,8 +164,14 @@ def nearby(data: dict):
         return {"recommendations": final_recommendations}
     except Exception as e:
         print(f"❌ Nearby Error: {e}")
-        return {"error": str(e)}
+        return {"error": "NEARBY_FAILED"}
 
 
 if __name__ == "__main__":
-    uvicorn.run("server:app", host="0.0.0.0", port=8000, reload=True)
+    # 기본은 이 컴퓨터 안에서만 접속 가능(127.0.0.1). 다른 서버에서 부를 때만 AI_SERVER_HOST=0.0.0.0으로 열고 보안 그룹으로 막습니다.
+    uvicorn.run(
+        "server:app",
+        host=os.getenv("AI_SERVER_HOST", "127.0.0.1"),
+        port=int(os.getenv("AI_SERVER_PORT", "8000")),
+        reload=os.getenv("AI_SERVER_RELOAD", "false").lower() == "true",
+    )

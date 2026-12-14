@@ -62,6 +62,9 @@ dependencies {
     // 5. 장소 정보 캐시 (Spring Cache + Caffeine) - 설정은 CacheConfig
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'com.github.ben-manes.caffeine:caffeine'
+
+    // [R4] 사용자별 AI 호출 횟수 제한 (토큰 버킷)
+    implementation 'com.bucket4j:bucket4j-core:8.10.1'
 }
 
 // DB가 필요한 테스트는 @Tag("db")를 붙이고 기본 실행에서 뺍니다.
