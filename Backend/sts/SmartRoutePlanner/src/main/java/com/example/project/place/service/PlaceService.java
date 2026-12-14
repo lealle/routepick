@@ -6,6 +6,9 @@
  *     즉, DB 저장 / 조회 / 검색 / 거리 계산 / 인기 장소 정렬 등
  *     '도메인 로직'을 담당한다.
  *
+ * 외부 API 호출은 PlaceResolver가 트랜잭션 밖에서 합니다.
+ * PlaceService는 DB 작업만 하므로 Google이 느려져도 DB 커넥션을 오래 잡지 않습니다.
+ *
  * GooglePlacesClient와의 관계:
  *   - GooglePlacesClient는 "Google API 호출"만 담당하는 외부 통신 모듈이고,
  *   - PlaceService는 그 데이터(dto)를 기반으로
@@ -37,7 +40,6 @@
 
 package com.example.project.place.service;
 
-import com.example.project.global.exception.PlaceApiException;
 import com.example.project.place.domain.Place;
 import com.example.project.place.dto.PlaceRequestDto;
 import com.example.project.place.repository.PlaceRepository;
@@ -45,6 +47,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -55,7 +58,6 @@ import java.util.stream.Collectors;
 public class PlaceService {
 
     private final PlaceRepository placeRepository;
-    private final GooglePlacesClient googlePlacesClient;
 
     /**
      * Google API에서 가져온 PlaceRequestDto를 DB Place 엔티티로 저장한다.
@@ -189,34 +191,14 @@ public class PlaceService {
     }
 
     /**
-     * Google Places API를 호출하여 placeId로 Place 저장
-     * 저장 시 savePlace(dto)를 재사용해 중복 체크 처리
-     *
-     * 외부 API 실패 시 PlaceApiException으로 변환
+     * googlePlaceId 목록 중 DB에 이미 있는 장소만 조회 (외부 API 호출 없음)
      */
-    public Place savePlaceFromGoogle(String placeId) {
-
-        return placeRepository.findOptionalByGooglePlaceId(placeId)
-                .orElseGet(() -> {
-
-                    PlaceRequestDto dto =
-                            googlePlacesClient.fetchPlaceDetails(placeId);
-
-                    
-                    if (dto == null) {
-                        throw new PlaceApiException(
-                                "Google Place Details 응답 null placeId=" + placeId
-                        );
-                    }
-
-                    if (dto.getLat() == 0 || dto.getLng() == 0) {
-                        throw new PlaceApiException(
-                                "Google Place Details 좌표 정보 없음 placeId=" + placeId
-                        );
-                    }
-
-                    return savePlace(dto);
-                });
+    @Transactional(readOnly = true)
+    public List<Place> findByGooglePlaceIds(Collection<String> googlePlaceIds) {
+        if (googlePlaceIds.isEmpty()) {
+            return List.of();
+        }
+        return placeRepository.findByGooglePlaceIdIn(googlePlaceIds);
     }
 
     /**

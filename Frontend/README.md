@@ -8,17 +8,18 @@ RoutePick은 여행지를 하나하나 검색하고 동선을 직접 짜야 하�
 ---
 
 ## 🔗 Links
-- 서비스(배포): https://routepick.store  (과금문제로 닫음)
-- Frontend Repository: https://github.com/tjoeunProject/Frontend
-- Backend Repository: https://github.com/tjoeunProject/Backend
+- 저장소: https://github.com/lealle/routepick (팀 저장소에서 개인 저장소로 옮긴 사본)
+  - Backend: [`Backend/`](../Backend) · Frontend: [`Frontend/`](../Frontend)
+- 서비스(배포): routepick.store — 비용 문제로 현재 운영 중단
 
 ---
 
 ## 📌 프로젝트 개요
 - **프로젝트명**: RoutePick
-- **기간**: 2025.11 ~ 2025.12
+- **기간**: 2025.12 ~ 2026.01
 - **형태**: 팀 프로젝트
 - **역할**:
+  - 팀장 / PM (일정·역할 분배, API 계약 조율)
   - 백엔드 개발
   - 인증/인가 설계
   - AI 서비스 연동
@@ -50,7 +51,8 @@ RoutePick은 여행지를 하나하나 검색하고 동선을 직접 짜야 하�
 - Spring Security + JWT 기반 인증 구조 설계
 - Access Token을 이용한 API 접근 제어
 - 프론트엔드와 분리된 환경에서도 안정적인 인증 처리 구현
-- hashid를 사용하여 보안 강화화
+- hashid를 사용하여 보안 강화 (DB id 노출 방지)
+
 ---
 
 ### 3️⃣ AI 일정 생성 서비스 연동
@@ -84,7 +86,7 @@ RoutePick은 여행지를 하나하나 검색하고 동선을 직접 짜야 하�
 
 ### AI / External API
 - Python
-- Gemini / OpenAI API
+- Gemini API
 - Google Maps API
 - SerpAPI
 
