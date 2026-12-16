@@ -46,6 +46,7 @@ Frontend/
 ## 로컬 실행
 
 설정 파일(DB 접속 정보, JWT 키, 외부 API 키)은 저장소에 넣지 않았습니다. 각자 환경 변수나 로컬 설정 파일로 넣어 주세요.
+필요한 키 목록(값 없음): `Backend/sts/SmartRoutePlanner/.env.example`, `Backend/python/.env.example`, `Frontend/trip/.env.example`.
 
 ```bash
 # Backend
