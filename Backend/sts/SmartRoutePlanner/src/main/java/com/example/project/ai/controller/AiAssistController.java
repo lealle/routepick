@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.project.ai.client.AiServerClient;
+import com.example.project.ai.dto.AiGenerationRequest;
 import com.example.project.ai.ratelimit.AiRateLimiter;
 import com.example.project.ai.ratelimit.AiRateLimiter.Kind;
 import com.example.project.member.domain.TravelUser;
@@ -27,11 +28,17 @@ public class AiAssistController {
     /** 한 번에 넘길 수 있는 장소 수(일차 목록 안의 장소 합계). AI 비용과 처리 시간 상한. */
     static final int MAX_PLACES = 100;
 
+    /** /optimize 일수 상한. /generate(AiGenerationRequest)와 같은 값입니다. */
+    static final int MAX_DAYS = AiGenerationRequest.MAX_DAYS;
+
     private final AiServerClient client;
     private final AiRateLimiter rateLimiter;
 
     @PostMapping("/optimize")
     public ResponseEntity<JsonNode> optimize(@AuthenticationPrincipal TravelUser user, @RequestBody JsonNode body) {
+        if (body != null && body.has("days") && !isValidDays(body.get("days"))) {
+            throw new IllegalArgumentException("일수는 1~" + MAX_DAYS + " 사이의 정수여야 합니다.");
+        }
         return forward(user, "/optimize", body);
     }
 
@@ -46,6 +53,15 @@ public class AiAssistController {
         }
         rateLimiter.consume(user.getId(), Kind.ASSIST);
         return ResponseEntity.ok(client.post(path, body));
+    }
+
+    /** days가 있으면 1~MAX_DAYS 정수여야 합니다. 없으면 AI 서버 기본값(1)을 씁니다. /nearby는 days를 쓰지 않습니다. */
+    static boolean isValidDays(JsonNode days) {
+        if (days == null || !days.isIntegralNumber() || !days.canConvertToInt()) {
+            return false;
+        }
+        int value = days.intValue();
+        return value >= 1 && value <= MAX_DAYS;
     }
 
     /** /optimize는 장소 목록, /nearby는 일차별 장소 목록의 목록을 받습니다. 둘 다 장소 수를 셉니다. */

@@ -5,6 +5,7 @@ import uvicorn
 import os
 from dotenv import load_dotenv
 from modules.internal_auth import InternalKeyMiddleware, load_settings, parse_origins
+from modules.days import MISSING, parse_days
 
 # --- 모듈 import (기존 기능 유지를 위해 모두 필요) ---
 from modules.enricher import PlaceProcessor
@@ -112,7 +113,10 @@ def generate_course(request: TripRequest):
 @app.post("/optimize")
 def optimize(data: dict):
     places = data.get("places", [])
-    days = int(data.get("days", 1))
+    try:
+        days = parse_days(data.get("days", MISSING))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="INVALID_DAYS")
 
     print(f"📥 [Optimize 요청] 장소 {len(places)}개, {days}일")
 
