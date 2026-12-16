@@ -52,14 +52,26 @@ jobs:
             Backend/sts/SmartRoutePlanner/build/reports/jacoco/test
           retention-days: 7
 
-  python-syntax:
-    name: AI 서버 문법 검사
+  python-test:
+    name: AI 서버 테스트
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/python
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      # 패키지를 설치하지 않고 문법만 확인합니다. (의존성 목록 파일이 생기면 pytest로 확장)
-      - run: python -m compileall -q Backend/python
+          # requirements.txt 의 numpy·scikit-learn 버전이 Python 3.12 이상을 요구합니다.
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            Backend/python/requirements.txt
+            Backend/python/requirements-dev.txt
+      - name: 문법 검사
+        run: python -m compileall -q .
+      - name: 의존성 설치 (requirements-dev.txt 가 requirements.txt 를 포함)
+        run: python -m pip install -r requirements-dev.txt
+      - name: 테스트 (외부 API 키 없이 실행)
+        run: python -m pytest -q
