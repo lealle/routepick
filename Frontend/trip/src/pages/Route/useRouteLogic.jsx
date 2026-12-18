@@ -48,7 +48,8 @@ simpleAxios.interceptors.response.use(
     const originalRequest = error.config;
 
     // 에러가 403(Forbidden)이고, 아직 재시도를 안 했다면?
-    if (error.response && error.response.status === 403 && !originalRequest._retry) {
+    // _skipAuthRefresh: 403 이 토큰 만료가 아니라 '권한 없음'인 요청 (예: 남의 비공개 일정 상세)
+    if (error.response && error.response.status === 403 && !originalRequest._retry && !originalRequest._skipAuthRefresh) {
       originalRequest._retry = true; // 무한 루프 방지용 플래그
 
       try {
@@ -102,7 +103,8 @@ const api = {
   // data 형태 -> createPayload 임(객체)
 
   // [GET] 일정 상세 조회: ID로 특정 여행 일정을 가져옴
-  getRouteDetail: (id) => simpleAxios.get(`/${id}`).then(res => res.data),
+  // 403 은 '남의 비공개 일정'이라는 뜻이라 토큰 갱신·로그아웃을 하지 않습니다(_skipAuthRefresh).
+  getRouteDetail: (id) => simpleAxios.get(`/${id}`, { _skipAuthRefresh: true }).then(res => res.data),
 
   // [GET] 내 일정 목록: 특정 유저(memberId)의 모든 여행 리스트 조회
   getMyRoutes: (memberId) => simpleAxios.get(`/member/${memberId}`).then(res => res.data),
@@ -112,6 +114,10 @@ const api = {
 
   // [DELETE] 일정 삭제: ID에 해당하는 일정 삭제
   deleteRoute: (id) => simpleAxios.delete(`/${id}`).then(res => res.data),
+
+  // [PATCH] 공개 여부 변경 (작성자만): { isPublic } 반환
+  changeVisibility: (id, isPublic) =>
+    simpleAxios.patch(`/${id}/visibility`, { isPublic }).then(res => res.data),
 };
 
 // =====================================================================
@@ -371,7 +377,35 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         
         setSchedule(restoredSchedule);
       })
-      .catch((err) => console.error("상세 조회 실패", err));
+      .catch((err) => {
+        console.error("상세 조회 실패", err);
+        // 비공개 일정: 비로그인 401, 다른 회원 403 (서버가 작성자만 보여줌)
+        const status = err?.response?.status;
+        if (status === 401) {
+          alert("비공개 일정입니다. 로그인 후 다시 열어주세요.");
+        } else if (status === 403) {
+          alert("비공개 일정이라 작성자만 볼 수 있습니다.");
+        }
+      });
+  };
+
+  // 5. [Share] 공유하기: 일정을 공개로 바꾼 뒤에만 링크를 보여줍니다.
+  //    hashedRouteId: encodeId 로 변환된 ID. 성공하면 true, 실패하면 안내 후 false.
+  const handleShareRoute = (hashedRouteId) => {
+    if (!hashedRouteId) {
+      alert("공유할 일정을 찾을 수 없습니다.");
+      return Promise.resolve(false);
+    }
+    return api.changeVisibility(hashedRouteId, true)
+      .then((data) => data?.isPublic === true)
+      .catch((err) => {
+        console.error("공개 전환 실패", err);
+        return false;
+      })
+      .then((ok) => {
+        if (!ok) alert("공유 링크를 만들지 못했습니다. 잠시 후 다시 시도해주세요.");
+        return ok;
+      });
   };
 
 
@@ -421,6 +455,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     handleGetRouteDetail, // 2. [Read - Detail] 상세 조회 및 데이터 복원 ★ 중요
     handleGetMyRoutes,  // 3. [Read - List] 내 여행 목록 조회
     handleDeleteRoute, // 4. [Delete] 일정 삭제
+    handleShareRoute,  // 5. [Share] 공개 전환 후 공유
     handleUpdateRoute    // 🔥 [Update] 추가됨!
   };
 };

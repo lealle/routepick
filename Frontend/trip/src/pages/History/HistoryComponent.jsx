@@ -29,6 +29,7 @@ const HistoryComponent = () => {
     handleGetMyRoutes,
     handleGetRouteDetail,
     handleDeleteRoute,
+    handleShareRoute,
   } = useRouteLogic();
 
   const [detailId, setDetailId] = useState("");
@@ -195,11 +196,16 @@ const toggleLike = (id) => {
 
               <button
                 className="btn-share"
-                onClick={() => {
+                onClick={async () => {
                   // 1. 여기서 미리 암호화(encodeId)를 합니다.
                   const hashedId = encodeId(item.routeId);
-                  
-                  // 2. State에 암호화된 ID를 저장합니다.
+
+                  // 2. 일정을 공개로 바꿉니다. 새 일정은 기본 비공개라 공개해야 링크가 열립니다.
+                  //    실패하면 handleShareRoute 가 안내하고 링크를 보여주지 않습니다.
+                  const shared = await handleShareRoute(hashedId);
+                  if (!shared) return;
+
+                  // 3. State에 암호화된 ID를 저장합니다.
                   setDetailId(hashedId);
                   setModalType("share");
                   setIsOpen(true);
