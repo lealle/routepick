@@ -19,6 +19,7 @@ import com.example.project.route.domain.Route;
  *  - memberId: 작성자 ID
  *  - title, startDate, endDate
  *  - days: DayItineraryDto 리스트 (일자별 장소 리스트)
+ *  - isPublic: 공개 여부 (true 면 공유 링크로 누구나 볼 수 있음)
  */
 @Getter
 @Setter
@@ -32,4 +33,6 @@ public class RouteDetailResponseDto {
     private LocalDate startDate;
     private LocalDate endDate;
     private List<List<PlaceSummaryDto>> places;
+    /** Boolean(래퍼)이라 JSON 키가 "isPublic" 입니다. */
+    private Boolean isPublic;
     }

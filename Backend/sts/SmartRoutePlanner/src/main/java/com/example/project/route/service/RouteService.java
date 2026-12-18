@@ -22,6 +22,8 @@ import com.example.project.route.dto.PlaceSummaryDto;
 import com.example.project.route.dto.RouteCreateRequestDto;
 import com.example.project.route.dto.RouteDetailResponseDto;
 import com.example.project.route.dto.RouteListItemDto;
+import com.example.project.route.exception.RouteAccessDeniedException;
+import com.example.project.route.exception.RouteAccessDeniedException.Reason;
 import com.example.project.route.repository.RoutePlaceRepository;
 import com.example.project.route.repository.RouteRepository;
 
@@ -91,12 +93,18 @@ public class RouteService {
 
     /**
      * 일정 상세 조회 (최종 수정본) // 수정 3번함... 
+     * <p>
+     * 공개 일정은 누구나, 비공개 일정은 작성자만 볼 수 있습니다.
+     * 권한이 없으면 장소를 조회하기 전에 {@link RouteAccessDeniedException} 을 던집니다.
+     *
+     * @param viewerId 로그인 사용자 ID, 비로그인이면 null
      */
-    public RouteDetailResponseDto getRouteDetail(Long routeId) {
+    public RouteDetailResponseDto getRouteDetail(Long routeId, Integer viewerId) {
 
         // 1. Route(일정) 본체 조회
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        checkReadable(route, viewerId);
 
         // 2. RoutePlace(연결정보) 조회 
         // ★ 핵심 1: DB에서 가져올 때 이미 dayIndex, orderIndex 순으로 정렬되어 옴
@@ -162,7 +170,8 @@ public class RouteService {
                 route.getTitle(),
                 route.getStartDate(),
                 route.getEndDate(),
-                places2d // ★ Place 객체 데이터가 담긴 2차원 리스트
+                places2d, // ★ Place 객체 데이터가 담긴 2차원 리스트
+                route.isPublic()
         );
     }
     
@@ -248,6 +257,41 @@ public class RouteService {
 
         routePlaceRepository.deleteByRouteId(routeId);
         routeRepository.deleteById(routeId);
+    }
+
+    /**
+     * 공개 여부 변경 (작성자만). '공유하기'를 누르면 공개로 바뀝니다.
+     *
+     * @return 바뀐 뒤 공개 여부
+     */
+    @Transactional
+    public boolean changeVisibility(Long routeId, Integer loginUserId, boolean isPublic) {
+        Route route = routeRepository.findById(routeId)
+                .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
+        if (!isOwner(route, loginUserId)) {
+            throw new RouteAccessDeniedException(Reason.NOT_OWNER);
+        }
+        route.setPublic(isPublic);
+        return route.isPublic();
+    }
+
+    /** 공개 일정은 누구나, 비공개 일정은 작성자만 읽을 수 있습니다. */
+    private void checkReadable(Route route, Integer viewerId) {
+        if (route.isPublic()) {
+            return;
+        }
+        if (viewerId == null) {
+            throw new RouteAccessDeniedException(Reason.LOGIN_REQUIRED);
+        }
+        if (!isOwner(route, viewerId)) {
+            throw new RouteAccessDeniedException(Reason.NOT_OWNER);
+        }
+    }
+
+    /** 작성자 ID 는 지연 로딩 프록시에서도 추가 조회 없이 읽힙니다. */
+    private boolean isOwner(Route route, Integer userId) {
+        Integer ownerId = route.getUser() != null ? route.getUser().getId() : null;
+        return ownerId != null && Objects.equals(ownerId, userId);
     }
 
     /**
