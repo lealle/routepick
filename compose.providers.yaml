@@ -1,0 +1,27 @@
+# Explicit opt-in only. Use python dev/providers.py, never the default stack.
+name: routepick-providers
+services:
+  ai:
+    build:
+      context: ./Backend/python
+      dockerfile: Dockerfile.providers
+    command: ["python", "providers_entry.py"]
+    networks: [default, backend]
+    volumes: !override
+      - internal:/internal
+    secrets: [GEMINI_API_KEY, SERPAPI_KEY, GOOGLE_MAPS_API_KEY]
+  api:
+    networks: [default, backend]
+    secrets: [GOOGLE_MAPS_API_KEY]
+  web:
+    ports: !override
+      - "127.0.0.1:5174:5173"
+    environment:
+      VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:?browser Maps key is required}
+secrets:
+  GEMINI_API_KEY:
+    environment: GEMINI_API_KEY
+  SERPAPI_KEY:
+    environment: SERPAPI_KEY
+  GOOGLE_MAPS_API_KEY:
+    environment: GOOGLE_MAPS_API_KEY

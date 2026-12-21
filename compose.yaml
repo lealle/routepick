@@ -1,0 +1,61 @@
+name: routepick-dev
+services:
+  ai:
+    build: dev
+    networks: [backend]
+    volumes:
+      - ./dev/fixture.py:/app/fixture.py:ro
+      - ./Backend/python/modules/internal_auth.py:/app/internal_auth.py:ro
+      - internal:/internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "from socket import create_connection; create_connection(('127.0.0.1',8000), 2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
+    build:
+      context: Backend/sts/SmartRoutePlanner
+      dockerfile: Dockerfile.dev
+    networks: [backend]
+    depends_on:
+      ai:
+        condition: service_healthy
+    volumes:
+      - internal:/internal:ro
+      - database:/data
+      - ./dev/api.sh:/api.sh:ro
+    command: ["bash", "-c", "tr -d '\\r' < /api.sh > /tmp/start-api.sh && exec bash -e /tmp/start-api.sh"]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/swagger-ui/index.html >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  web:
+    command: ["npm","run","dev","--","--mode","docker","--host","0.0.0.0","--port","5173","--strictPort"]
+    build:
+      context: Frontend/trip
+      dockerfile: Dockerfile.dev
+    networks: [default, backend]
+    ports:
+      - "127.0.0.1:${ROUTEPICK_PORT:-5173}:5173"
+    environment:
+      ROUTEPICK_API: http://api:8080
+      VITE_SALT: routepick-demo
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./Frontend/trip/src:/app/src:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  internal:
+  database:
+networks:
+  backend:
+    internal: true

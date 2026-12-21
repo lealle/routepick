@@ -1,0 +1,9 @@
+*
+!gradle/
+!gradlew
+!build.gradle
+!settings.gradle
+!src/main/java/
+**/.env*
+**/application-local*
+**/application-prod*

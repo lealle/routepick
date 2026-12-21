@@ -44,6 +44,9 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
     // 쿼리 수 측정 테스트용 메모리 DB (Oracle 호환 모드, 테스트에만 사용)
     testRuntimeOnly 'com.h2database:h2'
+    if (project.hasProperty('dockerH2')) {
+        runtimeOnly 'com.h2database:h2'
+    }
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     
     // 2. JWT (JJWT) - 0.11.5
@@ -70,6 +73,7 @@ dependencies {
 // DB가 필요한 테스트는 @Tag("db")를 붙이고 기본 실행에서 뺍니다.
 // DB가 준비된 환경에서는 ./gradlew test -PincludeDbTests 로 함께 돌립니다.
 tasks.named('test') {
+    inputs.file('../../../dev/api.sh').withPropertyName('dockerStorageSettings')
     useJUnitPlatform {
         if (!project.hasProperty('includeDbTests')) {
             excludeTags 'db'
