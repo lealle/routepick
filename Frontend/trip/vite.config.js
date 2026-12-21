@@ -7,20 +7,10 @@ export default defineConfig({
   server: {
   proxy: {
     '/sts': {
-      target: 'http://localhost:8080',
+      target: process.env.ROUTEPICK_API || 'http://localhost:8080',
       changeOrigin: true,
       rewrite: (path) => path.replace(/^\/sts/, ''),
     },
-    '/py': {
-      target: 'http://localhost:8000',
-      changeOrigin: true,
-      rewrite: (path) => path.replace(/^\/py/, ''),
-    },
-    '/pyu': {
-      target: 'http://127.0.0.1:8000',
-      changeOrigin: true,
-      rewrite: (path) => path.replace(/^\/pyu/, ''),
-    }
   }
 }
 

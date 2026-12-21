@@ -90,27 +90,16 @@ const SignupComponent = () => {
         });
 
         if (response.ok) {
-            const data = await response.json();
-            console.log('회원가입 성공:', data);
-            
-            // (선택) 회원가입 후 바로 로그인 처리를 하려면 여기서 토큰 저장
-            // localStorage.setItem('accessToken', data.access_token);
-            
             alert("회원가입이 완료되었습니다!");
             navigate('/login'); // 4. 로그인 페이지로 이동
         } else {
             // 서버에서 에러 응답이 온 경우
             const errorData = await response.json(); // 백엔드 에러 메시지 확인
-            console.error('회원가입 실패:', errorData);
             alert(`회원가입 실패: ${errorData.message || '알 수 없는 오류'}`);
         }
-    } catch (error) {
-        console.error('네트워크 오류:', error);
+    } catch {
         alert("서버와 통신 중 오류가 발생했습니다.");
     }
-    // 실제 회원가입 로직이 여기에 들어갑니다.
-    console.log('회원가입 시도:', formData);
-    console.log('회원가입 성공 (데모)');
   };
 
   return (
