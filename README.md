@@ -1,5 +1,7 @@
 # RoutePick 🧭
 
+**[두 사람의 Git·Docker 개발 안내](docs/LOCAL-PAIR.md)** · 공동 개발 브랜치 `dev/routepick-docker-ai`
+
 > AI 기반 여행 일정 생성 & 지도 기반 경로 최적화 웹 서비스
 
 여행지를 하나씩 검색하고 동선을 직접 짜는 번거로움을 줄이기 위해 만든 팀 프로젝트입니다. (2025.12 ~ 2026.01)
@@ -43,7 +45,18 @@ Frontend/
   trip/                    React + Vite 웹 클라이언트
 ```
 
-## 로컬 실행
+## Docker로 로컬 실행
+
+Docker Desktop에서 Linux 컨테이너를 사용한다. 저장소 루트에서 다음 명령을 실행한 뒤 [예제 웹](http://127.0.0.1:5173/)을 연다. 외부 API 키 없이 가입, 로그인과 예제 일정을 확인할 수 있다.
+
+```powershell
+docker compose --env-file NUL up -d --build --wait --wait-timeout 180
+docker compose --env-file NUL ps
+```
+
+잠시 중지할 때는 `docker compose --env-file NUL stop`, 다시 시작할 때는 `docker compose --env-file NUL start`를 실행한다. 계정과 DB에 저장한 일정은 프로젝트 전용 볼륨에 남는다. 볼륨을 삭제하지 않는다. 재시작 후에는 기존 계정으로 다시 로그인한다. 실제 API 모드, 테스트, 브랜치 운영은 [개발 안내](docs/LOCAL-PAIR.md)를 참고한다.
+
+## 모듈별 직접 실행
 
 설정 파일(DB 접속 정보, JWT 키, 외부 API 키)은 저장소에 넣지 않았습니다. 각자 환경 변수나 로컬 설정 파일로 넣어 주세요.
 
@@ -54,8 +67,8 @@ cd Backend/sts/SmartRoutePlanner
 
 # AI 서버
 cd Backend/python
-pip install fastapi uvicorn python-dotenv google-generativeai googlemaps google-search-results geopy ortools scikit-learn numpy   # requirements 파일은 아직 없음
-uvicorn main_api:app --reload
+python -m pip install -r requirements.txt
+uvicorn server:app --reload
 
 # Frontend
 cd Frontend/trip
