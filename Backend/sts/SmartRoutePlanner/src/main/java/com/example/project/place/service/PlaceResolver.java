@@ -1,6 +1,7 @@
 package com.example.project.place.service;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -59,7 +60,7 @@ public class PlaceResolver {
             if (dto == null || dto.getLat() == 0 || dto.getLng() == 0) {
                 throw new PlaceApiException("Google Place Details 좌표 정보 없음 placeId=" + id);
             }
-            resolved.put(id, saveOrReuse(id, dto));
+            resolved.put(id, saveOrReuse(dto));
         }
         return resolved;
     }
@@ -69,11 +70,11 @@ public class PlaceResolver {
      * 그때는 먼저 저장된 줄을 다시 읽어 그대로 씁니다. 이 클래스는 트랜잭션이 없어서
      * 실패한 저장 트랜잭션만 롤백되고, 다시 읽는 쿼리는 새 트랜잭션에서 돕니다.
      */
-    private Place saveOrReuse(String id, PlaceRequestDto dto) {
+    public Place saveOrReuse(PlaceRequestDto dto) {
         try {
             return placeService.savePlace(dto);
         } catch (DataIntegrityViolationException e) {
-            return placeService.findByGooglePlaceIds(Set.of(id)).stream()
+            return placeService.findByGooglePlaceIds(Collections.singleton(dto.getGooglePlaceId())).stream()
                     .findFirst()
                     .orElseThrow(() -> e);
         }
