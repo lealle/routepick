@@ -55,6 +55,13 @@ export function createAuthErrorHandler({
   storage = globalThis.localStorage,
 }) {
   const clearTokens = () => AUTH_KEYS.forEach((k) => storage.removeItem(k));
+  // 비로그인도 여는 화면(공유 링크)은 _skipLoginRedirect 로 이동을 막고, 원래 401 을 받아 직접 안내한다.
+  const fail = (original, error, reason) => {
+    clearTokens();
+    if (original._skipLoginRedirect) return Promise.reject(error);
+    onAuthFailure();
+    return Promise.reject(reason);
+  };
 
   return async function handleAuthError(error) {
     const original = error?.config;
@@ -68,9 +75,7 @@ export function createAuthErrorHandler({
     if (status === 401) {
       // 이미 한 번 갱신해서 재시도한 요청이 또 401 이면 더 갱신하지 않는다(무한 루프 방지).
       if (original._retry) {
-        clearTokens();
-        onAuthFailure();
-        return Promise.reject(error);
+        return fail(original, error, error);
       }
       original._retry = true;
 
@@ -78,9 +83,7 @@ export function createAuthErrorHandler({
       try {
         accessToken = await refreshStoredTokens({ refresh, storage });
       } catch (refreshError) {
-        clearTokens();
-        onAuthFailure();
-        return Promise.reject(refreshError);
+        return fail(original, error, refreshError);
       }
 
       original.headers = original.headers || {};

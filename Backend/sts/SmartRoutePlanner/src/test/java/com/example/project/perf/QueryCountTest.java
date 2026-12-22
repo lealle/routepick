@@ -219,4 +219,18 @@ class QueryCountTest {
                 .allSatisfy(dto -> assertThat(dto.getRouteName()).startsWith("route"));
         assertThat(queries).isLessThanOrEqualTo(3);
     }
+    /**
+     * 상세 조회에 공개 여부 확인이 들어가도 쿼리가 늘지 않는지 봅니다.
+     * 수정 전(공개 확인 없음) 같은 조건에서 5회였습니다. 작성자 ID 는 지연 로딩 프록시에서 읽어 추가 조회가 없습니다.
+     */
+    @Test
+    void 일정_상세는_공개_확인이_들어가도_쿼리_수가_늘지_않는다() {
+        long ownerPrivate = countQueries(() -> routeService.getRouteDetail(firstRouteId, ownerId));
+        tx.executeWithoutResult(s -> routeRepository.findById(firstRouteId).orElseThrow().setPublic(true));
+        long anonymousPublic = countQueries(() -> routeService.getRouteDetail(firstRouteId, null));
+        System.out.println("[W2] getRouteDetail queries owner/private=" + ownerPrivate
+                + " anonymous/public=" + anonymousPublic + " (places=" + PLACES_PER_ROUTE + ", before=5)");
+        assertThat(ownerPrivate).isLessThanOrEqualTo(5);
+        assertThat(anonymousPublic).isLessThanOrEqualTo(5);
+    }
 }

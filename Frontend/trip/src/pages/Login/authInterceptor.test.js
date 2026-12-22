@@ -49,6 +49,28 @@ describe('createAuthErrorHandler', () => {
     expect(onAuthFailure).not.toHaveBeenCalled();
   });
 
+  it('_skipLoginRedirect 요청은 갱신하지 못해도 로그인 화면으로 보내지 않고 원래 401 을 넘긴다', async () => {
+    for (const saved of [{}, { access_token: 'old', refresh_token: 'dead' }]) {
+      storage = memoryStorage(saved);
+      refresh = vi.fn(async () => '');
+      handle = createAuthErrorHandler({ retry, refresh, onAuthFailure, storage });
+      const error = httpError(401, { url: '/x', headers: {}, _skipLoginRedirect: true });
+
+      await expect(handle(error)).rejects.toBe(error);
+
+      expect(onAuthFailure).not.toHaveBeenCalled();
+      expect(retry).not.toHaveBeenCalled();
+      expect(storage.dump()).toEqual({});
+    }
+  });
+
+  it('_skipLoginRedirect 요청도 갱신할 수 있으면 한 번 재시도한다', async () => {
+    await handle(httpError(401, { url: '/x', headers: {}, _skipLoginRedirect: true }));
+
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(storage.getItem('access_token')).toBe('new-access');
+  });
+
   it('갱신이 실패하면 토큰을 지우고 로그인 화면으로 보낸다', async () => {
     refresh.mockRejectedValueOnce(new Error('refresh 400'));
 
