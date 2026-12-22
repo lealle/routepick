@@ -98,12 +98,24 @@ public class RouteController {
                 : HttpStatus.FORBIDDEN;
     }
 
-    /** 특정 회원의 일정 목록 조회 */
+    /**
+     * 특정 회원의 일정 목록 조회 — 본인만 볼 수 있습니다.
+     * 비로그인은 401, 다른 회원 ID 는 403 으로 응답합니다.
+     * (GET /api/route/** 가 SecurityConfiguration 에서 permitAll 이라 여기서 직접 검사합니다.)
+     */
     @GetMapping("/member/{memberId}")
-    public List<RouteListItemDto> getRoutesByMember(
-            @PathVariable("memberId") Long memberId
+    public ResponseEntity<List<RouteListItemDto>> getRoutesByMember(
+            @PathVariable("memberId") Long memberId,
+            @AuthenticationPrincipal TravelUser loginUser
     ) {
-        return routeService.getRoutesByMember(memberId);
+        if (loginUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (loginUser.getId() == null || memberId == null
+                || loginUser.getId().longValue() != memberId.longValue()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(routeService.getRoutesByMember(memberId));
     }
 
     /** 일정 수정 */

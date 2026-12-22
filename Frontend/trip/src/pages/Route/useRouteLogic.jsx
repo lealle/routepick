@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useEffect } from 'react'; // import 추가 필요
 import { useAuth } from '../Login/AuthContext';
+import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
 const SALT = import.meta.env.VITE_SALT;
@@ -39,57 +40,9 @@ simpleAxios.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// 🔥 2. [응답 인터셉터] 토큰 만료 시 자동 갱신 로직 (새로 추가!)
-simpleAxios.interceptors.response.use(
-  (response) => {
-    return response; // 성공하면 그대로 리턴
-  },
-  async (error) => {
-    const originalRequest = error.config;
-
-    // 에러가 403(Forbidden)이고, 아직 재시도를 안 했다면?
-    // _skipAuthRefresh: 403 이 토큰 만료가 아니라 '권한 없음'인 요청 (예: 남의 비공개 일정 상세)
-    if (error.response && error.response.status === 403 && !originalRequest._retry && !originalRequest._skipAuthRefresh) {
-      originalRequest._retry = true; // 무한 루프 방지용 플래그
-
-      try {
-        const refreshToken = localStorage.getItem("refresh_token"); // 리프레시 토큰 가져오기
-
-        if (!refreshToken) {
-            // 리프레시 토큰도 없으면 진짜 로그아웃 시켜야 함
-            throw new Error("No refresh token");
-        }
-
-        // 1. 백엔드에 새 토큰 달라고 요청
-        // (주의: 이 요청은 axios.create()로 만든 게 아니라 쌩 axios를 써야 함)
-        const response = await axios.post('/api/v1/auth/refresh-token', {}, {
-            headers: {
-                'Authorization': `Bearer ${refreshToken}` // 보통 리프레시 토큰을 헤더에 실어 보냄
-            }
-        });
-
-        // 2. 새 토큰 받아서 저장
-        const newAccessToken = response.data.access_token; // 백엔드 응답 필드명 확인 필요
-        localStorage.setItem("access_token", newAccessToken);
-
-        // 3. 실패했던 요청의 헤더를 새 토큰으로 갈아끼우고 재요청
-        originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`;
-        return simpleAxios(originalRequest);
-
-      } catch (refreshError) {
-        console.error("토큰 갱신 실패:", refreshError);
-        // 갱신 실패 시 로그아웃 처리 (localStorage 비우고 로그인 페이지로)
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("refresh_token");
-        localStorage.removeItem("user");
-        window.location.href = '/login'; 
-        return Promise.reject(refreshError);
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
+// 🔥 2. [응답 인터셉터] 401 → 토큰 갱신 1회 후 재시도, 갱신 실패 → 로그인 화면, 403 → 재시도 없음
+// (axiosConfig.js 와 같은 모듈을 쓴다: ../Login/authInterceptor.js)
+attachAuthInterceptor(simpleAxios);
 // =====================================================================
 // 2. [API 서비스 객체]
 // =====================================================================
@@ -103,8 +56,8 @@ const api = {
   // data 형태 -> createPayload 임(객체)
 
   // [GET] 일정 상세 조회: ID로 특정 여행 일정을 가져옴
-  // 403 은 '남의 비공개 일정'이라는 뜻이라 토큰 갱신·로그아웃을 하지 않습니다(_skipAuthRefresh).
-  getRouteDetail: (id) => simpleAxios.get(`/${id}`, { _skipAuthRefresh: true }).then(res => res.data),
+  // 공유 링크는 비로그인도 엽니다. 401 이어도 로그인 화면으로 보내지 않고 안내만 합니다(_skipLoginRedirect).
+  getRouteDetail: (id) => simpleAxios.get(`/${id}`, { _skipLoginRedirect: true }).then(res => res.data),
 
   // [GET] 내 일정 목록: 특정 유저(memberId)의 모든 여행 리스트 조회
   getMyRoutes: (memberId) => simpleAxios.get(`/member/${memberId}`).then(res => res.data),

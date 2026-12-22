@@ -5,6 +5,7 @@ import axios from 'axios';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
+import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -38,6 +39,9 @@ const App = () => {
   // 🔥 [핵심 수정 2] 동적으로 초기 State 생성 함수
   // generateRequest 있으면 그 기간만큼 없을때 scheduleData가 있으면 그 기간만큼, 없으면 기본 3일치 생성
   const initializeItinerary = () => {
+    if (generateRequest && location.state?.aiResult) {
+      return itineraryFromResult(location.state.aiResult, generateRequest.days);
+    }
   const days = generateRequest ? generateRequest.days : 
         (scheduleData ? scheduleData.diffDays + 1 : 3);    
 
@@ -265,39 +269,24 @@ const handleOptimize = async () => {
 
 
   try {
-    const response = await axios.post("/py/optimize", {
+    // Spring(/sts/api/ai/optimize) 경유. 본문은 기존과 동일
+    const data = await aiClient.optimize({
       places: totalPlaces,
       days: scheduleData ? scheduleData.diffDays+1 : 3
-      
+
     });
     const dayCount = scheduleData ? scheduleData.diffDays+1 : 3
-    console.log(totalPlaces);
 
-    console.log("📡 백엔드 응답 도착:", response.data);
-    console.log("🔥 handleOptimize 실행됨 시작");
-
-    const result = response.data?.optimized_places;
-    console.log("📦 optimized_places(result):", result);
-
-    const newItinerary = {};
-
-    // 🔥 백엔드 구조가 [ [..], [..], [..] ] 이므로 이렇게 처리해야 함
-    // const getDayPlaces = (index) => {
-    //   const dayArr = result?.[index];
-    //   return Array.isArray(dayArr) ? dayArr : [];
-    // };
-
-    for (let i = 0; i < dayCount; i++) {
-      newItinerary[`day${i+1}`] = result?.[i] || [];
-    }
+    // 🔥 백엔드 구조가 [ [..], [..], [..] ] 이므로 dayN으로 변환
+    const newItinerary = itineraryFromResult(data, dayCount);
 
     setItineraryByDay(newItinerary);
     setIsOptimized(true);
     alert(`${dayCount}일 코스로 최적화 완료!`);
 
   } catch (err) {
-    console.log("❌ 최적화 중 오류 발생:", err);
-    alert("백엔드 오류");
+    console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
+    alert(aiErrorMessage(err, "백엔드 오류"));
   }
 
   console.log("🔥 handleOptimize 끝까지 실행됨");
@@ -339,18 +328,13 @@ const handleNearby = async () => {
   });
 
   try {
-    console.log("📤 백엔드로 보내는 데이터(formattedPlaces):", formattedPlaces);
-
-    // 3. API 호출
-    const response = await axios.post("/py/nearby", {
+    // 3. API 호출 — Spring(/sts/api/ai/nearby) 경유, 본문은 기존과 동일
+    const data = await aiClient.nearby({
       places: formattedPlaces, // [[...], [...]] 형태
     });
 
-    console.log("📡 백엔드 응답 도착(맛집):", response.data);
-
     // 4. 결과 처리
-    const recommendations = response.data?.recommendations || [];
-    console.log("😋 추천 맛집 리스트:", recommendations);
+    const recommendations = data?.recommendations || [];
 
     // 5. 상태 업데이트 (맛집 리스트를 저장할 state가 있다고 가정)
     // 예: const [recommendations, setRecommendations] = useState([]);
@@ -363,8 +347,8 @@ const handleNearby = async () => {
     }
 
   } catch (err) {
-    console.error("❌ 맛집 검색 중 오류 발생:", err);
-    alert("맛집 추천 기능을 수행하는 중 오류가 발생했습니다.");
+    console.error("❌ 맛집 검색 중 오류 발생:", err?.status, err?.code);
+    alert(aiErrorMessage(err, "맛집 추천 기능을 수행하는 중 오류가 발생했습니다."));
   }
 
   console.log("🍽️ handleNearby 끝까지 실행됨");
@@ -399,30 +383,21 @@ const handleNearby = async () => {
   const fetchGeneratedCourse = async () => {
     setIsLoading(true); // 로딩 시작
     try {
-      console.log("🚀 1. 요청 시작:", generateRequest);
-      
-      // 반드시 post 요청
-      const response = await axios.post("/py/generate", generateRequest);
-      const result = response.data?.optimized_places; 
-      
-      console.log("✅ 2. 응답 도착:", response);
+      // SurveyFourPage가 넘긴 aiResult가 있으면 재요청 없이 사용.
+      // 없을 때만 Spring(/sts/api/ai/generations)으로 1회 생성 + 폴링
+      const newItinerary = await resolveInitialCourse({
+        aiResult: location.state?.aiResult,
+        generateRequest,
+        client: aiClient,
+      });
 
-      const newItinerary = {};
-      const days = generateRequest.days;
-      
-      for (let i = 0; i < days; i++) {
-        newItinerary[`day${i+1}`] = result?.[i] || [];
-      }
-      
-      console.log("📦 3. 데이터 매핑 완료");
-      
       setItineraryByDay(newItinerary);
       setIsOptimized(true);
       setActiveTab('itinerary'); 
       
     } catch (err) {
-      console.error("❌ 에러 발생:", err);
-      alert("AI 코스 생성 중 오류가 발생했습니다."); 
+      console.error("❌ 에러 발생:", err?.status, err?.code);
+      alert(aiErrorMessage(err, "AI 코스 생성 중 오류가 발생했습니다.")); 
     } finally {
       setIsLoading(false); // 로딩 끝
     }
@@ -455,6 +430,24 @@ const handleNearby = async () => {
   /* ============================================================
      📍 화면 렌더링 (MapPage로 props 전달)
   ============================================================ */
+  if (import.meta.env.MODE === 'docker' && !API_KEY) {
+    return (
+      <main className="container py-5" style={{maxWidth: 760}}>
+        <p className="text-success fw-semibold">RoutePick · 로컬 미리보기</p>
+        <h1 className="h3">여행 일정</h1>
+        <p>외부 지도와 AI를 연결하지 않은 개발 환경입니다. 아래 장소는 테스트 데이터입니다.</p>
+        {isLoading && <p role="status">일정을 가져오는 중입니다.</p>}
+        {Object.entries(itineraryByDay).map(([day, places], index) => (
+          <section className="border rounded p-3 mb-3" key={day}>
+            <h2 className="h5">{index + 1}일차</h2>
+            {places.length === 0 ? <p>등록한 장소가 없습니다.</p> :
+              <ol>{places.map((place, n) => <li key={place.id ?? n}>{place.name}</li>)}</ol>}
+          </section>
+        ))}
+        <a href="/survey/SurveyFirstPage">다시 설문하기</a>
+      </main>
+    );
+  }
   return (
     <MapPage
       // ★ 3. MapPage에게 검색어 전달 (props로 넘겨줌)

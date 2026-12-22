@@ -16,6 +16,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -106,5 +108,49 @@ class AiAssistControllerTest {
         mvc.perform(post("/api/ai/nearby").contentType(MediaType.APPLICATION_JSON).content("{\"places\":[]}"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("AI_SERVER_ERROR"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "11", "-1", "\"3\"", "\"abc\"", "2.5", "null", "true", "99999999999"})
+    @DisplayName("재최적화 days가 1~10 정수가 아니면 400이고 AI 서버를 부르지 않는다")
+    void invalidOptimizeDays(String days) throws Exception {
+        mvc.perform(post("/api/ai/optimize").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"places\":[{\"name\":\"a\"}],\"days\":" + days + "}"))
+                .andExpect(status().isBadRequest());
+        verify(client, never()).post(any(), any());
+        verify(limiter, never()).consume(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 10})
+    @DisplayName("재최적화 days가 1~10이면 AI 서버로 넘긴다")
+    void validOptimizeDays(int days) throws Exception {
+        when(client.post(eq("/optimize"), any())).thenReturn(new ObjectMapper().readTree("{\"optimized_places\":[[]]}"));
+
+        mvc.perform(post("/api/ai/optimize").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"places\":[{\"name\":\"a\"}],\"days\":" + days + "}"))
+                .andExpect(status().isOk());
+        verify(client).post(eq("/optimize"), any());
+    }
+
+    @Test
+    @DisplayName("재최적화 days가 없으면 AI 서버 기본값에 맡기고 그대로 넘긴다")
+    void optimizeWithoutDays() throws Exception {
+        when(client.post(eq("/optimize"), any())).thenReturn(new ObjectMapper().readTree("{\"optimized_places\":[[]]}"));
+
+        mvc.perform(post("/api/ai/optimize").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"places\":[{\"name\":\"a\"}]}"))
+                .andExpect(status().isOk());
+        verify(client).post(eq("/optimize"), any());
+    }
+
+    @Test
+    @DisplayName("주변 검색은 days를 쓰지 않으므로 검사하지 않는다")
+    void nearbyIgnoresDays() throws Exception {
+        when(client.post(eq("/nearby"), any())).thenReturn(new ObjectMapper().readTree("{\"recommendations\":[]}"));
+
+        mvc.perform(post("/api/ai/nearby").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"places\":[[]],\"days\":0}"))
+                .andExpect(status().isOk());
     }
 }

@@ -1,113 +1,99 @@
-import React, { useEffect, useRef } from 'react';
-import { useMapsLibrary, useMap } from '@vis.gl/react-google-maps';
+import { useEffect, useRef, useState } from 'react';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { searchText, selectPrediction } from '../lib/mapsPlaces';
 import './SearchBox.css';
 
-const SearchBox = ({ onPlaceSelect }) => {
-  const inputRef = useRef(null);
-  const places = useMapsLibrary('places');
-  const map = useMap();
+export default function SearchBox({ onPlaceSelect }) {
+  const lib = useMapsLibrary('places');
+  const session = useRef(null);
+  const revision = useRef(0);
+  const [query, setQuery] = useState('');
+  const [choices, setChoices] = useState([]);
+  const [index, setIndex] = useState(-1);
+  const [error, setError] = useState('');
 
-  /* ----------------------------------------
-     Autocomplete
-  ---------------------------------------- */
+  function reset() {
+    revision.current++;
+    session.current = null;
+    setChoices([]);
+    setIndex(-1);
+  }
+
   useEffect(() => {
-    if (!places || !inputRef.current) return;
-                                        
-    const autocomplete = new places.Autocomplete(inputRef.current, {
-      fields: ['name', 'geometry', 'place_id', 'rating', 'user_ratings_total', 'photos', 'formatted_address'],
-      types: ['establishment'],
-    });
-
-    autocomplete.addListener('place_changed', () => {
-      const place = autocomplete.getPlace();
-
-      // ❗ geometry 없는 place는 다시 findPlaceFromQuery로 강제 검색
-      if (!place.geometry) return forceFind(place.name);
-
-      onPlaceSelect(place);
-      inputRef.current.value = "";
-    });
-  }, [places]);
-
-  /* ----------------------------------------
-     엔터 검색 (Intro와 완전 동일 구조로 강제)
-  ---------------------------------------- */
-  const handleEnterSearch = (e) => {
-    if (e.key !== 'Enter') return;
-
-    e.preventDefault();
-    forceFind(inputRef.current.value.trim());
-  };
-
-
-  /* ----------------------------------------
-     Intro 검색 방식으로 강제 findPlaceFromQuery 실행
-  ---------------------------------------- */
-  const forceFind = (query) => {
-  if (!query || !places || !map) return;
-
-  const service = new places.PlacesService(map);
-
-  // 1) place_id만 가져옴
-  service.findPlaceFromQuery(
-    {
-      query,
-      fields: ["place_id"],
-    },
-    (results, status) => {
-      if (
-        status !== places.PlacesServiceStatus.OK ||
-        !results ||
-        results.length === 0
-      ) {
-        console.log("❌ forceFind: 검색 실패", query);
-        return;
-      }
-
-      const placeId = results[0].place_id;
-
-      // 2) place_id로 getDetails 실행
-      service.getDetails(
-        {
-          placeId,
-          fields: [
-            "name",
-            "geometry",
-            "formatted_address",
-            "place_id",
-            "rating",
-            "user_ratings_total",
-            "photos",
-          ],
-        },
-        (detail, detailStatus) => {
-          if (
-            detailStatus === places.PlacesServiceStatus.OK &&
-            detail
-          ) {
-            onPlaceSelect(detail);
-            inputRef.current.value = "";
-          } else {
-            console.log("❌ getDetails 실패");
-          }
+    if (!lib || !query.trim()) return;
+    const current = revision.current;
+    const timer = setTimeout(async () => {
+      if (current !== revision.current) return;
+      try {
+        session.current ??= new lib.AutocompleteSessionToken();
+        const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: query.trim(), sessionToken: session.current, language: 'ko',
+        });
+        if (current === revision.current) {
+          setChoices(suggestions.map(s => s.placePrediction).filter(Boolean));
         }
-      );
+      } catch {
+        if (current === revision.current) setError('자동완성을 사용할 수 없습니다. Enter로 검색하세요.');
+      }
+    }, 300);
+    return () => { clearTimeout(timer); revision.current++; };
+  }, [lib, query]);
+
+  async function choose(prediction) {
+    if (!lib || !query.trim()) return;
+    reset();
+    const current = revision.current;
+    try {
+      const place = prediction
+        ? await selectPrediction(prediction)
+        : (await searchText(lib, query, 1))[0];
+      if (current !== revision.current) return;
+      if (!place) return setError('검색 결과가 없습니다.');
+      setError('');
+      setQuery('');
+      onPlaceSelect(place);
+    } catch {
+      if (current === revision.current) setError('장소 검색에 실패했습니다.');
     }
-  );
-};
+  }
 
-
+  function handleKey(event) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      choose(choices[index]);
+    } else if (event.key === 'Escape') {
+      reset();
+    } else if (choices.length && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      setIndex(i => event.key === 'ArrowUp' ? (i <= 0 ? choices.length - 1 : i - 1) : (i + 1) % choices.length);
+    }
+  }
 
   return (
     <div className="searchbox-container">
-      <input
-        ref={inputRef}
-        placeholder="가고 싶은 장소를 검색해주세요! (ex: 해운대)"
-        className="searchbox-input"
-        onKeyDown={handleEnterSearch}
-      />
-    </div>    
+      <input className="searchbox-input" placeholder="가고 싶은 장소를 검색해주세요! (ex: 해운대)"
+        aria-label="장소 검색" role="combobox" aria-autocomplete="list"
+        aria-expanded={choices.length > 0} aria-controls="place-suggestions"
+        aria-activedescendant={index >= 0 ? 'place-choice-' + index : undefined}
+        value={query} onKeyDown={handleKey}
+        onChange={event => {
+          revision.current++;
+          if (!event.target.value.trim()) session.current = null;
+          setChoices([]);
+          setIndex(-1);
+          setError('');
+          setQuery(event.target.value);
+        }}
+        onBlur={() => { if (choices.length) reset(); }} />
+      <div id="place-suggestions" role="listbox">
+        {choices.map((choice, i) => (
+          <button key={choice.placeId} id={'place-choice-' + i} type="button" tabIndex={-1}
+            role="option" aria-selected={index === i} onMouseDown={event => event.preventDefault()}
+            onClick={() => choose(choice)}>{choice.text.toString()}</button>
+        ))}
+      </div>
+      {error && <p role="status">{error}</p>}
+    </div>
   );
-};
-
-export default SearchBox;
+}

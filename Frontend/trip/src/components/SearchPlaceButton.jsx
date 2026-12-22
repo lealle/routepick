@@ -1,3 +1,4 @@
+import { nearby } from '../lib/mapsPlaces';
 import React from 'react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import './SearchPlaceButton.css';
@@ -6,56 +7,29 @@ const SearchPlaceButton = ({ type, onSearchResults, setShowButton, setActiveTab 
   const map = useMap();
   const placesLib = useMapsLibrary('places');
 
-  const handleSearch = () => {
+  const handleSearch = async () => {
     if (!map || !placesLib) return;
 
-    const service = new placesLib.PlacesService(map);
-
-    const request = {
-      location: map.getCenter(),
-      radius: 3000,
-      type: type
-    };
-
-    service.nearbySearch(request, (results, status) => {
-      if (status === placesLib.PlacesServiceStatus.OK) {
-        let filtered = results;
-
-          filtered = results.filter(
-            p =>
-              p.rating &&
-              p.rating >= 3.5 &&
-              p.user_ratings_total &&
-              p.user_ratings_total >= 50
-          );
-
-        if (filtered.length === 0) {
-          alert(
-            type === 'restaurant'
-              ? '조건(★3.5, 리뷰50+)을 만족하는 맛집이 없어요.'
-              : '검색 결과가 없습니다.'
-          );
-          return;
-        }
-
-        const formatted = filtered.map(p => ({
-          id: p.place_id,
-          name: p.name,
-          rating: p.rating,
-          reviews: p.user_ratings_total,
-          lat: p.geometry.location.lat(),
-          lng: p.geometry.location.lng(),
-          type: type,
-          photos: p.photos,
-          vicinity: p.vicinity,
+    try {
+      const results = await nearby(placesLib, map.getCenter(), 3000, type);
+      const formatted = results
+        .filter(p => p.rating >= 3.5 && p.user_ratings_total >= 50)
+        .map(p => ({
+          id: p.place_id, name: p.name, rating: p.rating, reviews: p.user_ratings_total,
+          lat: p.geometry.location.lat(), lng: p.geometry.location.lng(),
+          type, photos: p.photos, vicinity: p.vicinity,
         }));
-
-        onSearchResults(formatted);
-        setShowButton(false);
-        setActiveTab('search');
-        alert(`${formatted.length}개의 장소를 찾았습니다!`);
+      if (!formatted.length) {
+        alert(type === 'restaurant' ? '조건(★3.5, 리뷰50+)을 만족하는 맛집이 없어요.' : '검색 결과가 없습니다.');
+        return;
       }
-    });
+      onSearchResults(formatted);
+      setShowButton(false);
+      setActiveTab('search');
+      alert(`${formatted.length}개의 장소를 찾았습니다!`);
+    } catch {
+      alert('주변 검색에 실패했습니다. 지도 설정을 확인해 주세요.');
+    }
   };
 
   return (

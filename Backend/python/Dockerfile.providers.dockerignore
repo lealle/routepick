@@ -1,0 +1,12 @@
+*
+!requirements.txt
+!server.py
+!providers_entry.py
+!modules/
+modules/*
+!modules/*.py
+**/.env*
+**/*.pem
+**/*.key
+**/*credentials*
+**/*secret*

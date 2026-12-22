@@ -93,3 +93,15 @@ Thumbs.db
 .cxx/
 .kotlin/
 .externalNativeBuild/
+
+# Local credentials and provider-specific files
+service_account*.json
+serviceAccount*.json
+client_secret*.json
+config.local.json
+keystore.properties
+key.properties
+application-secret.*
+application-dev.*
+*.p8
+*.mobileprovision

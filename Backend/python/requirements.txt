@@ -1,0 +1,16 @@
+# Packages imported directly by the AI server (server.py, main_api.py, modules/).
+# Requires Python 3.12 or newer (numpy 2.5 and scikit-learn 1.10 need >=3.12). CI uses 3.12.
+# Pinned to the locally verified environment. Sub-dependencies are resolved by pip.
+# Keep this file ASCII-only: pip on Korean Windows reads it with the cp949 codec.
+# Install: cd Backend/python && python -m pip install -r requirements.txt
+fastapi==0.166.0
+uvicorn==0.56.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+geopy==2.5.0
+numpy==2.5.5
+scikit-learn==1.10.0
+ortools==9.12.4544
+google-generativeai==0.8.6
+google-api-core==2.33.0
+google_search_results==2.4.2

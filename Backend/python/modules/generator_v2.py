@@ -145,117 +145,49 @@ class CourseGeneratorV2(CourseGenerator):
         new_schedule = []
         current_time = 540 # 09:00
         
-        lunch_added = False
-        dinner_added = False
-        
-        LUNCH_TARGET = 690   # 11:30
-        DINNER_TARGET = 1050 # 17:30
-
-        # [추가] 식사 추가 허용 최대 거리 (km)
-        MAX_DINING_DIST_KM = 3.0
-    
-        last_place = None 
-        previous_place_obj = None 
-        
+        # One attempt per meal. The optional tag fallback costs at most one extra search.
+        meals = [(690, "점심"), (1050, "저녁")]
         for place in places:
-            # 1. 관광지 중복 체크
             p_id = place.get('id') or place.get('place_id')
             if p_id in added_place_ids:
                 continue
-            
-            added_place_ids.add(p_id) 
-
+            added_place_ids.add(p_id)
             place['day'] = day_seq
             new_schedule.append(place)
-            last_place = place
-            previous_place_obj = place 
-            
-            duration = place.get('duration_min', 90)
-            current_time += duration
-            
-        # 점심 로직
-        if not lunch_added and current_time >= LUNCH_TARGET:
-            restaurant = self._find_restaurant(place, "점심", tags)
-            
-            # [수정] 거리 체크 로직 추가
-            if restaurant:
-                dist = geodesic((place['lat'], place['lng']), (restaurant['lat'], restaurant['lng'])).km
-                if dist <= MAX_DINING_DIST_KM:
-                    print(f"   🍽️ 점심 추가 (시간: {int(current_time/60)}:{current_time%60:02d}, 거리: {dist:.1f}km)")
+            current_time += place.get('duration_min', 90)
+
+            while meals and current_time >= meals[0][0]:
+                _, meal_type = meals.pop(0)
+                restaurant = self._nearby_meal(place, meal_type, tags)
+                if restaurant and restaurant['id'] not in added_place_ids:
+                    added_place_ids.add(restaurant['id'])
                     restaurant['day'] = day_seq
                     new_schedule.append(restaurant)
-                    current_time += 60
-                    lunch_added = True
-                else:
-                    print(f"   ⚠️ 점심 건너뜀: 가장 가까운 식당이 너무 멂 ({dist:.1f}km)")
-        
-        # 저녁 로직
-        if not dinner_added and current_time >= DINNER_TARGET:
-            restaurant = self._find_restaurant(place, "저녁", tags)
-            
-            # [수정] 거리 체크 로직 추가
-            if restaurant:
-                dist = geodesic((place['lat'], place['lng']), (restaurant['lat'], restaurant['lng'])).km
-                if dist <= MAX_DINING_DIST_KM:
-                    print(f"   🍽️ 저녁 추가 (시간: {int(current_time/60)}:{current_time%60:02d}, 거리: {dist:.1f}km)")
-                    restaurant['day'] = day_seq
-                    new_schedule.append(restaurant)
-                    current_time += 90
-                    dinner_added = True
-                else:
-                    print(f"   ⚠️ 저녁 건너뜀: 가장 가까운 식당이 너무 멂 ({dist:.1f}km)")
-
-            # 저녁 누락 방지 (마지막 장소 기준)
-            if not dinner_added and last_place:
-                restaurant = self._find_restaurant(last_place, "저녁", tags)
-                if restaurant:
-                    dist = geodesic((last_place['lat'], last_place['lng']), (restaurant['lat'], restaurant['lng'])).km
-                    if dist <= MAX_DINING_DIST_KM:
-                        print(f"   🌙 일정 종료 후 저녁 추가 (거리: {dist:.1f}km)")
-                        restaurant['day'] = day_seq
-                        new_schedule.append(restaurant)
-
+                    current_time += restaurant['duration_min']
         return new_schedule
 
-    def _find_restaurant_with_backtrack(self, current_place, prev_place, meal_type, tags):
+    def _nearby_meal(self, place, meal_type, tags):
         if not self.recommender.gmaps:
-            print("   ⚠️ Google Maps API Key 없음")
             return None
-        
-        keyword_tagged = self.recommender._get_keyword_from_tags(tags, f"{meal_type} 맛집")
-        keyword_normal = f"{meal_type} 맛집"
-
-        res = self._find_restaurant(current_place, keyword_tagged, 3.0)
-        if res: return self._format_restaurant(res, current_place, meal_type)
-
-        res = self._find_restaurant(current_place, keyword_normal, 3.0)
-        if res: 
-            print(f"      ↪ 태그 조건 없음 -> 일반 맛집 선택")
-            return self._format_restaurant(res, current_place, meal_type)
-        
-        if prev_place and prev_place.get('id') != current_place.get('id'):
-            print(f"      ↪ 🚨 현재 위치({current_place['name']}) 식당 없음 -> 이전 관광지({prev_place['name']}) 주변 검색")
-            res = self._find_restaurant(prev_place, keyword_normal, 3.0)
-            if res:
-                return self._format_restaurant(res, prev_place, meal_type)
-
-        print(f"      ↪ 이전 장소도 식당 없음 -> 반경 10km 확장")
-        res = self._find_restaurant(current_place, keyword_normal, 10.0)
-        if res:
-             return self._format_restaurant(res, current_place, meal_type)
-
+        generic = f"{meal_type} 맛집"
+        tagged = self.recommender._get_keyword_from_tags(tags, generic)
+        for keyword in dict.fromkeys((tagged, generic)):
+            match = self._find_restaurant(place, keyword, 3.0)
+            if match:
+                return self._format_restaurant(match, place, meal_type)
         return None
 
     def _find_restaurant(self, location, keyword, dist_limit):
+        # 반경은 km 숫자여야 한다. 잘못된 인자(예: tags 목록)는 조용히 삼키지 않고 바로 실패시킨다.
+        if isinstance(dist_limit, bool) or not isinstance(dist_limit, (int, float)):
+            raise TypeError(f"dist_limit must be a number (km), got {type(dist_limit).__name__}")
+        radius_meter = int(dist_limit * 1000) + 2000
+
         try:
-            radius_meter = int(dist_limit * 1000) + 2000
-            
-            response = self.recommender.gmaps.places(
+            response = self.recommender.gmaps.search_restaurants(
                 query=keyword,
                 location=(location['lat'], location['lng']),
-                radius=radius_meter, 
-                language='ko',
-                type='restaurant' 
+                radius=radius_meter,
             )
             results = response.get('results', [])
             
@@ -275,18 +207,21 @@ class CourseGeneratorV2(CourseGenerator):
                     self.used_restaurant_ids.add(candidate.get('place_id'))
                     return candidate
             return None
-        except Exception:
+        except Exception as e:
+            # 예외 메시지에 요청 URL(키 포함)이 섞일 수 있어 타입만 남긴다.
+            print(f"   ⚠️ 식당 검색 실패 ({type(e).__name__})")
             return None
 
     def _format_restaurant(self, pick, location, meal_type):
-        photo_url = ""
+        # API 키를 응답에 싣지 않는다: 사진은 photo_reference 만 내려주고 URL 은 비운다.
+        photo_ref = None
         if pick.get('photos'):
-            photo_ref = pick['photos'][0]['photo_reference']
-            api_key = self.recommender.maps_key
-            photo_url = f"https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photo_reference={photo_ref}&key={api_key}"
+            photo_ref = pick['photos'][0].get('photo_reference')
+        photo_url = ""
 
         return {
             "id": f"dining_{location['id']}_{meal_type}",
+            "place_id": pick.get("place_id"),
             "name": pick.get('name'),
             "region": location.get('region', ""),
             "lat": pick['geometry']['location']['lat'],
@@ -296,6 +231,7 @@ class CourseGeneratorV2(CourseGenerator):
             "type": "restaurant",
             "vicinity": pick.get('formatted_address') or pick.get('vicinity', ""),
             "photoUrl": photo_url,
+            "photo_reference": photo_ref,
             "duration_min": 60 if meal_type == "점심" else 90,
             "best_time": "Lunch" if meal_type == "점심" else "Dinner",
             "day": 0, 

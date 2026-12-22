@@ -1,4 +1,5 @@
 // components/MapClickHandler.jsx
+import { getDetails } from '../lib/mapsPlaces';
 import { useEffect } from 'react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 
@@ -10,7 +11,8 @@ const MapClickHandler = ({ onPlaceSelect }) => {
     if (!map || !placesLib) return;
 
     // 지도 클릭 이벤트 리스너 등록
-    const listener = map.addListener('click', (event) => {
+    let active = true;
+    const listener = map.addListener('click', async (event) => {
       // 1. 기본 말풍선 방지
       event.stop();
 
@@ -18,39 +20,20 @@ const MapClickHandler = ({ onPlaceSelect }) => {
       // 케이스 A: POI(장소 아이콘) 클릭
       // -------------------------------------------------
       if (event.placeId) {
-        console.log("POI 클릭됨:", event.placeId);
-        
-        const service = new placesLib.PlacesService(map);
-        service.getDetails(
-          {
-            placeId: event.placeId,
-            fields: [
-              "place_id", "name", "geometry", "formatted_address", 
-              "rating", "user_ratings_total", "photos", "types"
-            ],
-          },
-          (place, status) => {
-            if (status === placesLib.PlacesServiceStatus.OK && place) {
-              const newPlace = {
-                id: place.place_id,
-                name: place.name,
-                lat: place.geometry.location.lat(),
-                lng: place.geometry.location.lng(),
-                formatted_address: place.formatted_address,
-                rating: place.rating || 0,
-               reviews: place.user_ratings_total || 0,
-                //  user_ratings_total 로 하다가 리뷰수 안받아져서 확인결과 key 값 잘못되어 reviews 로 변경 
-                photos: place.photos,
-                types: place.types,
-                isPOI: true
-              };
-              
-              // 부모에게 전달 (addToItinerary)
-              onPlaceSelect(newPlace);
-              alert(`'${newPlace.name}' 장소를 일정에 추가했습니다!`);
-            }
-          }
-        );
+        try {
+          const place = await getDetails(placesLib, event.placeId);
+          if (!active || !place) return;
+          onPlaceSelect({
+            id: place.place_id, name: place.name,
+            lat: place.geometry.location.lat(), lng: place.geometry.location.lng(),
+            formatted_address: place.formatted_address, rating: place.rating || 0,
+            reviews: place.user_ratings_total || 0, photos: place.photos,
+            types: place.types, isPOI: true,
+          });
+          alert(`'${place.name}' 장소를 일정에 추가했습니다!`);
+        } catch {
+          if (active) alert('장소 정보를 가져올 수 없습니다.');
+        }
       }
       // -------------------------------------------------
       // 케이스 B: 빈 땅 클릭
@@ -86,7 +69,7 @@ const MapClickHandler = ({ onPlaceSelect }) => {
     });
 
     // 컴포넌트 사라질 때 리스너 제거 (필수)
-    return () => listener.remove();
+    return () => { active = false; listener.remove(); };
 
   }, [map, placesLib, onPlaceSelect]);
 

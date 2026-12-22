@@ -155,8 +155,8 @@ class RouteDetailAccessHttpTest {
 
         report("PATCH 공개 전환 / 비로그인", result);
         // 보안 필터(anyRequest().authenticated())가 컨트롤러보다 먼저 막습니다.
-        // 진입점을 따로 정하지 않아 Spring Security 기본값(Http403ForbiddenEntryPoint)인 403 입니다.
-        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        // SecurityConfiguration 의 진입점이 인증 실패를 401 로 응답합니다.
+        assertThat(result.getResponse().getStatus()).isEqualTo(401);
         assertThat(isPublic(route)).isFalse();
         assertThat(findByIdCount()).isZero();
     }

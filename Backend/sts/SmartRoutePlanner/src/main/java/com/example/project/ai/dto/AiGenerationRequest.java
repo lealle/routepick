@@ -15,8 +15,11 @@ import jakarta.validation.constraints.Size;
  */
 public record AiGenerationRequest(
         @NotEmpty @Size(max = 5) List<@NotBlank @Size(max = 50) String> destination,
-        @Min(1) @Max(10) int days,
+        @Min(1) @Max(AiGenerationRequest.MAX_DAYS) int days,
         @Size(max = 10) List<@NotBlank @Size(max = 30) String> tags) {
+
+    /** 일정 일수 상한. /optimize 검사와 AI 서버(modules/days.py)도 같은 값을 씁니다. */
+    public static final int MAX_DAYS = 10;
 
     /**
      * 같은 조건이면 같은 모양이 되도록 정리합니다: 공백 제거, 태그는 중복 제거 후 정렬.

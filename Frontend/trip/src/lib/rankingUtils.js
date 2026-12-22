@@ -1,3 +1,5 @@
+import { getDetails, searchText } from './mapsPlaces.js';
+
 
 /* 1) 계절 계산 */
 export const getSeason = () => {
@@ -16,29 +18,8 @@ export const seasonKeywords = {
   autumn: ["가을 여행지", "단풍 명소"],
 };
 
-/* 3) PlacesService TextSearch */
-const textSearch = (keyword) => {
-  return new Promise((resolve) => {
-    const service = new window.google.maps.places.PlacesService(
-      document.createElement("div")
-    );
-
-    service.textSearch(
-      {
-        query: keyword,
-        language: "ko",
-        region: "KR",
-      },
-      (results, status) => {
-        if (status === window.google.maps.places.PlacesServiceStatus.OK) {
-          resolve(results);
-        } else {
-          resolve([]);
-        }
-      }
-    );
-  });
-};
+const textSearch = async keyword =>
+  searchText(await window.google.maps.importLibrary('places'), keyword);
 
 /* 4) 계절 기반 후보 수집 */
 export const fetchSeasonCandidates = async () => {
@@ -73,36 +54,12 @@ export const sortAndSelectTop10 = (places) => {
   return ranked.sort((a, b) => b.score - a.score).slice(0, 10);
 };
 
-/* 6) Places Details API */
-export const fetchDetails = (placeId) => {
-  return new Promise((resolve) => {
-    const service = new window.google.maps.places.PlacesService(
-      document.createElement("div")
-    );
-
-    service.getDetails(
-      {
-        placeId,
-        fields: [
-          "name",
-          "formatted_address",
-          "photos",
-          "rating",
-          "user_ratings_total",
-          "reviews",
-          "geometry" // 좌표 정보를 위해 필요함
-        ],
-        language: "ko",
-      },
-      (result, status) => {
-        if (status === window.google.maps.places.PlacesServiceStatus.OK) {
-          resolve(result);
-        } else {
-          resolve(null);
-        }
-      }
-    );
-  });
+export const fetchDetails = async placeId => {
+  try {
+    return await getDetails(await window.google.maps.importLibrary('places'), placeId, true);
+  } catch {
+    return null;
+  }
 };
 
 /* 7) 사진 URL 변환 */
