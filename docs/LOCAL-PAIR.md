@@ -31,13 +31,23 @@ python -B dev/providers.py ps
 python -B dev/providers.py down
 ```
 
-check는 환경변수가 준비된 경우에만 성공한다. 처음에 누락이 표시돼도 up을 직접 실행하면 해당 값을 입력할 수 있다. 입력값은 다음 실행을 위해 파일에 저장하지 않는다. 실행기는 실제 연동 전용 Compose 프로젝트를 만들며 [연동 웹](http://127.0.0.1:5174/)을 사용한다. 새 계정을 만든 뒤 [로그인](http://127.0.0.1:5174/login)한다. 자동 smoke.py 검사는 예제 전용이다. 실제 모드에서 버튼을 누르면 제3자에게 데이터가 전송되고 비용이 발생할 수 있다. 합성 입력으로 최소 1건만 확인하고 사용량도 함께 점검한다. 실제 모드의 Docker 빌드와 외부 요청은 아직 검증하지 않았다.
+check는 환경변수가 준비된 경우에만 성공한다. 처음에 누락이 표시돼도 up을 직접 실행하면 해당 값을 입력할 수 있다. 입력값은 다음 실행을 위해 파일에 저장하지 않는다. 실행기는 실제 연동 전용 Compose 프로젝트를 만들며 포트 5174를 사용한다. 브라우저에서는 `http://localhost:5174`나 `http://127.0.0.1:5174`로 연다. compose.providers.yaml이 두 주소를 Spring의 허용 목록에 넘긴다. 실제 브라우저에서 가입과 로그인을 확인한 기록은 아직 없다. 자동 smoke.py 검사는 예제 전용이다. 실제 모드에서 버튼을 누르면 제3자에게 데이터가 전송되고 비용이 발생할 수 있다. 합성 입력으로 최소 1건만 확인하고 사용량도 함께 점검한다. 실제 모드의 Docker 빌드와 외부 요청은 아직 검증하지 않았다.
 
 AI는 Backend/python/server.py를 사용한다. 이 모드에서 Python 변경은 이미지를 다시 빌드해야 반영된다. 기본 5173에는 실제 생성기가 들어가지 않는다. 개발용 데이터는 아래의 볼륨에 남는다. 운영 배포용 설정은 포함하지 않는다.
 
 ## 첫 실행
 
-각자 PC에서 Docker Desktop의 Linux 컨테이너 엔진과 Git을 준비한다. Windows PowerShell에서는 이 문서의 명령을 **compose.yaml이 있는 저장소 루트**에서 실행한다. 원본 보관 폴더를 덮어쓰지 않는다. 처음 받는 사람은 아래 ‘Git으로 둘이 작업하기’의 복제 명령부터 실행한다.
+각자 PC에서 Docker Desktop의 Linux 컨테이너 엔진과 Git을 준비한다. Windows PowerShell에서는 이 문서의 명령을 **compose.yaml이 있는 저장소 루트**에서 실행한다. 원본 보관 폴더를 덮어쓰지 않는다. 처음 받는 사람은 아래 ‘Git으로 둘이 작업하기’의 복제 명령부터 실행한다. 새 복제본에는 커밋되어 원격에 올라간 내용만 있다. 다른 PC의 미커밋 수정은 포함되지 않는다.
+
+기동 명령을 실행하기 전에 디스크 여유와 5173 포트를 확인한다. 여유 공간은 10GB 이상을 권한다. 실측 요구량은 아니다.
+
+```powershell
+[math]::Round(([IO.DriveInfo]'C').AvailableFreeSpace/1GB, 2)
+Get-NetTCPConnection -State Listen -LocalPort 5173 -ErrorAction SilentlyContinue |
+  Select-Object LocalAddress,OwningProcess
+```
+
+5173에 이 저장소의 기존 컨테이너가 아닌 프로그램이 나오면 아래를 실행하지 않는다. `::1`이나 `::`은 IPv6에서 쓰는 프로그램이다. `localhost:5173`을 열 때 그 프로그램이 대신 응답할 수 있으므로 원래 켠 곳에서 종료하고 다시 확인한다.
 
 ```powershell
 git status -sb
@@ -48,8 +58,9 @@ docker compose --env-file NUL up -d --build --wait --wait-timeout 180
 docker compose --env-file NUL ps
 ```
 
-macOS나 Linux에서는 NUL을 /dev/null로 바꾼다. 이 옵션은 개인별 환경 파일이 자동 적용되지 않게 한다. 첫 빌드에는 npm, Gradle, pip 패키지와 기본 이미지 다운로드 시간이 든다. 세 서비스가 모두 healthy이면 [홈](http://127.0.0.1:5173/)을 연다.
+macOS나 Linux에서는 NUL을 /dev/null로 바꾼다. 이 옵션은 개인별 환경 파일이 자동 적용되지 않게 한다. 첫 빌드에는 npm, Gradle, pip 패키지와 기본 이미지 다운로드 시간이 든다. 세 서비스가 모두 healthy이면 5173 포트를 다시 확인하고 브라우저에서 `http://localhost:5173`을 연다.
 
+**브라우저 주소는 Spring의 허용 목록에 있어야 한다.** compose.yaml이 `localhost`와 `127.0.0.1`의 5173을 모두 허용한다. PR #30 이전에 만든 api 컨테이너에는 이 설정이 없어 `127.0.0.1:5173`의 가입과 로그인이 `Invalid CORS request`와 함께 403이 된다. 이때는 위의 `up --build` 명령으로 다시 만든다. Docker 없이 Spring만 켜면 `http://localhost:5173`과 `http://localhost:3000`만 허용한다. 실제 브라우저를 거친 확인은 아직 하지 않았다.
 
 ### 실행 구성
 
@@ -65,8 +76,40 @@ Spring과 AI는 내부 네트워크만 쓴다. 외부 지도·실제 식당 데�
 
 1. Windows에서 Docker Desktop을 열고 Linux 엔진이 준비될 때까지 기다린다. Windows PowerShell에서 compose.yaml이 있는 저장소 루트를 연다. 이 폴더를 IDE에서 열어야 화면 변경이 반영된다.
 2. 기존 컨테이너가 있어도 이 변경을 처음 적용할 때는 위의 up --build 명령으로 이미지를 다시 만든다. start만 하면 이전 Java 이미지가 실행될 수 있다. 기존 메모리 DB에서 자동 이관되지는 않는다. 이전 테스트 자료가 필요하면 먼저 보존한다.
-3. [회원가입](http://127.0.0.1:5173/signup)에서 가상 이메일·닉네임·생년월일·성별과 다른 서비스에 쓰지 않는 8자리 이상 암호를 입력한다. [로그인](http://127.0.0.1:5173/login) 후 홈으로 이동하면 [설문](http://127.0.0.1:5173/survey/SurveyFirstPage)에서 이틀 일정을 요청한다. 예제에서는 일자별 Demo 장소가 보인다. 외부 지도와 실제 추천은 5174에서 별도 검증한다.
+3. 브라우저에서 `http://localhost:5173/signup`을 열고 가상 이메일·닉네임·생년월일·성별과 다른 서비스에 쓰지 않는 8자리 이상 암호를 입력한다. `/login`에서 로그인한 뒤 홈으로 이동하면 `/survey/SurveyFirstPage`에서 이틀 일정을 요청한다. 예제에서는 일자별 Demo 장소가 보여야 한다. 외부 지도와 실제 추천은 5174에서 별도 검증한다.
 4. 계정 유지 확인은 중지와 재개 후 방금 만든 계정으로 다시 로그인한다. 테스트로 만든 임시 계정은 실제 개발 DB에 존재하지 않는다. 재시작 후 이전 토큰이 남아 있으면 로그아웃한 다음 기존 계정으로 로그인한다.
+
+### 직접 일정 만들기
+
+**먼저 받은 코드에 이 기능이 있는지 확인한다.** 저장소 루트에서 실행한다.
+
+```powershell
+Test-Path .\Frontend\trip\src\lib\demoPlaces.js
+```
+
+`False`이면 이 기능이 들어오기 전의 코드다. 예제 화면은 설문 결과만 보여 주고 직접 편집과 저장 버튼이 없다. 최신 main을 받기 전에는 이 절을 건너뛴다. `True`일 때만 아래를 진행한다.
+
+예제 편집은 다음 조건이 모두 맞을 때만 켜진다. Vite 개발 서버의 docker 모드, 브라우저 지도 키 없음, `localhost`나 `127.0.0.1` 주소, 그리고 직접 지정한 로컬용 API다. `ROUTEPICK_API`가 내 PC 주소이거나 `http://api:8080`이어야 한다. Compose는 이 값을 이미 넘긴다. Docker 없이 켤 때 지정하지 않으면 편집 화면 대신 지정 방법을 안내한다. 로그인 같은 다른 화면은 이때도 기본값 `localhost:8080`으로 요청을 보낸다. **공용이나 운영 API에는 절대 연결하지 않는다.** 저장할 때 합성 장소와 일정이 연결된 DB에 실제로 기록된다. 코드는 API 주소만 검사하며 그 뒤의 DB가 무엇인지는 알지 못한다.
+
+이전 버전의 컨테이너를 쓰고 있었다면 `vite.config.js`가 이미지에 들어 있으므로 [첫 실행](#첫-실행)의 확인을 거쳐 `up --build`로 web 이미지를 다시 만들어야 한다. `start`만 하면 화면 코드만 새것이고 예제 편집은 켜지지 않는다.
+
+**다음 중 하나라도 보이면 가입이나 저장을 하지 않고 중지한다.**
+
+- 주소가 Compose로 연 5173이 아니거나, 다른 프로그램이 5173을 함께 쓰고 있다.
+- 편집 화면에 `RoutePick · 로컬 미리보기` 안내가 없다. 실제 지도나 지도 오류가 나오는 경우도 포함한다.
+- 프론트가 어느 API에 연결됐는지 모른다. `ROUTEPICK_API`를 직접 바꾼 적이 있다면 로컬 주소인지 먼저 확인한다.
+
+1. 가상 계정으로 로그인하고 홈의 `직접 일정 만들기`를 누르거나 `/history`를 연다. `➕ 새로운 여행 일정 만들기`에서 1~5일의 기간을 고르고 `확인하기`를 누른다. 설문은 거치지 않는다.
+2. `장소를 추가할 날`을 고르고 합성 장소 10곳에서 검색해 `추가`한다. 하루 일정이면 날짜 선택이 나오지 않는다. `나의 일정`에서 끌어서 순서와 날짜를 바꾼다.
+3. 최적화하지 않고 바로 `저장하기`를 누른다. 저장할 때 합성 장소를 먼저 등록하고 일정을 저장한다.
+4. 상세 화면의 날짜와 순서를 확인하고, 새로고침해서 다시 본다. `수정하기`로 고친 뒤 한 번 더 저장한다.
+5. 새 일정은 비공개다. 로그아웃하거나 다른 계정으로 열면 상세가 보이지 않아야 한다. `/history`에서 공유하기를 누르면 공개로 바뀌고 링크가 나온다.
+
+`예제로 나누기`는 장소를 날짜에 규칙대로 나눌 뿐 **실제 최적화가 아니다.** 이동 경로와 거리를 계산하지 않는다.
+
+편집 중 로그인이 끊기면 **새 탭에서 같은 계정으로 다시 로그인**하고 원래 탭에서 저장을 다시 누른다. 원래 탭을 새로고침하거나 다른 화면으로 옮기면 저장하지 않은 내용은 사라진다. 편집 화면이 아닌 곳에서 로그인이 끝나면 로그인 화면으로 이동한다.
+
+화면 코드는 가짜 API로, 서버는 MockMvc와 메모리 H2로 각각 자동 검사한다. 실제 브라우저, Spring, H2를 함께 켠 확인은 아직 하지 않았다.
 
 ### SQL Developer를 함께 쓸 때
 
@@ -85,7 +128,7 @@ WHERE table_name IN ('TRAVEL_USER', 'TOKEN', 'ROUTE', 'ROUTE_PLACE')
 ORDER BY table_name, column_id;
 ```
 
-**Backend/sts/RoutePlanner.sql은 그대로 실행하지 않는다.** 처음에 기존 테이블과 시퀀스를 삭제하는 명령이 있다. TOKEN의 user_id·MEMBER 참조도 현재 엔티티의 memberid·TRAVEL_USER와 다르다. 먼저 별도 개발 스키마에서 매핑과 마이그레이션을 검토한다. 특히 TOKEN.TOKEN이 기존 255자라면 토큰 식별자 추가 후 긴 이메일에서 저장이 실패할 수 있다. 엔티티는 2000자로 지정했다.
+**Backend/sts/RoutePlanner.sql은 그대로 실행하지 않는다.** 원문은 처음에 기존 테이블과 시퀀스를 삭제하므로 파일 전체를 주석으로 바꿔 보존한다. 예전 복제본에는 주석 처리하지 않은 원문이 남아 있을 수 있다. 주석을 풀어서 실행하지도 않는다. 자세한 내용은 [구형 SQL 안내](legacy-routeplanner-sql.md)에 있다. TOKEN의 user_id·MEMBER 참조도 현재 엔티티의 memberid·TRAVEL_USER와 다르다. 먼저 별도 개발 스키마에서 매핑과 마이그레이션을 검토한다. 특히 TOKEN.TOKEN이 기존 255자라면 토큰 식별자 추가 후 긴 이메일에서 저장이 실패할 수 있다. 엔티티는 2000자로 지정했다.
 
 Oracle 연결은 이번 기본 구성에 포함되지 않는다. 향후 Docker에서 Windows Oracle을 연결하려면 [Docker Desktop 호스트 연결 방식](https://docs.docker.com/desktop/features/networking/networking-how-tos/)을 참고한다. API 컨테이너 내부의 localhost는 자기 자신이다. 별도 Compose 설정에서 호스트 도달 경로, Oracle JDBC 드라이버, 별도 개발 계정, 스키마 검증 정책을 준비해야 한다. 현재 dev/api.sh는 H2를 직접 지정하므로 환경변수 하나만 바꿔서는 전환되지 않는다. 두 개발자가 같은 Oracle을 공유하려고 인터넷에 DB 포트를 개방하지 않는다.
 
@@ -120,33 +163,127 @@ smoke.py는 매 실행마다 가상 사용자 한 명과 이틀짜리 작업 한
 
 ### DB가 남는 조건
 
-API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스키마 정책은 update다. 같은 Docker 엔진, 같은 Compose 프로젝트와 볼륨에서 stop/start, Docker Desktop 재시작, down 후 up, 이미지 재빌드를 해도 커밋한 데이터가 남는다. 로그인 토큰은 API를 다시 시작하면 바뀐 서명 키 때문에 만료될 수 있다. **기존 계정으로 다시 로그인**한다. 5173의 예제 미리보기에는 별도 일정 저장 버튼이 없다. 저장하지 않은 브라우저 화면과 진행 중인 작업의 복원은 보장하지 않는다.
+API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스키마 정책은 update다. 같은 Docker 엔진, 같은 Compose 프로젝트와 볼륨에서 stop/start, Docker Desktop 재시작, down 후 up, 이미지 재빌드를 해도 커밋한 데이터가 남는다. 로그인 토큰은 API를 다시 시작하면 바뀐 서명 키 때문에 만료될 수 있다. **기존 계정으로 다시 로그인**한다. 저장 버튼이 있는 버전인지는 위의 [직접 일정 만들기](#직접-일정-만들기)에서 확인한다. 저장하지 않은 브라우저 화면과 진행 중인 작업의 복원은 보장하지 않는다.
 
 - 예제 볼륨은 `routepick-dev_database`, 실연동은 `routepick-providers_database`다. 프로젝트 이름을 바꾸면 새 DB가 열린다. 계정이 안 보이면 먼저 Docker context, 프로젝트와 모드를 확인한다.
 - 기존 메모리 DB에서 자동 이관되지 않는다. 이전 컨테이너가 있다면 필요한 자료를 먼저 별도로 보존하고 첫 적용 시 `docker compose --env-file NUL up -d --build --wait`로 새 구성을 반영한다. 중지한 이전 컨테이너를 start만 하면 새 볼륨이 적용되지 않는다.
 - **볼륨 삭제 옵션인 down -v, Docker 초기화, 볼륨 정리 금지.** 볼륨은 백업이 아니다. 중요한 변경 전에 API를 멈추고 Docker Desktop의 Volumes에서 해당 DB 볼륨을 별도 파일로 내보낸다. 복구 시 새 볼륨으로 검증한 후 전환한다. DB 파일, 백업, 키는 Git에 넣지 않는다.
-- 보존 확인은 가상 계정 가입 → 테스트 일정 저장 API 사용 → stop/start → 같은 계정으로 로그인 → 저장한 일정 조회 순서로 한다. 자동 검사는 루트에서 `python -B -m unittest discover -s dev -p test_storage.py`, Spring 모듈에서 `.\gradlew.bat test --tests '*DockerStorageTest'`로 실행한다. 각각 두 모드의 볼륨과 임시 H2 재연결을 검사한다.
+- 보존 확인은 가상 계정 가입 → 합성 장소를 `POST /api/place`로 먼저 등록 → 테스트 일정 저장 API 사용 → stop/start → 같은 계정으로 로그인 → 저장한 일정 조회 순서로 한다. 자동 검사는 루트에서 `python -B -m unittest discover -s dev -p test_storage.py`, Spring 모듈에서 `.\gradlew.bat test --tests '*DockerStorageTest'`로 실행한다. 각각 두 모드의 볼륨과 임시 H2 재연결을 검사한다.
 
-- 포트 충돌이 나면 PowerShell에서 `$env:ROUTEPICK_PORT = '5175'`로 지정하고 up을 다시 실행한다. 같은 터미널에서 검사하며 브라우저 주소도 5175로 바꾼다. 5174는 실제 연동 전용으로 비워 둔다. 로그인이 풀리면 재로그인한다.
-- 같은 PC에서 두 작업 폴더를 동시에 띄울 때는 포트와 함께 `$env:COMPOSE_PROJECT_NAME = 'routepick-b'`도 바꾼다. 이후 ps, logs, down 모두 같은 터미널에서 실행한다.
-- 홈은 뜨는데 요청이 실패하면 먼저 ps와 smoke.py를 본다. 401 또는 403은 로그인과 토큰을 확인한다. 400은 요청의 기간·목적지·태그를 확인한다. 429라면 재시도를 멈추고 제한이 풀릴 때까지 기다린다. 502나 503은 api와 ai 상태부터 확인한다. 로그 공유 전 인증 정보, 주소, 요청 본문을 지운다.
+- 포트 충돌이 나면 5173을 쓰는 프로그램을 원래 켠 곳에서 종료한다. 꼭 다른 포트가 필요하면 `ROUTEPICK_PORT`를 쓴다. Compose가 화면 포트와 Spring의 허용 주소를 함께 바꾼다. Docker 없이 켤 때는 `APP_CORS_ALLOWED_ORIGINS`에 실제 브라우저 주소를 적는다. 이 값은 기본 목록에 더하지 않고 전체를 대체하므로 쓸 주소를 쉼표로 모두 적는다. 5174는 실제 연동 전용으로 비워 둔다. 로그인이 풀리면 재로그인한다.
+- 같은 PC에서 두 작업 폴더를 동시에 띄울 때는 포트와 함께 `$env:COMPOSE_PROJECT_NAME = 'routepick-b'`도 바꾼다. 포트는 `ROUTEPICK_PORT`로 지정한다. 이후 ps, logs, down 모두 같은 터미널에서 실행한다.
+- 홈은 뜨는데 요청이 실패하면 먼저 ps와 smoke.py를 본다. 403 응답이 `Invalid CORS request`이면 브라우저 주소를 확인한다. smoke.py는 Origin을 보내지 않으므로 통과해도 이 문제를 찾지 못한다. 그 밖의 401은 로그인이 없거나 만료된 것이므로 다시 로그인한다. 403은 권한이 없는 것이다. 400은 요청의 기간·목적지·태그를 확인한다. 429라면 재시도를 멈추고 제한이 풀릴 때까지 기다린다. 502나 503은 api와 ai 상태부터 확인한다. 로그 공유 전 인증 정보, 주소, 요청 본문을 지운다.
 
 ## Git으로 둘이 작업하기
 
-두 사람의 공통 출발점은 `dev/routepick-docker-ai`다. 기존 통합 대상은 `personal/local-snapshot-20261208`로 유지한다. 두 개발자는 저장소에 접근할 권한이 필요하다. 개인 브랜치를 push하려면 쓰기 권한도 필요하다. 아직 권한이 없으면 저장소 소유자가 GitHub의 Settings → Collaborators에서 해당 계정을 초대한다.
+### 기준 브랜치
+
+**`main` 하나를 기준으로 쓴다.** 새 작업은 `origin/main`에서 분기하고 PR도 main으로 보낸다. 병합은 저장소 소유자가 결정한다.
+
+`dev/routepick-docker-ai`는 PR #30으로 main에 합쳐졌다. `personal/local-snapshot-20261208`도 #25로 합쳐졌다. 둘 다 새 작업의 출발점이나 PR 대상으로 쓰지 않는다. 이전 안내를 따라 dev 브랜치에서 작업 중이었다면 커밋한 뒤 `git fetch origin`과 `git merge origin/main`으로 최신 내용을 받는다.
+
+원격과 공통 조상이 없는 예전 로컬 사본에서는 pull, 강제 push, `--allow-unrelated-histories`를 쓰지 않는다. 사본은 보관하고 새 폴더에 복제한다.
+
+### 저장소 받기
+
+두 개발자는 저장소에 접근할 권한이 필요하다. 개인 브랜치를 push하려면 쓰기 권한도 필요하다. 아직 권한이 없으면 저장소 소유자가 GitHub의 Settings → Collaborators에서 해당 계정을 초대한다.
 
 ```powershell
-git clone --branch dev/routepick-docker-ai https://github.com/lealle/routepick.git RoutePick-pair
+git clone https://github.com/lealle/routepick.git RoutePick-pair
 Set-Location RoutePick-pair
 git status -sb
-git rev-parse --short HEAD
-docker compose --env-file NUL config -q
-docker compose --env-file NUL up -d --build --wait --wait-timeout 180
+git rev-parse HEAD
+Test-Path .\compose.yaml
 ```
+
+**여기서 멈추고 결과를 본다.** 이 블록은 코드를 받기만 하고 아무것도 켜지 않는다. `RoutePick-pair` 폴더가 이미 있어 복제가 실패했다면 그 폴더를 지우거나 덮어쓰지 말고 멈춘다.
+
+1. 브랜치가 `main`이고, 두 사람의 SHA가 같고, 마지막 값이 `True`인지 확인한다.
+2. [첫 실행](#첫-실행)으로 가서 디스크 여유와 5173 포트부터 확인한다. 다른 앱이 5173을 쓰거나 `::1`, `::`이 보이면 켜지 않는다.
+3. 모두 문제없을 때만 그 절의 기동 명령을 실행한다.
+
+**새 복제본에는 원격에 올라간 커밋만 있다.** 상대 PC에서 커밋하지 않았거나 push하지 않은 수정은 보이지 않는다. 이 문서를 다른 경로로 먼저 받았다면 문서에 적힌 기능이 복제본에 없을 수 있다. 직접 일정 만들기가 들어 있는지는 [해당 절](#직접-일정-만들기)의 첫 명령으로 확인한다. 없으면 오류가 아니라 아직 공유되지 않은 것이다.
 
 기존 수정본을 가진 사람은 다시 복제하지 않는다. Git은 코드와 실행 구성을 동기화한다. 각자 Docker를 실행하고 가상 계정을 만든다. DB 볼륨과 키는 공유하지 않는다. Windows PowerShell 외 Linux·macOS에서는 `--env-file NUL`을 `--env-file /dev/null`로 바꾼다.
 
-### 공동 브랜치 운영 제안
+### 이슈부터 병합까지
+
+1. **이슈** 하나에 담당자 한 명을 둔다. 재현 단계, 기대값, 실제값, 완료 조건을 적는다. 열린 이슈와 PR에 같은 수정이 있는지 먼저 확인한다.
+2. **분기** 이슈 하나에 브랜치 하나를 만들고 이름에 이슈 번호를 넣는다. 상대 브랜치에 직접 push하지 않는다. API 필드, DB 스키마, lock 파일, Compose 파일은 바꾸기 전에 담당을 정한다.
+3. **테스트** 동작을 바꿀 때는 실패하는 테스트를 먼저 실행해 예상한 이유로 실패하는지 본다. 고친 뒤 같은 테스트와 해당 모듈 전체 테스트를 돌린다. 통과시키려고 테스트를 지우거나 약하게 만들지 않는다. 명령은 위의 ‘반복 실행과 확인’에 있다.
+4. **검토** PR에 실행한 검사와 실행하지 못한 검사를 구분해 적는다. 작성자가 아닌 사람이 같은 SHA에서 재현한다. 완료 조건을 모두 채웠을 때만 `Closes #번호`, 일부면 `Refs #번호`를 쓴다.
+5. **병합** 상대 확인과 CI 통과 뒤 저장소 소유자가 한다. 현재 비공개 저장소에는 브랜치 보호가 적용되지 않아 GitHub가 직접 push를 막아 주지 않는다. 두 사람 모두 `main`에 직접 push하지 않는다.
+6. **복구** 병합된 변경은 새 브랜치에서 되돌리는 커밋을 만들어 PR로 보낸다. 공유 브랜치에 reset, rebase, 강제 push를 하지 않는다. 코드를 되돌려도 DB 데이터와 스키마는 돌아오지 않으므로 DB 변경 PR에는 복구 방법을 따로 적는다.
+
+**되돌릴 커밋부터 확인한다.** 아래 블록들은 `$sha`가 비어 있으면 안내만 출력하고 Git을 바꾸지 않는다. SHA는 GitHub의 해당 PR에서 40자리 전체를 복사해 따옴표 안에 넣는다. 짧은 SHA는 받지 않는다.
+
+```powershell
+$sha = ''      # 되돌릴 커밋의 40자리 SHA
+if ($sha -notmatch '^[0-9a-f]{40}$') {
+  '중지: SHA를 먼저 채운다'
+} else {
+  git fetch origin
+  git show --no-patch --format=fuller $sha
+  git branch --remotes --contains $sha
+}
+```
+
+제목이 맞고 목록에 기준 브랜치가 있어야 한다. `Merge:` 줄이 있으면 병합 커밋이고, 없으면 일반 커밋이다. 아래에서 **한 가지만** 고른다.
+
+| 상황 | 방법 |
+|---|---|
+| `Merge:` 줄이 있음. 병합 커밋으로 합친 PR | 아래 A |
+| `Merge:` 줄이 없음. 스쿼시로 합친 PR이나 일반 커밋 하나 | 아래 B |
+| 리베이스로 합쳐 커밋이 여러 개인 PR | B를 최신 커밋부터 하나씩. 두 번째부터는 브랜치를 새로 만들지 않으므로 두 사람이 순서를 먼저 정한다 |
+| 아직 병합하지 않은 PR | 되돌리지 않는다. PR을 닫거나 기능 브랜치에서 고친다 |
+
+**A. 병합 커밋**
+
+```powershell
+$sha = ''      # 확인한 병합 커밋의 40자리 SHA
+$branch = ''   # 새 브랜치 이름. 예: revert/26-survey-result
+if ($sha -notmatch '^[0-9a-f]{40}$' -or -not $branch) {
+  '중지: 위의 두 값을 먼저 채운다'
+} elseif (git status --porcelain) {
+  '중지: 커밋하지 않은 변경이 있다'
+} else {
+  git switch --no-track -c $branch origin/main
+  if ($LASTEXITCODE -eq 0) { git revert --no-edit -m 1 $sha }
+}
+```
+
+`-m 1`은 병합하기 전 기준 브랜치 쪽을 남긴다는 뜻이다. 나중에 같은 기능을 다시 넣을 때는 원래 브랜치를 그대로 다시 병합해도 변경이 돌아오지 않는다. 되돌린 커밋을 다시 되돌려야 하므로 두 사람이 먼저 상의한다.
+
+**B. 일반 커밋 하나**
+
+```powershell
+$sha = ''      # 확인한 커밋의 40자리 SHA
+$branch = ''   # 새 브랜치 이름. 예: revert/26-survey-result
+if ($sha -notmatch '^[0-9a-f]{40}$' -or -not $branch) {
+  '중지: 위의 두 값을 먼저 채운다'
+} elseif (git status --porcelain) {
+  '중지: 커밋하지 않은 변경이 있다'
+} else {
+  git switch --no-track -c $branch origin/main
+  if ($LASTEXITCODE -eq 0) { git revert --no-edit $sha }
+}
+```
+
+충돌이 나면 `git status`로 파일을 보고 두 사람이 결정한다. 그만두려면 `git revert --abort`를 쓴다. 되돌린 뒤 `git show --stat HEAD`로 내용을 확인하고 관련 테스트를 돌린다. 통과한 다음에만 `git push -u origin HEAD`로 올려 PR을 만든다.
+
+### 커밋하면 안 되는 파일
+
+개인 설정, 키, DB Wallet, DB 내보내기 파일은 `.gitignore`가 막는다. 이름이 다르면 막지 못하므로 `git add .` 대신 경로를 지정하고 커밋 전에 목록을 확인한다. `git add -f`로 무시된 파일을 넣지 않는다.
+
+`src/main/resources`도 비공개 설정 때문에 막혀 있다. 예외로 `src/main/resources/db/migration` 바로 아래의 `V번호__설명.sql`과 `R__설명.sql`만 추적할 수 있다. 접속 정보나 실제 사용자 데이터를 넣지 않는다. 현재 마이그레이션 도구가 없고 Docker 이미지에도 이 폴더가 복사되지 않으므로, 파일을 추가해도 자동으로 실행되지 않는다.
+
+```powershell
+# 새 파일이 무시되는지 확인. 출력이 있으면 적용된 규칙이고, 없으면 커밋될 수 있다
+git check-ignore -v -- Backend/sts/SmartRoutePlanner/config/application.yml
+git status --short --untracked-files=all
+```
+
+### 공동 브랜치 작업 순서
 
 1. A가 공통 Docker 구성과 API 계약을 정리하고 B가 깨끗한 체크아웃에서 재현한다. 두 PC에서 같은 커밋과 예제 흐름을 확인하면 기능별로 나눈다.
 2. 예를 들어 A는 설문과 결과 화면, B는 Python 생성기와 테스트를 담당한다. 공용 응답의 필드명, 날짜 범위, 오류 상태는 먼저 합의한다. 한 작업에서 양쪽 계약을 바꾸면 예제 응답과 테스트도 함께 변경한다.
@@ -155,9 +292,9 @@ docker compose --env-file NUL up -d --build --wait --wait-timeout 180
 ```powershell
 git status -sb
 git fetch origin
-git switch -c feat/26-survey-result origin/dev/routepick-docker-ai
+git switch --no-track -c feat/26-survey-result origin/main
 # B는 별도 PC에서 대신 다음 이름으로 시작
-# git switch -c fix/27-meal-search origin/dev/routepick-docker-ai
+# git switch --no-track -c fix/27-meal-search origin/main
 git diff --stat
 git diff --check
 git status --short
@@ -168,8 +305,8 @@ git diff --cached --check
 git commit -m "fix(ai): reuse completed itinerary on map entry"
 ```
 
-4. 개인 브랜치를 `git push -u origin HEAD`로 게시한다. 협업 중 기능 PR은 `dev/routepick-docker-ai`로 보낸다. 공통 변경을 원래 기준으로 올릴 때만 `personal/local-snapshot-20261208`을 선택한다. 대화 인용과 개인 설정 없이 현상, 원인, 수정, 전후 수치, 실행한 검사, 미검증 범위를 적는다. 상대 개발자가 로컬에서 확인한 뒤 저장소 담당자가 병합한다.
-5. 합쳐진 뒤 다른 사람은 `git fetch origin`으로 새 커밋을 받고 자기 브랜치에서 `git merge origin/dev/routepick-docker-ai`로 반영한다. 충돌이 나오면 `git status`로 파일을 확인하고 두 사람이 결정한다. 충돌을 취소하려면 작업 시작 전에 깨끗했던 폴더에서만 `git merge --abort`를 사용한다. 공유 이력을 강제로 덮어쓰지 않는다.
+4. 개인 브랜치를 `git push -u origin HEAD`로 게시한다. 기능 PR은 `main`으로 보낸다. 대화 인용과 개인 설정 없이 현상, 원인, 수정, 전후 수치, 실행한 검사, 미검증 범위를 적는다. 상대 개발자가 로컬에서 확인한 뒤 저장소 소유자가 병합한다.
+5. 합쳐진 뒤 다른 사람은 `git fetch origin`으로 새 커밋을 받고 자기 브랜치에서 `git merge origin/main`로 반영한다. 충돌이 나오면 `git status`로 파일을 확인하고 두 사람이 결정한다. 충돌을 취소하려면 작업 시작 전에 깨끗했던 폴더에서만 `git merge --abort`를 사용한다. 공유 이력을 강제로 덮어쓰지 않는다.
 6. 의존성이나 Docker 설정이 변경됐으면 up --build와 smoke.py를 다시 실행한다. 수정한 쪽의 회귀 테스트도 함께 돌린다. 수치 보고에는 데이터 크기, 동시성, 외부 호출 모의 여부, 반복 횟수 및 실패 횟수를 포함한다.
 
 ### 리뷰에 남기는 실험 기록
