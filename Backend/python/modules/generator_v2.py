@@ -11,10 +11,10 @@ from modules.clustering import DaySegmenter
 
 
 class CourseGeneratorV2(CourseGenerator):
-    def __init__(self, gemini_key, serp_key, google_maps_key=None):
-        super().__init__(gemini_key, serp_key)
+    def __init__(self, gemini_key, google_maps_key=None):
+        super().__init__(gemini_key, google_maps_key)
         self.processor = PlaceProcessor(gemini_key)
-        self.recommender = PlaceRecommender(serp_key, google_maps_key)
+        self.recommender = PlaceRecommender(google_maps_key)
         self.optimizer = RouteOptimizer()
         self.segmenter = DaySegmenter()
         self.used_restaurant_ids = set()
@@ -48,7 +48,8 @@ class CourseGeneratorV2(CourseGenerator):
         # 지역별로 공평하게 N빵해서 검색 (예: 3일/2지역 -> 각 10~15개씩 검색)
         limit_per_region = math.ceil((total_needed * 2.0) / num_regions)
         
-        for region in regions:
+        # 같은 지역이 여러 번 오면 이 요청 안에서 한 번만 검색해 재사용한다.
+        for region in dict.fromkeys(regions):
             print(f"   🔍 [{region}] 장소 검색 시작 (목표: {limit_per_region}개)")
             # [중요] 한 지역씩 따로 검색해서 pool에 합침
             region_pool = self._search_places_by_regions([region], limit_per_region)

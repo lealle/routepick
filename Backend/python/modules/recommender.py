@@ -1,10 +1,17 @@
-import os
-from serpapi import GoogleSearch
-from modules.places_v1 import PlacesClient
+from modules.places_v1 import PlacesClient, place_summary
+
+# /nearby 식사 검색 1회로 화면이 쓰는 값을 모두 받는다(상세·사진 이름 조회를 따로 하지 않는다).
+# rating·userRatingCount·전화·웹사이트·영업시간은 Text Search Enterprise 필드다.
+# https://developers.google.com/maps/documentation/places/web-service/data-fields
+DINING_FIELDS = PlacesClient.FIELDS + (
+    "primaryTypeDisplayName", "nationalPhoneNumber", "websiteUri",
+    "regularOpeningHours.weekdayDescriptions")
+# SerpApi 의 15z 지도 범위와 비슷한 검색 편향 반경(미터)
+NEARBY_RADIUS_M = 1500
+
 
 class PlaceRecommender:
-    def __init__(self, api_key, maps_key=None):
-        self.api_key = api_key
+    def __init__(self, maps_key=None):
         self.maps_key = maps_key
 
         # [NEW] 1. 태그 -> 맛집 검색어 매핑 규칙 추가
@@ -23,8 +30,8 @@ class PlaceRecommender:
             "🤸 액티비티": "Active experiences, sports, outdoor activities.",
             "🛍️ 쇼핑하기 좋은": "Shopping districts, malls, souvenirs.",
         }
-        if not self.api_key:
-            print("⚠️ SerpAPI 키가 없습니다. 맛집 검색 기능이 비활성화됩니다.")
+        if not maps_key:
+            print("⚠️ GOOGLE_MAPS_API_KEY 가 없습니다. 맛집 검색 기능이 비활성화됩니다.")
 
         self.gmaps = PlacesClient(maps_key) if maps_key else None
 
@@ -45,50 +52,8 @@ class PlaceRecommender:
             return f"{prefix} {base_keyword}"
         return base_keyword
 
-    # [NEW] 3. 좌표 주변 단일 식당 검색 함수 추가
-    def search_one_nearby(self, lat, lng, base_keyword="맛집", tags=[]):
-        """
-        좌표 주변의 식당 1곳 추천 (태그 반영)
-        """
-        final_query = self._get_keyword_from_tags(tags, base_keyword)
-
-        try:
-            params = {
-                "engine": "google_maps",
-                "q": final_query,
-                "ll": f"@{lat},{lng},15z",
-                "type": "search",
-                "api_key": self.api_key,
-                "hl": "ko", "gl": "kr"
-            }
-
-            search = GoogleSearch(params)
-            results = search.get_dict()
-
-            place_data = None
-            if "local_results" in results and results["local_results"]:
-                place_data = results["local_results"][0]
-            elif "place_results" in results:
-                place_data = results["place_results"]
-
-            if place_data:
-                gps = place_data.get("gps_coordinates", {})
-                return {
-                    "name": place_data.get("title"),
-                    "lat": gps.get("latitude"),
-                    "lng": gps.get("longitude"),
-                    "rating": place_data.get("rating"),
-                    "address": place_data.get("address"),
-                    "thumbnail": place_data.get("thumbnail"),
-                    "type": "restaurant" 
-                }
-        except Exception:
-            return None
-        return None
-
-
     def get_dining_recommendations(self, itinerary):
-        if not self.api_key or not itinerary:
+        if not self.gmaps or not itinerary:
             return []
 
         print("🍽️ [점심/저녁] 동선 기반 맛집 검색 중...")
@@ -102,7 +67,6 @@ class PlaceRecommender:
             # --- 타겟 장소 선정 ---
             target_places_with_label = []
             count = len(places)
-            if count == 0: continue
 
             lunch_idx = 1 if count >= 3 else 0
             target_places_with_label.append({"place": places[lunch_idx], "meal_type": "점심 추천"})
@@ -114,147 +78,57 @@ class PlaceRecommender:
                 place = item["place"]
                 meal_label = item["meal_type"]
 
-                # 1차 검색어
-                query = f"{place['name']} 근처 맛집"
-
                 lat = place.get('lat')
                 lng = place.get('lng')
                 if not lat or not lng: continue
 
-                params = {
-                    "engine": "google_maps",
-                    "q": query,
-                    "type": "search",
-                    "ll": f"@{lat},{lng},15z",
-                    "api_key": self.api_key,
-                    "hl": "ko", "gl": "kr"
-                }
-
+                query = f"{place['name']} 근처 맛집"
+                pages = self.gmaps.iter_text_search(
+                    query, limit=PlacesClient.PAGE_SIZE, fields=DINING_FIELDS,
+                    included_type="restaurant", location=(lat, lng), radius=NEARBY_RADIUS_M)
                 try:
-                    search = GoogleSearch(params)
-                    results = search.get_dict()
-                    local_results = results.get("local_results", [])
-
-
-                    if local_results:
-                        # 필터링
-                        valid = []
-                        for r in local_results:
-                            raw_reviews = r.get('reviews', 0)
-                            if isinstance(raw_reviews, str):
-                                try:
-                                    raw_reviews = int(raw_reviews.replace('(', '').replace(')', '').replace(',', ''))
-                                except: raw_reviews = 0
-
-                            if r.get('rating') and raw_reviews >= 5: # 리뷰 5개 이상
-                                r['parsed_reviews'] = raw_reviews
-                                valid.append(r)
-
-                        sorted_res = sorted(valid, key=lambda x: (x.get('rating', 0), x.get('parsed_reviews', 0)), reverse=True)
-                        top_picks = sorted_res[:1] 
-
-                        for pick in top_picks:
-                            gps = pick.get("gps_coordinates", {})
-                            real_place_id = pick.get("place_id")
-
-                            # details 초기화
-                            details = {} 
-                            if real_place_id:
-                                details = self._fetch_details_internal(place_id=real_place_id)
-
-                            final_hours = details.get("opening_hours", [])
-                            if not final_hours:
-                                raw_hours = pick.get("operating_hours")
-                                if isinstance(raw_hours, dict):
-                                    final_hours = [f"{k.capitalize()}: {v}" for k, v in raw_hours.items()]
-                                elif isinstance(raw_hours, str):
-                                    final_hours = [raw_hours]
-
-                            restaurant_info = {
-                                "place_id": real_place_id, 
-                                "name": pick.get("title"),
-                                "category": pick.get("type", "음식점"),
-                                "meal_type": meal_label,
-                                "vicinity": pick.get("address"), 
-                                "rating": pick.get("rating"),
-                                "reviews": pick.get("parsed_reviews"),
-                                "formatted_phone_number": details.get("phone_number") or pick.get("phone"),
-                                "website": details.get("website") or pick.get("website"),
-                                "opening_hours": final_hours,
-
-                                # 🔥 [수정] geometry 구조 제거하고 바로 lat, lng 할당!
-                                "lat": gps.get("latitude", 0.0),
-                                "lng": gps.get("longitude", 0.0),
-
-                                "photoUrl": pick.get("thumbnail"),
-                            }
-
-                            # Photo Reference
-                            photo_ref = None
-                            if self.gmaps and real_place_id:
-                                try:
-                                    photo_ref = self.gmaps.photo_name(real_place_id)
-                                except (OSError, ValueError):
-                                    # A missing photo should not discard the restaurant.
-                                    photo_ref = None
-                            restaurant_info['photo_reference'] = photo_ref
-
-                            # Detail Photos
-                            final_photos = details.get("detail_photos", [])
-                            if not final_photos:
-                                if "photos" in pick and isinstance(pick["photos"], list):
-                                    for p in pick["photos"]:
-                                        img = p.get("image") or p.get("thumbnail")
-                                        if img: final_photos.append(img)
-                                if not final_photos and pick.get("thumbnail"):
-                                    final_photos = [pick.get("thumbnail")]
-
-                            restaurant_info.update({"detail_photos": final_photos})
-                            flat_dining_list.append(restaurant_info)
-
-                        if top_picks:
-                            print(f"   ⭐ [{day_key} {meal_label}] '{place['name']}' 근처 -> '{top_picks[0].get('title')}' 선정")
-                        else:
-                            print(f"   💨 [{day_key} {meal_label}] 검색 결과 필터링됨 (리뷰 부족)")
-
-                    else:
-                        print(f"   ❌ [{day_key} {meal_label}] '{place['name']}' 근처 맛집 검색 실패")
-
+                    raw = next(pages, [])
                 except Exception as e:
-                    print(f"   🚨 검색 시스템 오류 ({place['name']}): {e}")
+                    # 예외 메시지에 요청 정보가 섞일 수 있어 타입만 남긴다.
+                    print(f"   🚨 맛집 검색 실패 ({place['name']}): {type(e).__name__}")
+                    continue
+                finally:
+                    pages.close()
+
+                if not raw:
+                    print(f"   ❌ [{day_key} {meal_label}] '{place['name']}' 근처 맛집 검색 결과 없음")
+                    continue
+
+                valid = []
+                for r in raw:
+                    summary = place_summary(r)
+                    if summary and summary["rating"] and summary["reviews"] >= 5:  # 리뷰 5개 이상
+                        valid.append((summary, r))
+                valid.sort(key=lambda x: (x[0]["rating"], x[0]["reviews"]), reverse=True)
+
+                if not valid:
+                    print(f"   💨 [{day_key} {meal_label}] 검색 결과 필터링됨 (리뷰 부족)")
+                    continue
+
+                pick, r = valid[0]
+                flat_dining_list.append({
+                    "place_id": pick["id"],
+                    "name": pick["name"],
+                    "category": (r.get("primaryTypeDisplayName") or {}).get("text") or "음식점",
+                    "meal_type": meal_label,
+                    "vicinity": pick["address"],
+                    "rating": pick["rating"],
+                    "reviews": pick["reviews"],
+                    "formatted_phone_number": r.get("nationalPhoneNumber"),
+                    "website": r.get("websiteUri"),
+                    "opening_hours": (r.get("regularOpeningHours") or {}).get("weekdayDescriptions", []),
+                    "lat": pick["lat"],
+                    "lng": pick["lng"],
+                    # API 키가 든 사진 URL 은 만들지 않는다. 화면이 photo_reference 로 그린다.
+                    "photoUrl": None,
+                    "photo_reference": pick["photo_reference"],
+                    "detail_photos": [],
+                })
+                print(f"   ⭐ [{day_key} {meal_label}] '{place['name']}' 근처 -> '{pick['name']}' 선정")
 
         return flat_dining_list
-
-    def _fetch_details_internal(self, place_id):
-        # (기존 코드 유지)
-        try:
-            params = {
-                "engine": "google_maps",
-                "type": "place",
-                "place_id": place_id,
-                "api_key": self.api_key,
-                "hl": "ko", "gl": "kr"
-            }
-            search = GoogleSearch(params)
-            res = search.get_dict().get("place_results")
-
-            if not res: return {}
-
-            hours = res.get("operating_hours", {}).get("formatted_schedule", [])
-
-            photos_list = []
-            raw_photos = res.get("photos")
-            if not isinstance(raw_photos, list): raw_photos = res.get("images")
-            if isinstance(raw_photos, list):
-                for p in raw_photos[:5]:
-                    img = p.get("image") or p.get("thumbnail")
-                    if img: photos_list.append(img)
-
-            return {
-                "opening_hours": hours,
-                "detail_photos": photos_list,
-                "website": res.get("website"),
-                "phone_number": res.get("phone")
-            }
-        except Exception:
-            return {}

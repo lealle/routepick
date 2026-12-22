@@ -1,13 +1,19 @@
-"""Small Places API (New) client for the itinerary and dining services."""
+"""Small Places API (New) client for the itinerary and dining services.
+
+Text Search (New): https://developers.google.com/maps/documentation/places/web-service/text-search
+The API key travels only in the X-Goog-Api-Key header, never in a URL.
+"""
 import json
 import urllib.request
-from urllib.parse import quote
 
 
 class PlacesClient:
     BASE = "https://places.googleapis.com/v1/places"
     FIELDS = ("id", "displayName", "location", "formattedAddress", "rating",
               "userRatingCount", "photos")
+    # Text Search (New) returns at most 60 results over 3 pages of 20.
+    PAGE_SIZE = 20
+    MAX_RESULTS = 60
 
     def __init__(self, key):
         self._key = key
@@ -22,13 +28,16 @@ class PlacesClient:
         with urllib.request.urlopen(request, timeout=6) as response:
             return json.loads(response.read())
 
-    def search_restaurants(self, *, query, location, radius):
+    @staticmethod
+    def _bias(location, radius):
         lat, lng = location
+        return {"circle": {"center": {"latitude": lat, "longitude": lng}, "radius": radius}}
+
+    def search_restaurants(self, *, query, location, radius):
         data = self._request(":searchText", ",".join("places." + f for f in self.FIELDS), {
             "textQuery": query, "languageCode": "ko", "includedType": "restaurant",
             "pageSize": 20,
-            "locationBias": {"circle": {"center": {"latitude": lat, "longitude": lng},
-                                        "radius": radius}},
+            "locationBias": self._bias(location, radius),
         })
         # Preserve the local itinerary format and the generator's exact distance filter.
         results = []
@@ -45,6 +54,46 @@ class PlacesClient:
             })
         return {"results": results}
 
-    def photo_name(self, place_id):
-        data = self._request("/" + quote(place_id, safe=""), "photos")
-        return next((p["name"] for p in data.get("photos", []) if p.get("name")), None)
+    def iter_text_search(self, query, *, limit=MAX_RESULTS, fields=FIELDS, included_type=None,
+                         location=None, radius=None):
+        """Yield pages of raw Place objects, following nextPageToken.
+
+        Stops at `limit` results (capped at 60), when no token is returned, or as soon
+        as the caller stops iterating, so no page is fetched that is not consumed.
+        """
+        limit = min(limit, self.MAX_RESULTS)
+        mask = ",".join(["places." + f for f in fields] + ["nextPageToken"])
+        payload = {"textQuery": query, "languageCode": "ko", "pageSize": self.PAGE_SIZE}
+        if included_type:
+            payload["includedType"] = included_type
+        if location is not None:
+            payload["locationBias"] = self._bias(location, radius)
+        seen = 0
+        while seen < limit:
+            data = self._request(":searchText", mask, payload)
+            page = data.get("places", [])[:limit - seen]
+            seen += len(page)
+            yield page
+            token = data.get("nextPageToken")
+            if not token or not page:
+                return
+            # Only pageToken may change between pages; everything else stays identical.
+            payload = {**payload, "pageToken": token}
+
+
+def place_summary(item):
+    """Flatten a Places (New) object. Returns None when the id or coordinates are missing."""
+    point = item.get("location") or {}
+    if not item.get("id") or "latitude" not in point or "longitude" not in point:
+        return None
+    photo = next((p["name"] for p in item.get("photos", []) if p.get("name")), None)
+    return {
+        "id": item["id"],
+        "name": (item.get("displayName") or {}).get("text", ""),
+        "lat": float(point["latitude"]),
+        "lng": float(point["longitude"]),
+        "address": item.get("formattedAddress", ""),
+        "rating": item.get("rating", 0.0),
+        "reviews": int(item.get("userRatingCount", 0)),
+        "photo_reference": photo,
+    }

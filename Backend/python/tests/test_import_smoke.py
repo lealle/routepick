@@ -18,7 +18,6 @@ from unittest import mock
 
 _BLANK_KEYS = {
     "GEMINI_API_KEY": "",
-    "SERPAPI_KEY": "",
     "GOOGLE_MAPS_API_KEY": "",
     "INTERNAL_API_KEY": "",
     "AI_ALLOW_NO_KEY": "",
