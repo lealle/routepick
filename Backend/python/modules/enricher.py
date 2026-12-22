@@ -17,21 +17,22 @@ class PlaceProcessor:
 
     def process(self, raw_data_list):
         # 1. 데이터 구조화
-        structured_places = self._structure_raw_data(raw_data_list)
+        structured_places = self.structure(raw_data_list)
         # 2. AI 분석 (재시도 로직 포함)
         final_places = self._enrich_with_ai(structured_places)
         return final_places
 
-    def _structure_raw_data(self, raw_list):
+    def structure(self, raw_list):
+        """외부 호출 없이 장소 필드를 통일한다. 체류시간·추천시간대는 받은 값이나 기본값을 쓴다."""
         structured_list = []
         for raw in raw_list:
             lat = raw.get('lat')
             lng = raw.get('lng')
-            if not lat and 'gps_coordinates' in raw:
+            if lat is None and 'gps_coordinates' in raw:
                 lat = raw['gps_coordinates'].get('latitude')
                 lng = raw['gps_coordinates'].get('longitude')
             
-            if not lat or not lng: continue
+            if lat is None or lng is None: continue
 
             item = {
                 "id": raw.get('id') or raw.get('place_id'),
@@ -47,6 +48,18 @@ class PlaceProcessor:
                 "duration_min": raw.get('duration_min', 90),
                 "best_time": raw.get('best_time', 'Anytime')
             }
+            # 저장에 쓰는 Google ID·주소와 화면에 쓰는 사진 참조·출처는 원래 이름 그대로 넘긴다.
+            for key in ("place_id", "placeId", "formatted_address",
+                        "photoReferences", "photo_reference", "html_attributions"):
+                if raw.get(key):
+                    item[key] = raw[key]
+            # photoUrl은 첫 사진으로 만들므로 그 사진의 출처(이름·링크)만 남긴다.
+            photo = (raw.get("photos") or [{}])[0]
+            if photo.get("authorAttributions"):
+                item["photos"] = [{"authorAttributions": [
+                    {key: author[key] for key in ("displayName", "uri") if author.get(key)}
+                    for author in photo["authorAttributions"]
+                ]}]
             structured_list.append(item)
         return structured_list
 
