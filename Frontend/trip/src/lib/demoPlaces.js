@@ -58,7 +58,7 @@ export async function registerDemoPlaces(client, places, stored = new Set(), che
     checkAccount();
     const { data } = await client.post('/sts/api/place', {
       googlePlaceId, name: place.name, formattedAddress: place.formatted_address ?? '합성 주소',
-      lat: place.lat, lng: place.lng, types: [], photoReferences: [], htmlAttributions: [],
+      lat: place.lat, lng: place.lng, types: [],
     });
     if (data?.googlePlaceId !== googlePlaceId) throw new Error('예제 장소 등록 응답이 올바르지 않습니다.');
     stored.add(googlePlaceId);

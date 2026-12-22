@@ -294,11 +294,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
             user_ratings_total: dto.userRatingsTotal,
             types: dto.types,
             
-            // ★ [중요] photoUrl 별도 필드 없이, 리스트를 그대로 받음
-            // UI에서 사용할 때는: photos[0] 값을 API 키와 조합하여 이미지 URL로 만들어야 함
-            photoReferences: dto.photoReferences || [], 
-            
-            html_attributions: dto.htmlAttributions || [],
+            // 사진은 DB에 저장하지 않는다. PlacePhoto가 place_id로 새로 받는다.
             orderIndex: dto.orderIndex
           }))
         );

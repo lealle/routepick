@@ -1,6 +1,7 @@
 // 상세 조회 화면은 실패해도 로딩에 머물지 않고, 늦게 온 이전 응답이 최신 화면을 덮지 않아야 합니다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { photoPlaceIdOf } from '../../src/lib/placePhoto.js';
 import { openDetail, savedRoute, ids } from './editorHarness.js';
 
 const shown = (ui) => Object.values(ui.itinerary).map((day) => day.map((p) => p.id));
@@ -69,12 +70,12 @@ test('기간보다 적은 일수로 저장된 일정도 기간 전체를 보여�
   }
 });
 
-test('저장된 장소는 옛 사진 주소를 만들지 않고 사진 이름을 그대로 넘긴다', async () => {
+test('저장된 장소는 옛 사진 이름을 버리고 장소 ID로 사진을 새로 받게 넘긴다', async () => {
   const route = savedRoute([[1]]);
   route.places[0][0].photoReferences = ['places/test-place-01/photos/old'];
   const ui = await openDetail({ id: 'hash-55', api: { get: () => route } });
   await ui.settle();
   const [place] = ui.itinerary.day1;
-  assert.deepEqual(place.photoReferences, ['places/test-place-01/photos/old']);
-  assert.equal(place.photoUrl, undefined);
+  assert.ok(!JSON.stringify(place).includes('photos/old'));
+  assert.equal(photoPlaceIdOf(place), 'test-place-01');
 });

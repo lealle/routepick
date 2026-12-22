@@ -13,14 +13,13 @@ const DEFAULT_CENTER = { lat: 37.5551, lng: 126.9707 };
 
 // 조회한 장소를 읽기 전용 화면의 장소 모양으로 바꾼다.
 const toSavedPlace = (place) => ({
-  id: place.place_id || place.id,
+  id: place.place_id || place.id, // PlacePhoto가 이 장소 ID로 사진을 새로 받는다
   name: place.name,
   address: place.formatted_address,
   lat: place.lat,
   lng: place.lng,
   rating: place.rating,
   reviews: place.reviews,
-  photoReferences: place.photoReferences, // 사진과 작성자는 PlacePhoto가 새로 받는다
   type: 'saved',
 });
 

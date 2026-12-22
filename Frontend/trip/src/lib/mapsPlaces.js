@@ -2,6 +2,12 @@
 const fields = ['id', 'displayName', 'location', 'formattedAddress', 'rating',
   'userRatingCount', 'photos', 'types'];
 
+// SDK 객체는 화면 이동(history.state)이나 JSON을 거치면 값이 사라지므로 출처 표시에 쓰는 값만 옮겨 담는다.
+const creditFields = (authors, googleMapsUri) => ({
+  authorAttributions: (authors || []).map(({ displayName, uri }) => ({ displayName, uri })),
+  googleMapsUri,
+});
+
 function normalize(place) {
   if (!place?.id || !place.location) return null;
   return {
@@ -15,10 +21,12 @@ function normalize(place) {
     types: place.types,
     photos: (place.photos || []).map(photo => ({
       getUrl: options => photo.getURI(options),
-      // SDK 객체는 화면 이동(history.state)이나 JSON을 거치면 값이 사라지므로 이름과 링크만 옮겨 담는다.
-      authorAttributions: (photo.authorAttributions || []).map(({ displayName, uri }) => ({ displayName, uri })),
+      ...creditFields(photo.authorAttributions, photo.googleMapsURI),
     })),
-    reviews: place.reviews,
+    reviews: place.reviews?.map(review => ({
+      text: review.text,
+      ...creditFields(review.authorAttribution && [review.authorAttribution], review.googleMapsURI),
+    })),
   };
 }
 

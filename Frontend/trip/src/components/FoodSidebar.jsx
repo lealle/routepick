@@ -1,6 +1,7 @@
 import React from "react";
 import "./FoodSidebar.css";
-import PhotoCredit from "./PhotoCredit";
+import GoogleCredit from "./GoogleCredit";
+import { photoCreditOf } from "../lib/placePhoto.js";
 
 const FoodSidebar = ({
   basePlace,
@@ -59,7 +60,7 @@ const FoodSidebar = ({
                     className="food-item-image"
                     loading="lazy"
                   />
-                  <PhotoCredit place={r} />
+                  <GoogleCredit {...photoCreditOf(r)} />
                 </>
               ) : (
                 <div className="food-item-image food-image-empty">
