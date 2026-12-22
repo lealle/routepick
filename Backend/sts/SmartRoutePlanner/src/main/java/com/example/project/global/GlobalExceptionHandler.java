@@ -3,6 +3,7 @@ package com.example.project.global;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.project.global.exception.CustomException;
@@ -45,6 +46,27 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
                 .body(response);
+    }
+
+    // -------------------------------
+    // 1-2) @Valid 요청 본문 검증 실패 → 400
+    //      (처리기가 없으면 아래 Exception 처리기로 떨어져 500이 됩니다)
+    // -------------------------------
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException e) {
+
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
+                .findFirst()
+                .orElse("요청 값을 확인해 주세요.");
+
+        ErrorResponse response = ErrorResponse.builder()
+                .success(false)
+                .message(message)
+                .code("INVALID_REQUEST")
+                .build();
+
+        return ResponseEntity.badRequest().body(response);
     }
 
     // -------------------------------

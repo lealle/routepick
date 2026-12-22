@@ -1,0 +1,42 @@
+# 프론트(Frontend/trip) 빌드 검사. 깨진 import·문법 오류를 PR 단계에서 잡습니다.
+# lint(eslint)는 지금 기존 오류가 많아(263 errors) 넣지 않았습니다. 정리 후 추가합니다.
+name: frontend-ci
+
+on:
+  pull_request:
+    paths:
+      - "Frontend/trip/**"
+      - ".github/workflows/frontend-ci.yml"
+  push:
+    branches: ["main", "personal/**"]
+    paths:
+      - "Frontend/trip/**"
+      - ".github/workflows/frontend-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 프론트 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Frontend/trip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Vite 7 은 Node 20.19+ 또는 22.12+ 가 필요합니다. 현재 LTS 인 22 로 고정합니다.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/trip/package-lock.json
+      - name: 의존성 설치 (package-lock.json 그대로)
+        run: npm ci --no-audit --no-fund
+      - name: 빌드
+        run: npm run build

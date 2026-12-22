@@ -10,6 +10,9 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
+import jakarta.validation.Valid;
+
+import com.example.project.global.controller.dto.RouteStepsRequest;
 import com.example.project.global.external.GoogleApiProperties;
 import com.example.project.global.external.ResilientCaller;
 
@@ -33,26 +36,14 @@ public class MapsProxyController {
     }
 
     @PostMapping("/route-steps")
-    public ResponseEntity<String> routeSteps(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<String> routeSteps(@Valid @RequestBody RouteStepsRequest body) {
         String url = routesBaseUrl + "/directions/v2:computeRoutes";
 
-        Map<String, Object> origin = (Map<String, Object>) body.get("origin");
-        Map<String, Object> destination = (Map<String, Object>) body.get("destination");
-
-        String travelMode = (String) body.getOrDefault("travelMode", "WALK");
-        String languageCode = (String) body.getOrDefault("languageCode", "ko-KR");
-
         Map<String, Object> reqBody = Map.of(
-            "origin", Map.of("location", Map.of("latLng", Map.of(
-                "latitude", origin.get("lat"),
-                "longitude", origin.get("lng")
-            ))),
-            "destination", Map.of("location", Map.of("latLng", Map.of(
-                "latitude", destination.get("lat"),
-                "longitude", destination.get("lng")
-            ))),
-            "travelMode", travelMode,
-            "languageCode", languageCode
+            "origin", toWaypoint(body.origin()),
+            "destination", toWaypoint(body.destination()),
+            "travelMode", body.travelModeOrDefault(),
+            "languageCode", body.languageCodeOrDefault()
         );
 
         HttpHeaders headers = new HttpHeaders();
@@ -68,5 +59,12 @@ public class MapsProxyController {
         ResponseEntity<String> resp = caller.call(
                 () -> restTemplate.exchange(url, HttpMethod.POST, entity, String.class));
         return ResponseEntity.status(resp.getStatusCode()).body(resp.getBody());
+    }
+
+    private static Map<String, Object> toWaypoint(RouteStepsRequest.LatLng point) {
+        return Map.of("location", Map.of("latLng", Map.of(
+            "latitude", point.lat(),
+            "longitude", point.lng()
+        )));
     }
 }
