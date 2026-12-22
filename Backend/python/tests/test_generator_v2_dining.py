@@ -6,6 +6,7 @@
 """
 import contextlib
 import importlib
+import json
 import io
 import math
 import sys
@@ -54,7 +55,7 @@ def _install_geopy_stub_if_missing():
     sys.modules["geopy.distance"] = distance
 
 
-for _name in ("numpy", "serpapi", "googlemaps", "sklearn.cluster",
+for _name in ("numpy", "serpapi", "sklearn.cluster",
               "ortools.constraint_solver.routing_enums_pb2",
               "ortools.constraint_solver.pywrapcp",
               "google.generativeai", "google.api_core.exceptions"):
@@ -88,7 +89,7 @@ class _FakeGmaps:
     def __init__(self):
         self.calls = []
 
-    def places(self, **kwargs):
+    def search_restaurants(self, **kwargs):
         self.calls.append(kwargs)
         lat, lng = kwargs["location"]
         n = len(self.calls)
@@ -199,7 +200,7 @@ class GeneratorV2DiningTest(unittest.TestCase):
     def test_no_nearby_meals_bounded_search(self):
         gen = _build_generator(_places())
         search = mock.Mock(return_value={"results": []})
-        gen.recommender.gmaps.places = search
+        gen.recommender.gmaps.search_restaurants = search
         with contextlib.redirect_stdout(io.StringIO()):
             result = gen.generate_full_course(["서울"], 1, [DATE_TAG])
         self.assertEqual(len(result["optimized_places"][0]), 5)
@@ -219,6 +220,40 @@ class GeneratorV2DiningTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             gen._find_restaurant(_places()[0], "점심 맛집", [DATE_TAG])
         self.assertEqual(gen.recommender.gmaps.calls, [])
+
+
+class PlacesMigrationTest(unittest.TestCase):
+    @mock.patch("urllib.request.urlopen")
+    def test_text_search_and_photo_use_places_v1(self, send):
+        restaurant = {
+            "id": "rest123", "displayName": {"text": "Lunch"},
+            "location": {"latitude": 37.5, "longitude": 127.0},
+            "rating": 4.5, "userRatingCount": 270, "formattedAddress": "Seoul",
+            "photos": [{"name": "places/rest123/photos/img"}],
+        }
+        response = send.return_value.__enter__.return_value
+        response.read.return_value = json.dumps({"places": [{}, restaurant]}).encode()
+        gen = _build_generator(_places())
+        gen.recommender = PlaceRecommender("fixture", FAKE_MAPS_KEY)
+        origin = {"id": "spot", "lat": 37.5, "lng": 127.0}
+        result = gen._find_restaurant(origin, "lunch", 3.0)
+        self.assertEqual(send.call_count, 1, "Use Places v1 searchText")
+        request = send.call_args.args[0]
+        self.assertEqual(request.full_url, "https://places.googleapis.com/v1/places:searchText")
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(json.loads(request.data)["includedType"], "restaurant")
+        self.assertNotIn("*", request.get_header("X-goog-fieldmask"))
+        self.assertGreater(send.call_args.kwargs["timeout"], 0)
+        meal = gen._format_restaurant(result, origin, "점심")
+        self.assertEqual(meal["place_id"], "rest123")
+        self.assertEqual(meal["reviews"], 270)
+        self.assertEqual(meal["photo_reference"], "places/rest123/photos/img")
+        self.assertNotIn(FAKE_MAPS_KEY, repr(meal))
+        response.read.return_value = json.dumps(restaurant).encode()
+        self.assertEqual(gen.recommender.gmaps.photo_name("rest123"), "places/rest123/photos/img")
+        details = send.call_args.args[0]
+        self.assertEqual(details.full_url, "https://places.googleapis.com/v1/places/rest123")
+        self.assertEqual(details.get_header("X-goog-fieldmask"), "photos")
 
 
 if __name__ == "__main__":

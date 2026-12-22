@@ -184,12 +184,10 @@ class CourseGeneratorV2(CourseGenerator):
         radius_meter = int(dist_limit * 1000) + 2000
 
         try:
-            response = self.recommender.gmaps.places(
+            response = self.recommender.gmaps.search_restaurants(
                 query=keyword,
                 location=(location['lat'], location['lng']),
-                radius=radius_meter, 
-                language='ko',
-                type='restaurant' 
+                radius=radius_meter,
             )
             results = response.get('results', [])
             
@@ -223,6 +221,7 @@ class CourseGeneratorV2(CourseGenerator):
 
         return {
             "id": f"dining_{location['id']}_{meal_type}",
+            "place_id": pick.get("place_id"),
             "name": pick.get('name'),
             "region": location.get('region', ""),
             "lat": pick['geometry']['location']['lat'],
