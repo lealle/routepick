@@ -8,6 +8,7 @@ import {
   createSingleFlight,
   itineraryFromResult,
   resolveInitialCourse,
+  aiErrorMessage,
   AiRequestError,
 } from '../src/lib/aiClient.js';
 
@@ -215,6 +216,67 @@ test('resolveInitialCourse: no aiResult -> exactly one generate; nothing -> null
   assert.deepEqual(it.day2, [{ id: 'b' }]);
   assert.equal(await resolveInitialCourse({ client }), null);
   assert.equal(calls, 1);
+});
+
+test('401: refreshes the token once and retries the same request with the new token', async () => {
+  const fetchImpl = fakeFetch([
+    jsonResponse(401, { code: 'UNAUTHORIZED' }),
+    jsonResponse(200, { optimized_places: [] }),
+  ]);
+  let token = 'expired';
+  let refreshes = 0;
+  const client = createAiClient({
+    fetchImpl, getToken: () => token, sleep: noSleep(),
+    refreshToken: async () => { refreshes += 1; token = 'fresh'; return true; },
+  });
+  const payload = { places: [{ id: 'a' }], days: 1 };
+  assert.deepEqual(await client.optimize(payload), { optimized_places: [] });
+  assert.equal(refreshes, 1);
+  assert.equal(fetchImpl.calls[0].init.headers.Authorization, 'Bearer expired');
+  assert.equal(fetchImpl.calls[1].init.headers.Authorization, 'Bearer fresh');
+  assert.deepEqual(JSON.parse(fetchImpl.calls[1].init.body), payload);
+});
+
+test('401 while polling keeps the same job after the refresh', async () => {
+  const fetchImpl = fakeFetch([
+    jsonResponse(202, { jobId: 'j5', status: 'PENDING', pollAfterMs: 500 }),
+    jsonResponse(401, null),
+    jsonResponse(200, { jobId: 'j5', status: 'DONE', result: RESULT }),
+  ]);
+  const client = createAiClient({
+    fetchImpl, getToken: () => 'tok', sleep: noSleep(), refreshToken: async () => true,
+  });
+  assert.deepEqual(await client.generate({ destination: ['x'], days: 2, tags: [] }), RESULT);
+  assert.deepEqual(fetchImpl.calls.map((c) => c.init.method), ['POST', 'GET', 'GET']);
+});
+
+test('401: no second refresh, and a failed refresh keeps the 401', async () => {
+  for (const [refreshed, expectedCalls] of [[true, 2], [false, 1]]) {
+    const fetchImpl = fakeFetch([jsonResponse(401, null), jsonResponse(401, null)]);
+    let refreshes = 0;
+    const client = createAiClient({
+      fetchImpl, getToken: () => null, sleep: noSleep(),
+      refreshToken: async () => { refreshes += 1; return refreshed; },
+    });
+    await assert.rejects(client.nearby({ places: [] }), (e) => e.status === 401);
+    assert.equal(refreshes, 1);
+    assert.equal(fetchImpl.calls.length, expectedCalls);
+  }
+});
+
+test('403 does not refresh', async () => {
+  const fetchImpl = fakeFetch([jsonResponse(403, null)]);
+  const client = createAiClient({
+    fetchImpl, getToken: () => 'tok', sleep: noSleep(),
+    refreshToken: async () => { throw new Error('must not refresh'); },
+  });
+  await assert.rejects(client.nearby({ places: [] }), (e) => e.status === 403);
+});
+
+test('aiErrorMessage: 401 asks for login, anything else keeps the screen message', () => {
+  assert.match(aiErrorMessage(new AiRequestError('x', { status: 401 }), '기본'), /로그인/);
+  assert.equal(aiErrorMessage(new AiRequestError('x', { status: 502 }), '기본'), '기본');
+  assert.equal(aiErrorMessage(undefined, '기본'), '기본');
 });
 
 // 화면 소스가 FastAPI(/py)를 직접 부르지 않고 aiClient를 쓰는지 확인

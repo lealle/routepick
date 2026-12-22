@@ -23,6 +23,21 @@ export async function requestTokenRefresh(refreshToken) {
   return response.data;
 }
 
+/** 저장된 리프레시 토큰으로 갱신해 저장하고 새 access token 을 돌려준다. 갱신하지 못하면 예외. */
+export async function refreshStoredTokens({
+  refresh = requestTokenRefresh,
+  storage = globalThis.localStorage,
+} = {}) {
+  const refreshToken = storage.getItem('refresh_token');
+  if (!refreshToken) throw new Error('리프레시 토큰 없음');
+  const data = await refresh(refreshToken);
+  // 서버는 리프레시 토큰이 무효하면 빈 본문 200 을 줄 수 있어 토큰이 없으면 실패로 본다.
+  if (!data?.access_token) throw new Error('갱신 응답에 access_token 없음');
+  storage.setItem('access_token', data.access_token);
+  if (data.refresh_token) storage.setItem('refresh_token', data.refresh_token);
+  return data.access_token;
+}
+
 /**
  * axios 응답 에러 처리 함수를 만든다. 외부 동작은 모두 주입받아 테스트할 수 있다.
  * @param {object} deps
@@ -61,14 +76,7 @@ export function createAuthErrorHandler({
 
       let accessToken;
       try {
-        const refreshToken = storage.getItem('refresh_token');
-        if (!refreshToken) throw new Error('리프레시 토큰 없음');
-        const data = await refresh(refreshToken);
-        accessToken = data?.access_token;
-        // 서버는 리프레시 토큰이 무효하면 빈 본문 200 을 줄 수 있어 토큰이 없으면 실패로 본다.
-        if (!accessToken) throw new Error('갱신 응답에 access_token 없음');
-        storage.setItem('access_token', accessToken);
-        if (data.refresh_token) storage.setItem('refresh_token', data.refresh_token);
+        accessToken = await refreshStoredTokens({ refresh, storage });
       } catch (refreshError) {
         clearTokens();
         onAuthFailure();

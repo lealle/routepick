@@ -3,6 +3,9 @@
 // - POST /api/ai/optimize, /nearby : 동기 호출, 응답 본문을 그대로 돌려줌
 // 브라우저 의존(localStorage, fetch, setTimeout)은 주입 가능하게 두어 node --test로 검증합니다.
 // 요청·응답 본문은 로그로 남기지 않습니다.
+// 401이면 토큰을 한 번 갱신해 같은 요청을 다시 보냅니다. 편집 중인 일정을 잃지 않도록 화면은 옮기지 않습니다.
+
+import { refreshStoredTokens } from '../pages/Login/authInterceptor.js';
 
 const BASE = '/sts/api/ai';
 
@@ -23,6 +26,15 @@ const defaultGetToken = () => {
   }
 };
 
+const defaultRefreshToken = async () => {
+  try {
+    await refreshStoredTokens();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const ACTIVE = new Set(['PENDING', 'RUNNING']);
@@ -30,6 +42,7 @@ const ACTIVE = new Set(['PENDING', 'RUNNING']);
 export function createAiClient({
   fetchImpl = (...args) => globalThis.fetch(...args),
   getToken = defaultGetToken,
+  refreshToken = defaultRefreshToken,
   sleep = defaultSleep,
   maxPolls = 120,
   minPollMs = 500,
@@ -44,10 +57,17 @@ export function createAiClient({
     return h;
   };
 
-  const request = async (method, path, body) => {
+  const send = (method, path, body) => {
     const init = { method, headers: headers(body !== undefined) };
     if (body !== undefined) init.body = JSON.stringify(body);
-    const response = await fetchImpl(`${BASE}${path}`, init);
+    return fetchImpl(`${BASE}${path}`, init);
+  };
+
+  const request = async (method, path, body) => {
+    let response = await send(method, path, body);
+    if (response.status === 401 && await refreshToken()) {
+      response = await send(method, path, body);
+    }
     let data = null;
     try {
       data = await response.json();
@@ -99,6 +119,11 @@ export function createAiClient({
     optimize: (body) => request('POST', '/optimize', body),
     nearby: (body) => request('POST', '/nearby', body),
   };
+}
+
+/** 화면 안내 문구. 로그인이 필요한 실패는 따로 알려 줍니다. */
+export function aiErrorMessage(error, fallback) {
+  return error?.status === 401 ? '로그인이 필요합니다. 로그인한 뒤 다시 시도해주세요.' : fallback;
 }
 
 // 실행 중이면 같은 Promise를 돌려줘 중복 제출을 막습니다(빠른 더블클릭 등).

@@ -6,7 +6,7 @@ import '../../resources/css/LoadingModal.css';
 import survey3 from './../../resources/img/survey3.png';
 import { useNavigate, Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
-import { aiClient, createSingleFlight } from '../../lib/aiClient.js';
+import { aiClient, aiErrorMessage, createSingleFlight } from '../../lib/aiClient.js';
 
 function SurveyFourPage() {
   const navigate = useNavigate();
@@ -90,7 +90,7 @@ function SurveyFourPage() {
 
     } catch (error) {
       console.error('AI 일정 생성 실패', error?.status, error?.code);
-      alert("일정 생성 중 오류가 발생했습니다. 다시 시도해주세요.");
+      alert(aiErrorMessage(error, "일정 생성 중 오류가 발생했습니다. 다시 시도해주세요."));
     } finally {
       setIsLoading(false); // 페이지 이동 후에는 의미 없지만 안전하게
     }

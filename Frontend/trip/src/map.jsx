@@ -5,7 +5,7 @@ import axios from 'axios';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
-import { aiClient, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
+import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -286,7 +286,7 @@ const handleOptimize = async () => {
 
   } catch (err) {
     console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
-    alert("백엔드 오류");
+    alert(aiErrorMessage(err, "백엔드 오류"));
   }
 
   console.log("🔥 handleOptimize 끝까지 실행됨");
@@ -348,7 +348,7 @@ const handleNearby = async () => {
 
   } catch (err) {
     console.error("❌ 맛집 검색 중 오류 발생:", err?.status, err?.code);
-    alert("맛집 추천 기능을 수행하는 중 오류가 발생했습니다.");
+    alert(aiErrorMessage(err, "맛집 추천 기능을 수행하는 중 오류가 발생했습니다."));
   }
 
   console.log("🍽️ handleNearby 끝까지 실행됨");
@@ -397,7 +397,7 @@ const handleNearby = async () => {
       
     } catch (err) {
       console.error("❌ 에러 발생:", err?.status, err?.code);
-      alert("AI 코스 생성 중 오류가 발생했습니다."); 
+      alert(aiErrorMessage(err, "AI 코스 생성 중 오류가 발생했습니다.")); 
     } finally {
       setIsLoading(false); // 로딩 끝
     }
