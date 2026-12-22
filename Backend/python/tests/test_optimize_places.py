@@ -21,7 +21,7 @@ INTERNAL_KEY = "test-internal-key"
 def _missing_packages():
     missing = []
     for name in ("fastapi", "geopy", "scikit-learn", "ortools", "google-generativeai",
-                 "google_search_results", "python-dotenv"):
+                 "python-dotenv"):
         try:
             importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
