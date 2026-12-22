@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from modules import generator as generator_module
+from modules.enricher import PlaceProcessor
 from modules.generator import CourseGenerator
 from modules.generator_v2 import CourseGeneratorV2
 from modules.places_v1 import PlacesClient
@@ -335,6 +336,52 @@ class ServerWithoutSerpApiTest(unittest.TestCase):
         self.assertIn("photoUrl", recs[0])
         self.assertNotIn(FAKE_KEY, repr(result))
         self.assertNotIn(FAKE_KEY, logs)
+
+
+class PhotoCreditTest(unittest.TestCase):
+    """사진 작성자(이름·링크)가 그 사진 이름과 함께 응답까지 전달된다. 작성자가 없으면 아무것도 붙이지 않는다."""
+
+    AUTHOR = {"displayName": "사진가", "uri": "//maps.google.com/maps/contrib/1"}
+    CREDIT = [{"authorAttributions": [AUTHOR]}]
+
+    def _photos(self, i):
+        # 이름 없는 사진은 화면에 그리지 않으므로 그 작성자를 첫 사진에 붙이면 안 된다.
+        return [
+            {"authorAttributions": [{"displayName": "다른 사람"}]},
+            {"name": f"places/p{i}/photos/ph{i}",
+             "authorAttributions": [dict(self.AUTHOR, photoUri="https://img.test/face")]},
+            {"name": f"places/p{i}/photos/second", "authorAttributions": [{"displayName": "둘째 사진가"}]},
+        ]
+
+    def test_generated_spot_keeps_credit_of_its_photo(self):
+        http = _FakeHttp({"places": [_place(0, photos=self._photos(0)), _place(1)]})
+        with mock.patch("urllib.request.urlopen", http):
+            pool, _ = _quiet(CourseGenerator(None, FAKE_KEY)._search_places_by_regions, ["서울"], 2)
+        self.assertEqual(pool[0]["photo_reference"], "places/p0/photos/ph0")
+        self.assertEqual(pool[0]["photos"], self.CREDIT)
+        self.assertNotIn("photos", pool[1])
+        structured = PlaceProcessor(None).structure(pool)
+        self.assertEqual(structured[0]["photos"], self.CREDIT)
+        self.assertNotIn("photos", structured[1])
+
+    def test_nearby_recommendation_keeps_credit_of_its_photo(self):
+        http = _FakeHttp({"places": [_place(3, photos=self._photos(3))]})
+        recommender = _quiet(PlaceRecommender, FAKE_KEY)[0]
+        itinerary = {"Day 1": {"places": [{"id": "a", "name": "경복궁", "lat": 37.58, "lng": 126.97}]}}
+        with mock.patch("urllib.request.urlopen", http):
+            result, _ = _quiet(recommender.get_dining_recommendations, itinerary)
+        self.assertEqual(result[0]["photo_reference"], "places/p3/photos/ph3")
+        self.assertEqual(result[0]["photos"], self.CREDIT)
+
+    def test_generated_meal_keeps_credit_of_its_photo(self):
+        http = _FakeHttp({"places": [_place(5, photos=self._photos(5)), _place(6)]})
+        with mock.patch("urllib.request.urlopen", http):
+            found = PlacesClient(FAKE_KEY).search_restaurants(query="점심", location=(37.5, 127.0), radius=500)
+        origin = {"id": "spot"}
+        credited, plain = (CourseGeneratorV2._format_restaurant(None, r, origin, "점심") for r in found["results"])
+        self.assertEqual(credited["photo_reference"], "places/p5/photos/ph5")
+        self.assertEqual(credited["photos"], self.CREDIT)
+        self.assertNotIn("photos", plain)
 
 
 class ProvidersCheckTest(unittest.TestCase):

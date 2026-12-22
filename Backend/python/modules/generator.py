@@ -118,6 +118,7 @@ class CourseGenerator:
                             # API 키가 든 사진 URL 은 만들지 않는다. 화면이 photo_reference 로 그린다.
                             "photoUrl": "",
                             "photo_reference": place["photo_reference"],
+                            **place["photo_credit"],
                             "duration_min": 90,
                             "best_time": "Anytime",
                         })

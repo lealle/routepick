@@ -3,6 +3,7 @@ from geopy.distance import geodesic
 from modules.generator import CourseGenerator
 from modules.recommender import PlaceRecommender
 from modules.enricher import PlaceProcessor
+from modules.places_v1 import photo_credit
 from geopy.distance import geodesic
 import re
 # [수정 1] 새로 만든 optimizer_v2에서 클래스 가져오기 (이름이 RouteOptimizer라고 가정)
@@ -215,9 +216,7 @@ class CourseGeneratorV2(CourseGenerator):
 
     def _format_restaurant(self, pick, location, meal_type):
         # API 키를 응답에 싣지 않는다: 사진은 photo_reference 만 내려주고 URL 은 비운다.
-        photo_ref = None
-        if pick.get('photos'):
-            photo_ref = pick['photos'][0].get('photo_reference')
+        photo = (pick.get('photos') or [{}])[0]
         photo_url = ""
 
         return {
@@ -232,7 +231,8 @@ class CourseGeneratorV2(CourseGenerator):
             "type": "restaurant",
             "vicinity": pick.get('formatted_address') or pick.get('vicinity', ""),
             "photoUrl": photo_url,
-            "photo_reference": photo_ref,
+            "photo_reference": photo.get('photo_reference'),
+            **photo_credit(photo),
             "duration_min": 60 if meal_type == "점심" else 90,
             "best_time": "Lunch" if meal_type == "점심" else "Dinner",
             "day": 0, 
