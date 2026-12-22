@@ -4,6 +4,7 @@ import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-
 import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
+import { searchText } from '../lib/mapsPlaces';
 import SearchBox from '../components/SearchBox';
 import MapRecenter from '../components/MapRecenter';
 import HandleMapIdle from '../components/HandleMapIdle';
@@ -37,59 +38,19 @@ import useRouteLogic from './../pages/Route/useRouteLogic';
 const AutoSearcher = ({ keyword, onPlaceFound }) => {
   const map = useMap();
   const placesLib = useMapsLibrary("places");
-  const hasSearched = useRef(false);
+  const handler = useRef(onPlaceFound);
+  useEffect(() => { handler.current = onPlaceFound; }, [onPlaceFound]);
 
   useEffect(() => {
     if (!map || !placesLib || !keyword) return;
-    if (hasSearched.current) return;
-
-    const service = new placesLib.PlacesService(map);
-
-    service.findPlaceFromQuery(
-      {
-        query: keyword,
-        fields: ["place_id"],
-      },
-      (results, status) => {
-        if (
-          status !== placesLib.PlacesServiceStatus.OK ||
-          !results ||
-          results.length === 0
-        ) {
-          console.log("❌ AutoSearcher: 검색 실패:", keyword);
-          return;
-        }
-
-        const placeId = results[0].place_id;
-
-        service.getDetails(
-          {
-            placeId,
-            fields: [
-              "name",
-              "geometry",
-              "formatted_address",
-              "place_id",
-              "rating",
-              "user_ratings_total",
-              "photos",
-            ],
-          },
-          (detail, detailStatus) => {
-            if (
-              detailStatus === placesLib.PlacesServiceStatus.OK &&
-              detail
-            ) {
-              onPlaceFound(detail);
-              hasSearched.current = true;
-            } else {
-              console.log("❌ AutoSearcher: getDetails 실패");
-            }
-          }
-        );
-      }
-    );
-  }, [map, placesLib, keyword, onPlaceFound]);
+    let active = true;
+    searchText(placesLib, keyword, 1).then(([place]) => {
+      if (active && place) handler.current(place);
+    }).catch(() => {
+      if (active) console.warn("초기 장소 검색 실패");
+    });
+    return () => { active = false; };
+  }, [map, placesLib, keyword]);
 
   return null;
 };
@@ -165,10 +126,6 @@ const MapPage = ({
       } catch (e) {
         return null;
       }
-    }
-    // 2) nearbySearch 결과 (photo_reference)
-    if (photo.photo_reference && API_KEY) {
-      return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photoreference=${photo.photo_reference}&key=${API_KEY}`;
     }
     return null;
   };
@@ -615,7 +572,7 @@ useEffect(() => {
               <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={handleManualSearch} />
             )}
             {showFoodPanel && selectedPlace && !showNearbyResult && (
-              <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setNearbyGoogleRestaurants} API_KEY={API_KEY} />
+              <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setNearbyGoogleRestaurants} />
             )}
             <MapRecenter center={mapCenter} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />

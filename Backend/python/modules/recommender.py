@@ -1,6 +1,6 @@
 import os
 from serpapi import GoogleSearch
-import googlemaps
+from modules.places_v1 import PlacesClient
 
 class PlaceRecommender:
     def __init__(self, api_key, maps_key=None):
@@ -26,12 +26,7 @@ class PlaceRecommender:
         if not self.api_key:
             print("⚠️ SerpAPI 키가 없습니다. 맛집 검색 기능이 비활성화됩니다.")
 
-        self.gmaps = None
-        if self.maps_key:
-            try:
-                self.gmaps = googlemaps.Client(key=self.maps_key)
-            except Exception as e:
-                print(f"⚠️ Google Maps Client 초기화 실패: {e}")
+        self.gmaps = PlacesClient(maps_key) if maps_key else None
 
     # [NEW] 2. 태그 분석 헬퍼 함수 추가
     def _get_keyword_from_tags(self, tags, base_keyword="맛집"):
@@ -198,11 +193,10 @@ class PlaceRecommender:
                             photo_ref = None
                             if self.gmaps and real_place_id:
                                 try:
-                                    place_details = self.gmaps.place(place_id=real_place_id, fields=['photo'])
-                                    photos = place_details.get('result', {}).get('photos', [])
-                                    if photos:
-                                        photo_ref = photos[0].get('photo_reference')
-                                except Exception: pass
+                                    photo_ref = self.gmaps.photo_name(real_place_id)
+                                except (OSError, ValueError):
+                                    # A missing photo should not discard the restaurant.
+                                    photo_ref = None
                             restaurant_info['photo_reference'] = photo_ref
 
                             # Detail Photos

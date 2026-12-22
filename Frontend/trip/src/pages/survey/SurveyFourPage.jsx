@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Header from '../../components/common/Header';
 import Footer from '../../components/common/Footer.jsx';
 import "../../resources/css/SurveyFourPage.css";
@@ -6,6 +6,7 @@ import '../../resources/css/LoadingModal.css';
 import survey3 from './../../resources/img/survey3.png';
 import { useNavigate, Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
+import { aiClient, aiErrorMessage, createSingleFlight } from '../../lib/aiClient.js';
 
 function SurveyFourPage() {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ function SurveyFourPage() {
    * 3. AI 생성 요청
    * 4. 완료 시 MapPage로 자동 이동
    */
-  const handleComplete = async () => {
+  const runComplete = async () => {
     setIsLoading(true); // 🔥 로딩 시작
 
     try {
@@ -70,17 +71,8 @@ function SurveyFourPage() {
       };
 
       // 3. 🔥 AI 일정 생성 요청
-      const response = await fetch('/py/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(generateRequest)
-      });
-
-      if (!response.ok) {
-        throw new Error('AI 일정 생성 실패');
-      }
-
-      const aiResult = await response.json();
+      //    Spring(/sts/api/ai/generations)에 작업 등록 → DONE까지 폴링 (제출 1회)
+      const aiResult = await aiClient.generate(generateRequest);
 
       // 4. 🔥 결과를 들고 Map 페이지로 이동
       navigate('/map', {
@@ -97,11 +89,21 @@ function SurveyFourPage() {
       localStorage.removeItem('survey_schedule');
 
     } catch (error) {
-      console.error(error);
-      alert("일정 생성 중 오류가 발생했습니다. 다시 시도해주세요.");
+      console.error('AI 일정 생성 실패', error?.status, error?.code);
+      alert(aiErrorMessage(error, "일정 생성 중 오류가 발생했습니다. 다시 시도해주세요."));
     } finally {
       setIsLoading(false); // 페이지 이동 후에는 의미 없지만 안전하게
     }
+  };
+
+  // 빠른 연속 클릭에도 생성 요청은 한 번만 (disabled 반영 전 클릭 대비)
+  //    최신 태그를 쓰도록 매번 현재 runComplete를 넘기고, 실행 중이면 기존 요청을 공유
+  const completeOnceRef = useRef(null);
+  const handleComplete = () => {
+    if (!completeOnceRef.current) {
+      completeOnceRef.current = createSingleFlight((run) => run());
+    }
+    return completeOnceRef.current(runComplete);
   };
 
   return (

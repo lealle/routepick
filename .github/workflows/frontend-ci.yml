@@ -38,5 +38,7 @@ jobs:
           cache-dependency-path: Frontend/trip/package-lock.json
       - name: 의존성 설치 (package-lock.json 그대로)
         run: npm ci --no-audit --no-fund
+      - name: 테스트
+        run: npm test
       - name: 빌드
         run: npm run build

@@ -20,6 +20,7 @@ const DirectionsPolyline = ({ origin, destination, color }) => {
     if (!map || !origin || !destination) return;
 
     let polylineInstance = null;
+    let cancelled = false;
 
     const drawRoute = async () => {
       try {
@@ -30,6 +31,7 @@ const DirectionsPolyline = ({ origin, destination, color }) => {
         // 2️⃣ TRANSIT으로 경로 요청 (길 생성용)
         const result = await getRoutePath(o, d, "TRANSIT");
 
+        if (cancelled) return;
         if (!result || !result.path || result.path.length === 0) {
           console.warn("Transit route not found, fallback to straight line");
 
@@ -64,9 +66,10 @@ const DirectionsPolyline = ({ origin, destination, color }) => {
     drawRoute();
 
     return () => {
+      cancelled = true;
       if (polylineInstance) polylineInstance.setMap(null);
     };
-  }, [map, origin, destination, color]);
+  }, [map, origin?.lat, origin?.lng, destination?.lat, destination?.lng, color]);
 
   return null;
 };
