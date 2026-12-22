@@ -546,7 +546,7 @@ const MapPage = ({
                     vicinity: restaurant.vicinity,
                     formatted_address: restaurant.vicinity,
                     photoUrl: photoUrl,
-                    photos: photoUrl ? [{ getUrl: () => photoUrl }] : [],
+                    photos: restaurant.photos ?? [], // 사진 작성자도 함께 옮긴다
                     type: "restaurant",
                   };
                   if (hasPlace(itineraryByDay, newItem)) {

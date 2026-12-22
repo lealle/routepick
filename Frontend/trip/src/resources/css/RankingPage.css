@@ -157,6 +157,7 @@
 
 /* 오른쪽 이미지 영역 */
 .ranking-img-box {
+  position: relative;
   width: 110px;
   height: 110px;
   flex-shrink: 0;

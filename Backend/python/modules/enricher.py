@@ -3,6 +3,7 @@ import time
 import re
 import google.generativeai as genai
 from google.api_core.exceptions import ResourceExhausted, ServiceUnavailable
+from modules.places_v1 import photo_credit
 
 class PlaceProcessor:
     def __init__(self, api_key):
@@ -54,12 +55,7 @@ class PlaceProcessor:
                 if raw.get(key):
                     item[key] = raw[key]
             # photoUrl은 첫 사진으로 만들므로 그 사진의 출처(이름·링크)만 남긴다.
-            photo = (raw.get("photos") or [{}])[0]
-            if photo.get("authorAttributions"):
-                item["photos"] = [{"authorAttributions": [
-                    {key: author[key] for key in ("displayName", "uri") if author.get(key)}
-                    for author in photo["authorAttributions"]
-                ]}]
+            item.update(photo_credit((raw.get("photos") or [{}])[0]))
             structured_list.append(item)
         return structured_list
 

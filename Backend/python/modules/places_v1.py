@@ -50,7 +50,9 @@ class PlacesClient:
                 "geometry": {"location": {"lat": point["latitude"], "lng": point["longitude"]}},
                 "rating": item.get("rating", 0), "user_ratings_total": item.get("userRatingCount", 0),
                 "formatted_address": item.get("formattedAddress", ""),
-                "photos": [{"photo_reference": p["name"]} for p in item.get("photos", []) if p.get("name")],
+                "photos": [
+                    {"photo_reference": p["name"], "authorAttributions": p.get("authorAttributions", [])}
+                    for p in item.get("photos", []) if p.get("name")],
             })
         return {"results": results}
 
@@ -81,12 +83,25 @@ class PlacesClient:
             payload = {**payload, "pageToken": token}
 
 
+def photo_credit(photo):
+    """사진 작성자 표시를 응답에 넣을 항목으로 만든다. 작성자가 없는 사진이면 빈 dict 다.
+
+    Google 정책상 작성자가 있는 사진은 보여줄 때마다 작성자를 함께 표시해야 한다.
+    화면이 쓰는 이름과 링크만 남기며, 모양은 브라우저 지도 라이브러리의 photos 와 같다.
+    """
+    authors = [
+        {key: author[key] for key in ("displayName", "uri") if author.get(key)}
+        for author in photo.get("authorAttributions") or []
+    ]
+    return {"photos": [{"authorAttributions": authors}]} if authors else {}
+
+
 def place_summary(item):
     """Flatten a Places (New) object. Returns None when the id or coordinates are missing."""
     point = item.get("location") or {}
     if not item.get("id") or "latitude" not in point or "longitude" not in point:
         return None
-    photo = next((p["name"] for p in item.get("photos", []) if p.get("name")), None)
+    photo = next((p for p in item.get("photos", []) if p.get("name")), {})
     return {
         "id": item["id"],
         "name": (item.get("displayName") or {}).get("text", ""),
@@ -95,5 +110,6 @@ def place_summary(item):
         "address": item.get("formattedAddress", ""),
         "rating": item.get("rating", 0.0),
         "reviews": int(item.get("userRatingCount", 0)),
-        "photo_reference": photo,
+        "photo_reference": photo.get("name"),
+        "photo_credit": photo_credit(photo),
     }

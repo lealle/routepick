@@ -1,5 +1,6 @@
 import React from "react";
 import "./FoodSidebar.css";
+import PhotoCredit from "./PhotoCredit";
 
 const FoodSidebar = ({
   basePlace,
@@ -51,12 +52,15 @@ const FoodSidebar = ({
             <div key={r.id} className="food-item">
               {/* 🔥 이미지 */}
               {r.photoUrl ? (
-                <img
-                  src={r.photoUrl}
-                  alt={r.name}
-                  className="food-item-image"
-                  loading="lazy"
-                />
+                <>
+                  <img
+                    src={r.photoUrl}
+                    alt={r.name}
+                    className="food-item-image"
+                    loading="lazy"
+                  />
+                  <PhotoCredit place={r} />
+                </>
               ) : (
                 <div className="food-item-image food-image-empty">
                   이미지 없음

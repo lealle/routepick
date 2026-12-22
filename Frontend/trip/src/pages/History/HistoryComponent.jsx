@@ -6,6 +6,7 @@ import Modal from "react-modal";
 import OwnCalendar from "./../survey/OwnCalendar";
 import { Link, useNavigate } from "react-router-dom";
 import useRouteLogic from "./../Route/useRouteLogic";
+import PlacePhoto from "../../components/PlacePhoto";
 import RoutePick from "./../../../src/resources/img/RoutePick.png";
 
 const HistoryComponent = () => {
@@ -34,8 +35,6 @@ const HistoryComponent = () => {
 
   const [detailId, setDetailId] = useState("");
 
-  const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-
   const mockRoute = {
     route_id: 999,
     name: "예시 여행 일정",
@@ -61,9 +60,7 @@ const HistoryComponent = () => {
     region: item.mainPlaceName,
     tags: ["실내여행지", "바다"],
     liked: idx % 2 === 1,
-    photoUrl: item.photoUrl
-      ? `https://places.googleapis.com/v1/${item.photoUrl}/media?maxWidthPx=200&key=${API_KEY}`
-      : RoutePick,
+    photo: { photoReferences: item.photoUrl ? [item.photoUrl] : [] },
   }));
 
   
@@ -136,7 +133,7 @@ const toggleLike = (id) => {
       {cards.map((item) => (
         <div key={item.id} className="history-card">
           <div className="history-img-box">
-            <img src={item.photoUrl} alt="trip" />
+            <PlacePhoto place={item.photo} alt="trip" fallback={RoutePick} overlay />
 
             <FaTrash
               className="history-trash-icon"

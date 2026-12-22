@@ -68,3 +68,13 @@ test('기간보다 적은 일수로 저장된 일정도 기간 전체를 보여�
     assert.deepEqual(Object.keys(ui.itinerary), days);
   }
 });
+
+test('저장된 장소는 옛 사진 주소를 만들지 않고 사진 이름을 그대로 넘긴다', async () => {
+  const route = savedRoute([[1]]);
+  route.places[0][0].photoReferences = ['places/test-place-01/photos/old'];
+  const ui = await openDetail({ id: 'hash-55', api: { get: () => route } });
+  await ui.settle();
+  const [place] = ui.itinerary.day1;
+  assert.deepEqual(place.photoReferences, ['places/test-place-01/photos/old']);
+  assert.equal(place.photoUrl, undefined);
+});

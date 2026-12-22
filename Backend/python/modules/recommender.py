@@ -127,6 +127,7 @@ class PlaceRecommender:
                     # API 키가 든 사진 URL 은 만들지 않는다. 화면이 photo_reference 로 그린다.
                     "photoUrl": None,
                     "photo_reference": pick["photo_reference"],
+                    **pick["photo_credit"],
                     "detail_photos": [],
                 })
                 print(f"   ⭐ [{day_key} {meal_label}] '{place['name']}' 근처 -> '{pick['name']}' 선정")

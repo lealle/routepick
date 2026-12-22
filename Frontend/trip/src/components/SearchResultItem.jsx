@@ -1,46 +1,16 @@
 import React from 'react';
 import './SearchResultItem.css';
-import { photoNameOf, placesPhotoUrl } from '../lib/placePhoto.js';
+import PlacePhoto from './PlacePhoto';
 
 const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized }) => {
-  const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-
-  // 1. 이미지 URL 처리 (완전 안전한 버전)
-let photoUrl = '/noimage.png';
-
-// 1) itinerary에 저장된 photoUrl 우선 사용
-if (place.photoUrl) {
-  photoUrl = place.photoUrl;
-}
-
-// Places 사진 이름(photoReferences 또는 AI 응답의 photo_reference)이 있으면 그것으로 그린다
-const photoName = photoNameOf(place);
-if (photoName) {
-  photoUrl = placesPhotoUrl(photoName, API_KEY);
-}
-          
-// 2) 검색 결과(place.photos)가 있을 때 getUrl() 사용
-if (
-  place.photos &&
-  place.photos.length > 0 &&
-  typeof place.photos[0].getUrl === "function"
-) {
-  try {
-    photoUrl = place.photos[0].getUrl({
-      maxWidth: 300,
-      maxHeight: 300,
-    });
-  } catch {}
-}
-
-  // 2. 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
+  // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
     if (type.includes('저녁')) return { backgroundColor: '#673ab7', color: 'white' };
     return { backgroundColor: '#9e9e9e', color: 'white' };
   };
 
-  // 3. 일정 모드 여부 (onDelete가 있으면 일정 모드)
+  // 일정 모드 여부 (onDelete가 있으면 일정 모드)
   const isItineraryMode = !!onDelete;
 
   let actionButton = null; 
@@ -97,8 +67,10 @@ if (
         </div>
       )}
 
-      {/* 썸네일 이미지 */}
-      <img className="result-thumb" src={photoUrl} alt={place.name} />
+      {/* 썸네일 이미지와 사진 작성자 */}
+      <div className="result-photo">
+        <PlacePhoto className="result-thumb" place={place} alt={place.name} fallback="/noimage.svg" />
+      </div>
 
       <div className="result-info">
         
