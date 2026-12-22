@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { useEffect } from 'react'; // import 추가 필요
 import { useAuth } from '../Login/AuthContext';
 import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
+import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
+import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
 const SALT = import.meta.env.VITE_SALT;
 const MIN_LENGTH = 8;
@@ -16,32 +17,13 @@ const encodeId = (id) => (id ? hashids.encode(id) : id);
 // =====================================================================
 // 반복되는 서버 URL과 헤더 설정을 미리 정의해두는 곳입니다.
 
-// 12/12 수정
-const token = localStorage.getItem("access_token"); 
-
-// 1. 초기 설정에서는 토큰을 넣지 마세요.
+// 토큰 첨부와 만료 시 갱신은 lib/authSession.js가 맡습니다.
 const simpleAxios = axios.create({
   baseURL: '/sts/api/route', 
-  headers: { 'Content-Type': 'application/json' } // Authorization 제거!
+  headers: { 'Content-Type': 'application/json' },
+  adapter: authAdapter(axios),
 });
-
-// 2. 요청 직전에 검사해서 넣습니다.
-simpleAxios.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("access_token");
-    
-    // 토큰이 진짜 있을 때만 헤더에 추가
-    if (token && token !== "null" && token !== "undefined") {
-      config.headers['Authorization'] = `Bearer ${token}`;
-    }
-    
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// 🔥 2. [응답 인터셉터] 401 → 토큰 갱신 1회 후 재시도, 갱신 실패 → 로그인 화면, 403 → 재시도 없음
-// (axiosConfig.js 와 같은 모듈을 쓴다: ../Login/authInterceptor.js)
+// 로그인이 끝났을 때의 화면 이동은 axiosConfig.js 와 같은 규칙을 씁니다: ../Login/authInterceptor.js
 attachAuthInterceptor(simpleAxios);
 // =====================================================================
 // 2. [API 서비스 객체]
@@ -101,7 +83,7 @@ const useRouteLogic = () => {
   // schedule[0] -> 1일차 장소 목록 배열
   // schedule[1] -> 2일차 장소 목록 배열
   // 초기값: [ [] ] (1일차만 있고 장소는 없는 상태)
-  const [schedules, setSchedule] = useState([ [] ]); 
+  const [savedSchedule, setSchedule] = useState([ [] ]);
   
   // 목록 조회 시 받아온 리스트 데이터 저장소
   const [myRoutes, setMyRoutes] = useState([]);
@@ -109,43 +91,20 @@ const useRouteLogic = () => {
   // 상세 조회 시 받아온 현재 보고 있는 여행 데이터 원본
   const [currentRoute, setCurrentRoute] = useState(null);
 
+  // 끝까지 불러온 일정의 ID. 조회 중이거나 실패하면 null
+  const [loadedRouteId, setLoadedRouteId] = useState(null);
+  const latestDetailRequest = useRef(null);
+
 
   // -------------------------------------------------------------------
   // [UI Helper Functions] 화면 조작을 도와주는 함수들
   // -------------------------------------------------------------------
   
-  // [추가] 날짜가 변경되면 자동으로 schedule 배열 길이를 맞추는 로직
-  useEffect(() => {
-    if (!startDate || !endDate) return;
-
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    // 날짜 차이 계산 (밀리초 단위 계산 -> 일 단위 변환)
-    const diffTime = end.getTime() - start.getTime();
-    const diffDays = diffTime / (1000 * 3600 * 24) + 1; // +1을 해야 당일치기도 1일이 됨
-
-    if (diffDays > 0) {
-        setSchedule((prevSchedule) => {
-        // 1. 현재 일정 배열의 길이
-        const currentLength = prevSchedule.length;
-
-        // 2. 날짜가 늘어난 경우: 빈 배열 추가
-        if (diffDays > currentLength) {
-            const newDays = Array(diffDays - currentLength).fill([]);
-            return [...prevSchedule, ...newDays];
-        }
-        
-        // 3. 날짜가 줄어든 경우: 뒷부분 자르기 (주의: 작성한 내용이 날아갈 수 있음)
-        if (diffDays < currentLength) {
-            return prevSchedule.slice(0, diffDays);
-        }
-
-        // 4. 같은 경우: 유지
-        return prevSchedule;
-        });
-    }
-  }, [startDate, endDate]); // 시작일이나 종료일이 바뀔 때마다 실행됨
+  // 날짜에 맞춰 일정의 일수를 계산합니다. 날짜가 줄어도 장소가 있는 날은 버리지 않습니다.
+  const schedules = useMemo(() => {
+    const days = daySpan(startDate, endDate);
+    return days > 0 ? fitDays(savedSchedule, days) : savedSchedule;
+  }, [savedSchedule, startDate, endDate]);
 
 
   // Day 추가 버튼 클릭 시: 빈 배열을 하나 더 추가하여 날짜를 늘림 / 사용안할거같아서 주석처리 
@@ -171,28 +130,23 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     const finalEnd = paramEnd || endDate;
     const finalSchedule = paramSchedule || schedules;
 
+    // Google 장소 ID가 없으면 서버가 장소를 찾지 못하므로 다른 번호를 대신 보내지 않는다.
+    const unknown = finalSchedule.flat().filter((place) => !googlePlaceIdOf(place));
+    if (unknown.length > 0) {
+      const names = unknown.map((place) => place.name || place.placeName || "이름 없는 장소").join(", ");
+      alert(`Google 장소 정보가 없어 저장할 수 없습니다: ${names}`);
+      return null;
+    }
+
     return {
       memberId: memberId, // 이제 진짜 로그인한 사람의 ID가 들어갑니다 (예: 1, 5, 100...)      
       title: finalTitle,
       startDate: finalStart,
       endDate: finalEnd,
-      places: finalSchedule.map((dayList, dayIndex) => 
+      places: finalSchedule.map((dayList) =>
         dayList.map((place, index) => {
-          
-          // 🔥 [수정] ID를 찾기 위한 우선순위 로직 강화
-          // 1. place_id (구글 원본)
-          // 2. placeId (우리가 가공한 것)
-          // 3. id (경우에 따라 여기에 들어있을 수 있음)
-          const realPlaceId = place.place_id || place.placeId || place.id;
-
-          // 디버깅용: 만약 ID가 없으면 콘솔에 경고 띄우기
-          if (!realPlaceId) {
-            console.error("🚨 Place ID가 없는 장소 발견:", place);
-          }
-
           return {
-            // 수정된 ID 할당
-            placeId: realPlaceId, 
+            placeId: googlePlaceIdOf(place),
             
             placeName: place.name || place.placeName, // name이 없으면 placeName 확인
             
@@ -218,8 +172,28 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
   // [Event Handlers] 실제 기능 동작 함수들
   // -------------------------------------------------------------------
 
-  // 1. [Create] 일정 저장
-  const handleCreateRoute = (customData = null) => {
+  // 이 화면을 연 계정이 아니면 예외를 던집니다. 장소 등록을 포함해 서버에 쓰기 직전마다 부릅니다.
+  const checkAccount = () => assertSameAccount(memberId);
+
+  // 저장 요청(토큰 갱신·재시도 포함)과 후처리가 끝나면 성공 여부를 돌려줍니다.
+  // 실패해도 예외 없이 안내만 하고 화면을 옮기지 않으므로 편집 내용이 남습니다.
+  const save = async (request, onSaved, failMessage) => {
+    let result;
+    try {
+      checkAccount();
+      result = await request();
+    } catch (err) {
+      const reason = authMessage(err);
+      console.error("저장 실패", err?.response?.status, err?.code); // 오류 객체에는 토큰이 들어 있다.
+      alert(reason ? `저장하지 못했습니다. ${reason}` : failMessage);
+      return false;
+    }
+    onSaved(result);
+    return true;
+  };
+
+  // 1. [Create] 일정 저장. Promise<boolean>
+  const handleCreateRoute = async (customData = null) => {
     let payload;
 
     if (customData) {
@@ -235,26 +209,22 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
       // 유효성 검사
       if (!title || !startDate || !endDate) {
         alert("기본 정보를 입력해주세요.");
-        return;
+        return false;
       }
       payload = createPayload();
     }
 
+    if (!payload) return false;
     console.log("🚀 서버로 전송할 데이터:", payload); // 디버깅용 로그
 
-    api.createRoute(payload)
-      .then((newRouteId) => {
-        alert("일정이 저장되었습니다!");
-        navigate(`/mapdetail/${encodeId(newRouteId)}`);
-      })
-      .catch((err) => {
-        console.error(err);
-        alert("저장 실패: 서버 에러가 발생했습니다.");
-      });
+    return save(() => api.createRoute(payload), (newRouteId) => {
+      alert("일정이 저장되었습니다!");
+      navigate(`/mapdetail/${encodeId(newRouteId)}`);
+    }, "저장 실패: 서버 에러가 발생했습니다.");
   };
 
-  // 5. [Update] 일정 수정
-  const handleUpdateRoute = (routeId, customData = null) => {
+  // 5. [Update] 일정 수정. Promise<boolean>
+  const handleUpdateRoute = async (routeId, customData = null) => {
     let payload;
 
     // (1) 데이터 포장 (createPayload 재사용)
@@ -270,36 +240,41 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
       // 현재 hook의 state(title, schedule 등)를 사용하는 경우
       if (!title || !startDate || !endDate) {
         alert("기본 정보를 입력해주세요.");
-        return;
+        return false;
       }
       payload = createPayload();
     }
 
+    if (!payload) return false;
     console.log("🚀 수정 요청 데이터:", payload);
 
     // (2) API 호출 (PUT)
-    api.updateRoute(routeId, payload)
-      .then(() => {
-        alert("일정이 수정되었습니다!");
-        // 수정 후 상세 페이지로 이동 (경로는 프로젝트 설정에 맞게 수정)
-        const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
-        navigate(`/mapdetail/${hashedId}`); 
-      })
-      .catch((err) => {
-        console.error("수정 실패:", err);
-        alert("수정 중 오류가 발생했습니다.");
-      });
+    return save(() => api.updateRoute(routeId, payload), () => {
+      alert("일정이 수정되었습니다!");
+      // 수정 후 상세 페이지로 이동 (경로는 프로젝트 설정에 맞게 수정)
+      const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
+      navigate(`/mapdetail/${hashedId}`);
+    }, "수정 중 오류가 발생했습니다.");
   };
 
  // 2. [Read - Detail] 상세 조회 및 복원
-  const handleGetRouteDetail = (routeId) => {
+  // Promise<boolean>. 가장 최근 요청이 완전한 일정을 받아 반영한 때만 true이고, 실패해도 예외를 던지지 않습니다.
+  const handleGetRouteDetail = async (routeId) => {
     // 🛑 [추가] ID가 비어있으면 서버에 요청하지 않고 멈춤!
     if (!routeId) {
       console.log("⚠️ ID가 없어서 요청을 중단합니다.");
-      return;
+      return false;
     }
-    api.getRouteDetail(routeId)
+    const request = {};
+    latestDetailRequest.current = request;
+    setLoadedRouteId(null);
+    return api.getRouteDetail(routeId)
       .then((data) => {
+        if (latestDetailRequest.current !== request) return false; // 다시 조회한 뒤 늦게 온 응답
+        if (!data?.startDate || !data.endDate || !Array.isArray(data.places) || !data.places.every(Array.isArray)) {
+          throw new Error("일정 상세 응답이 완전하지 않습니다.");
+        }
+
         setCurrentRoute(data);
         setTitle(data.title);
         setStartDate(data.startDate);
@@ -329,9 +304,12 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         );
         
         setSchedule(restoredSchedule);
+        setLoadedRouteId(routeId);
+        return true;
       })
       .catch((err) => {
-        console.error("상세 조회 실패", err);
+        console.error("상세 조회 실패", err?.response?.status, err?.code);
+        if (latestDetailRequest.current !== request) return false;
         // 비공개 일정: 비로그인 401, 다른 회원 403 (서버가 작성자만 보여줌)
         const status = err?.response?.status;
         if (status === 401) {
@@ -339,6 +317,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         } else if (status === 403) {
           alert("비공개 일정이라 작성자만 볼 수 있습니다.");
         }
+        return false;
       });
   };
 
@@ -352,7 +331,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     return api.changeVisibility(hashedRouteId, true)
       .then((data) => data?.isPublic === true)
       .catch((err) => {
-        console.error("공개 전환 실패", err);
+        console.error("공개 전환 실패", err?.response?.status, err?.code);
         return false;
       })
       .then((ok) => {
@@ -367,7 +346,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     const hashedMemberId = encodeId(memberId);
     api.getMyRoutes(hashedMemberId)
       .then((list) => setMyRoutes(list)) // 리스트 상태 업데이트
-      .catch((err) => console.error("목록 조회 실패", err));
+      .catch((err) => console.error("목록 조회 실패", err?.response?.status, err?.code));
   };
 
   
@@ -382,7 +361,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
           alert("삭제되었습니다.");
           window.location.reload(); // ✅ F5 느낌 (전체 새로고침)
         })
-        .catch(err => alert("삭제 실패"));
+        .catch(err => alert(`삭제 실패${authMessage(err) ? `: ${authMessage(err)}` : ""}`));
     }
   };
 
@@ -398,12 +377,14 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     schedules,       // 현재 작성/조회 중인 일정 (2차원 배열)
     myRoutes,       // 내 여행 목록 리스트
     currentRoute,   // 상세 조회된 원본 데이터
+    loadedRouteId,  // 조회에 성공한 일정의 ID
 
     // Helper 함수들 (UI 조작용)
     // addDay,
     addPlaceToDay,
 
     // API 연동 함수들 (이벤트 핸들러용)
+    checkAccount,
     handleCreateRoute,  // 1. [Create] 일정 저장
     handleGetRouteDetail, // 2. [Read - Detail] 상세 조회 및 데이터 복원 ★ 중요
     handleGetMyRoutes,  // 3. [Read - List] 내 여행 목록 조회

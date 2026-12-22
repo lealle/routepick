@@ -5,7 +5,13 @@ import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
+import { dayCountOf, daySpan, fromDays, hasPlace, localDate, moveInMergedList, movePlace, toDays } from '../lib/itinerary';
+import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
+import { authMessage } from '../lib/authSession';
+import api from './Login/axiosConfig';
+import { protectDraft } from './Login/authInterceptor';
 import SearchBox from '../components/SearchBox';
+import { DemoMap, DemoSearchBox } from '../components/DemoPlaces';
 import MapRecenter from '../components/MapRecenter';
 import HandleMapIdle from '../components/HandleMapIdle';
 import SearchPlaceButton from '../components/SearchPlaceButton';
@@ -74,7 +80,6 @@ const MapPage = ({
   handleManualSearch,
   addToItinerary,
   handleMapClick,
-  // handleOnDragEnd, // 기존 props 대신 내부에서 정의하거나 수정하여 사용
   handleOptimize,
   removeFromItinerary,
   isOptimized,
@@ -84,6 +89,8 @@ const MapPage = ({
   setShowButton,
   DAY_COLORS,
   API_KEY,
+  demo, // 키 없는 로컬 예제 모드
+  isLoading, // AI 일정을 받아 오는 중
 }) => {
   // 사이드바 열림/닫힘 상태 관리 (기본값: true/열림)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -94,6 +101,9 @@ const MapPage = ({
   };
 
   const location = useLocation();
+
+  // 편집하는 동안에는 로그인이 끊겨도 로그인 화면으로 옮기지 않는다. 옮기면 초안이 사라진다.
+  useEffect(() => protectDraft(), []);
 
   /* ===============================
     🍜 근처 음식점 상태
@@ -123,7 +133,7 @@ const MapPage = ({
     if (typeof photo.getUrl === "function") {
       try {
         return photo.getUrl({ maxWidth, maxHeight: maxWidth });
-      } catch (e) {
+      } catch {
         return null;
       }
     }
@@ -135,6 +145,7 @@ const MapPage = ({
     근러 음식점을 열면, 주변 추천 맛집은 닫는다.
   =============================== */
   const handleSelectPlaceForFood = (place, dayKey = null, index = null) => {
+    if (demo) return; // 주변 음식점은 지도가 있어야 찾는다
     setSelectedPlace(place);
     setFoodInsertTarget(
       dayKey !== null && index !== null ? { dayKey, index } : null
@@ -144,6 +155,7 @@ const MapPage = ({
   };
 
   const handleSelectDayForFood = (dayKey) => {
+    if (demo) return;
     const dayPlaces = itineraryByDay[dayKey];
     if (!dayPlaces || dayPlaces.length === 0) return;
 
@@ -209,34 +221,15 @@ const MapPage = ({
     const { droppableId: sourceId } = source;
     const { droppableId: destId } = destination;
 
-    // (A) 최적화 전: ItineraryListNormal (단일 리스트)
+    // (A) 최적화 전: 모든 날짜를 이어 붙인 단일 리스트
     if (sourceId === "normal-list" && destId === "normal-list") {
-      const items = Array.from(itineraryByDay.day1 || []); 
-      const [moved] = items.splice(source.index, 1);
-      items.splice(destination.index, 0, moved);
-      setItineraryByDay({ ...itineraryByDay, day1: items });
+      setItineraryByDay(moveInMergedList(itineraryByDay, source.index, destination.index));
       return;
     }
 
     // (B) 최적화 후: Day 간 이동 또는 Day 내 이동
-    const sourceDay = sourceId;
-    const destDay = destId;
-
-    if (!itineraryByDay[sourceDay] || !itineraryByDay[destDay]) return;
-
-    const sourceItems = Array.from(itineraryByDay[sourceDay]);
-    const destItems = (sourceDay === destDay) 
-      ? sourceItems 
-      : Array.from(itineraryByDay[destDay]);
-
-    const [moved] = sourceItems.splice(source.index, 1);
-    destItems.splice(destination.index, 0, moved);
-
-    setItineraryByDay({
-      ...itineraryByDay,
-      [sourceDay]: sourceItems,
-      [destDay]: destItems
-    });
+    setItineraryByDay(movePlace(itineraryByDay,
+      { day: sourceId, index: source.index }, { day: destId, index: destination.index }));
   };
 
   // 일정 데이터 로깅
@@ -266,21 +259,36 @@ const MapPage = ({
     }
   }, [location, setActiveTab, setSearchResults]);
   
-  // 오늘 날짜
-  const today = new Date();
+  // 12/16 저장 로직
+  const { schedules, currentRoute, loadedRouteId, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, title,
+    startDate, endDate } = useRouteLogic();
+  const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
 
-  // 2일 뒤 날짜 계산
-  const future = new Date(today);
-  future.setDate(today.getDate() + 2); // 오늘 + 2일
-  
-  const defaultSchedule = {
-    startDate: today.toISOString().split('T')[0],  // 오늘
-    endDate: future.toISOString().split('T')[0],   // 2일 뒤
-    diffDays: 2                                    // 날짜 차이 2
+  // 저장된 일정은 조회에 성공한 뒤에만 고칠 수 있다. 그 전에 저장하면 기존 일정이 지워진다.
+  const canEdit = () => {
+    if (!routeId || loadedRouteId === routeId) return true;
+    alert("저장된 일정을 불러오지 못해 수정할 수 없습니다. 잠시 뒤 새로고침해주세요.");
+    return false;
+  };
+  const [targetDay, setTargetDay] = useState('day1'); // 장소를 추가할 날
+  const onAddPlace = (place) => {
+    if (!canEdit()) return;
+    if (demo && !isDemoPlace(place)) {
+      alert("예제 모드에서는 예제 장소만 추가할 수 있습니다.");
+      return;
+    }
+    addToItinerary(place, targetDay);
   };
 
-  const schedule = scheduleData || defaultSchedule;
-  const dayCount = schedule ? schedule.diffDays + 1 : 3;
+  // 화면에 있는 날은 모두 포함하고, 선택하거나 조회한 기간이 더 길면 그 기간에 맞춘다.
+  const plannedDays = routeId ? daySpan(startDate, endDate) : (scheduleData?.diffDays ?? -1) + 1;
+  const dayCount = dayCountOf(itineraryByDay, plannedDays);
+
+  // 날짜를 고르지 않은 새 일정은 오늘부터 시작한다.
+  const today = new Date();
+  const lastDay = new Date(today);
+  lastDay.setDate(today.getDate() + dayCount - 1);
+  const schedule = scheduleData || { startDate: localDate(today), endDate: localDate(lastDay) };
   const DAY_KEYS = Array.from({ length: dayCount }, (_, i) => `day${i + 1}`);
   const totalItineraryCount = DAY_KEYS.reduce((acc, key) => {
     return acc + (itineraryByDay[key]?.length || 0);
@@ -288,101 +296,92 @@ const MapPage = ({
   const mergedBeforeOptimize = DAY_KEYS.flatMap(key => itineraryByDay[key] || []);
   const CUSTOM_COLOR = "#6C5CE7";
   const [showSaveMenu, setShowSaveMenu] = useState(false);
+  const [showMerged, setShowMerged] = useState(false); // 최적화 전 목록을 날짜 구분 없이 볼지
 
-  // 12/16 저장 로직
-  const { schedules, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute , title, 
-    startDate, 
-    endDate} = useRouteLogic();
+  // 장소 등록부터 일정 저장이 끝날 때까지 한 번만 실행한다. 실패해도 편집 내용은 그대로 남는다.
+  const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
+  // 서버 응답(일정 조회, 장소 등록)으로 저장을 확인한 장소. 예제 장소를 다시 등록하지 않는 데만 쓴다.
+  const storedPlaces = useRef(new Set());
+  useEffect(() => {
+    currentRoute?.places.flat().forEach((place) => storedPlaces.current.add(place.googlePlaceId));
+  }, [currentRoute]);
+  const submitRoute = async (send) => {
+    if (saving.current) return;
+    const demoPlaces = mergedBeforeOptimize.filter(isDemoPlace);
+    if (demoPlaces.length > 0 && !demo) {
+      alert("예제 장소는 실제 일정으로 저장할 수 없습니다. 예제 장소를 빼고 다시 시도해주세요.");
+      return;
+    }
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      try {
+        await registerDemoPlaces(api, demoPlaces, storedPlaces.current, checkAccount);
+        checkAccount(); // 여기서 멈추면 저장 확인이 남아, 돌아왔을 때 장소를 다시 등록하지 않는다
+      } catch (err) {
+        alert(authMessage(err) ?? "예제 장소를 등록하지 못해 일정을 저장하지 않았습니다. 다시 시도해주세요.");
+        return;
+      }
+      // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
+      if (!await send()) storedPlaces.current.clear();
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
+  };
+
   const onSaveClick = () => {
+    if (saving.current) return;
+    if (totalItineraryCount === 0) {
+      alert("장소를 한 곳 이상 추가한 뒤 저장해주세요.");
+      return;
+    }
     const tripTitle = prompt("여행 제목을 입력해주세요!", "나의 멋진 여행");
     if (!tripTitle) return;
-    const today = new Date();
-    const futureDate = new Date(today);
-    futureDate.setDate(today.getDate() + 2); 
-    const sDate = schedule?.startDate || today.toISOString().split('T')[0];
-    const eDate = schedule?.endDate || futureDate.toISOString().split('T')[0];
-    const dayCount = schedule ? schedule.diffDays + 1 : 3; 
-    const formattedSchedule = [];
-    for (let i = 1; i <= dayCount; i++) {
-      const dayKey = `day${i}`;
-      formattedSchedule.push(itineraryByDay[dayKey] || []);
-    }
-    handleCreateRoute({
+    submitRoute(() => handleCreateRoute({
       title: tripTitle,
-      startDate: sDate,
-      endDate: eDate,
-      schedule: formattedSchedule
-    });
+      startDate: schedule.startDate,
+      endDate: schedule.endDate,
+      schedule: toDays(itineraryByDay, dayCount)
+    }));
   };
-  const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /route/edit/55)
   // 1. 페이지 들어오면 기존 데이터 불러와서 채워넣기
   useEffect(() => {
     if (routeId) {
       handleGetRouteDetail(routeId);
       setIsOptimized(true);
     }
-    console.log(schedules);
   }, [routeId]);
 
-  // 2. 수정 완료 버튼 클릭 시
+  // 2. 수정 완료 버튼 클릭 시. 제목과 기간은 조회한 값을 유지한다.
   const onUpdateClick = () => {
-    // handleUpdateRoute 호출 (routeId 필수!)
-    const formattedSchedule = [];
-    
-    // dayCount는 MapPage 상단에서 계산된 변수 사용
-    for (let i = 1; i <= dayCount; i++) {
-      const dayKey = `day${i}`; // day1, day2... (소문자 키)
-      
-      // itineraryByDay에 있는 데이터를 가져옴 (방어 로직 포함)
-      const dayData = itineraryByDay[dayKey];
-      
-      // 데이터가 객체({places: [...]})일 수도 있고 배열([...])일 수도 있으므로 확인 후 배열 추출
-      const placesList = Array.isArray(dayData) ? dayData : (dayData?.places || []);
-      
-      formattedSchedule.push(placesList);
-    }
-    handleUpdateRoute(
-      routeId, {
-        title: title,          // 기존 제목 유지
-      startDate: startDate,  // 기존 시작일 유지
-      endDate: endDate,      // 기존 종료일 유지
-      schedule: formattedSchedule // 🔥 변경된 일정 반영
-      }
-    );
+    if (!canEdit()) return;
+    submitRoute(() => handleUpdateRoute(routeId, { title, startDate, endDate, schedule: toDays(itineraryByDay, dayCount) }));
   };
 
-useEffect(() => {
-    // schedules가 유효한 배열인지 확인 (방어 코드)
-    if (schedules && Array.isArray(schedules) && schedules.length > 0) {
-      
-      const newItinerary = {};
-      
-      // schedules는 [[장소1, 장소2], [장소3]] 형태의 2차원 배열
-      schedules.forEach((dayPlaces, index) => {
-        const dayKey = `day${index + 1}`;
-        
-        // 🔥 [수정] 객체 { places: ... } 로 감싸지 말고
-        // 그냥 배열(dayPlaces)을 바로 넣으세요!
-        // 그래야 밑에서 dayPlaces.map()이 작동합니다.
-        newItinerary[dayKey] = dayPlaces; 
-      });
-
-      setItineraryByDay(newItinerary);
-      console.log("✅ 데이터 동기화 완료 (배열 구조):", newItinerary);
-    }
-  }, [schedules]);
+  // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
+  useEffect(() => {
+    if (currentRoute) setItineraryByDay(fromDays(schedules));
+  }, [currentRoute, schedules]);
 
 
+
+  // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
+  const Provider = demo ? React.Fragment : APIProvider;
+  const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
 
   return (
-    <APIProvider apiKey={API_KEY} libraries={["places"]}>
+    <Provider {...providerProps}>
       <div className="mappage-container">
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" style={{ 
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
           transition: 'left 0.3s ease'
         }}>
-          <SearchBox onPlaceSelect={handleManualSearch} />
+          {demo
+            ? <DemoSearchBox initialKeyword={initialSearchKeyword} onResults={setSearchResults} />
+            : <SearchBox onPlaceSelect={handleManualSearch} />}
         </div>
 
         {/* 사이드바 + 패널 컨테이너 */}
@@ -397,21 +396,30 @@ useEffect(() => {
               </TabButton>
             </div>
 
+            {dayCount > 1 && (
+              <label className="target-day">
+                장소를 추가할 날
+                <select value={targetDay} onChange={(e) => setTargetDay(e.target.value)}>
+                  {DAY_KEYS.map((key, i) => <option key={key} value={key}>{i + 1}일차</option>)}
+                </select>
+              </label>
+            )}
+
             {/* 검색 탭 */}
             {activeTab === "search" && (
               <div className="search-tab">
-                <p className="search-tip">상단 검색창 또는 아래 버튼으로 주변을 찾아보세요.</p>
-                <div className="search-buttons">
+                <p className="search-tip">{demo ? "상단에서 예제 장소를 검색해 추가하세요." : "상단 검색창 또는 아래 버튼으로 주변을 찾아보세요."}</p>
+                {!demo && <div className="search-buttons">
                   <SearchPlaceButton type="restaurant" onSearchResults={setSearchResults} setShowButton={setShowButton} setActiveTab={setActiveTab} />
                   <SearchPlaceButton type="tourist_attraction" onSearchResults={setSearchResults} setShowButton={setShowButton} setActiveTab={setActiveTab} />
-                </div>
+                </div>}
                 <div className="search-results-box">
                   {searchResults.length === 0 ? (
                     <p className="search-empty">검색 결과가 여기에 표시됩니다.</p>
                   ) : (
                     <ul className="search-results-list">
                       {searchResults.map((place) => (
-                        <SearchResultItem key={place.id} place={place} onAdd={addToItinerary} />
+                        <SearchResultItem key={place.id} place={place} onAdd={onAddPlace} />
                       ))}
                     </ul>
                   )}
@@ -424,10 +432,10 @@ useEffect(() => {
               <div className="itinerary-tab">
                 <div className="itinerary-scroll">
                   {totalItineraryCount === 0 ? (
-                    <p className="itinerary-empty">장소를 추가하세요!</p>
+                    <p className="itinerary-empty">{isLoading ? "일정을 가져오는 중입니다." : "장소를 추가하세요!"}</p>
                   ) : (
                     <>
-                      {!isOptimized ? (
+                      {!isOptimized && showMerged ? (
                         <ItineraryListNormal
                           list={mergedBeforeOptimize}
                           handleOnDragEnd={handleOnDragEnd}
@@ -450,25 +458,32 @@ useEffect(() => {
                   )}
                 </div>
 
-                {!isOptimized ? (
+                {!isOptimized && (
+                  <button type="button" className="view-toggle" onClick={() => setShowMerged((prev) => !prev)}>
+                    {showMerged ? "날짜별로 보기" : "전체 순서로 보기"}
+                  </button>
+                )}
+                {!isOptimized && (
                   <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }} onClick={handleOptimize}>
-                    🚀 {dayCount}일 코스로 최적화하기
+                    {demo ? `🧪 ${dayCount}일 예제로 나누기 (실제 경로 계산 아님)` : `🚀 ${dayCount}일 코스로 최적화하기`}
                   </Button>
-                ) : (
-                  <div className="save-dropdown-wrapper">
+                )}
+                <div className="save-dropdown-wrapper">
                     {/* 🔥 [수정] routeId가 있으면 '수정하기', 없으면 '저장하기' 버튼 표시 */}
                     {routeId ? (
-                      <button className="btn-save-main" onClick={onUpdateClick}>
+                      <button className="btn-save-main" onClick={onUpdateClick} disabled={isSaving}>
                         💾 수정하기
                       </button>
                     ) : (
-                      <button className="btn-save-main" onClick={onSaveClick}>
+                      <button className="btn-save-main" onClick={onSaveClick} disabled={isSaving}>
                         💾 저장하기
                       </button>
                     )}
 
-                    <button className="btn-save-toggle" onClick={() => setShowSaveMenu((prev) => !prev)}>▼</button>
-                    {showSaveMenu && (
+                    {isOptimized && !demo && (
+                      <button className="btn-save-toggle" onClick={() => setShowSaveMenu((prev) => !prev)}>▼</button>
+                    )}
+                    {isOptimized && !demo && showSaveMenu && (
                       <div className="save-dropdown-menu">
                         <div className="save-dropdown-item" onClick={() => {
                             handleNearby();
@@ -480,8 +495,7 @@ useEffect(() => {
                         </div>
                       </div>
                     )}
-                  </div>
-                )}
+                </div>
               </div>
             )}
           </div>
@@ -499,7 +513,7 @@ useEffect(() => {
                     <p className="nearby-empty">추천 결과가 없습니다.</p>
                   ) : (
                     recommendedRestaurants.map((restaurant) => (
-                      <SearchResultItem key={restaurant.id || restaurant.placeId} place={restaurant} onAdd={addToItinerary} />
+                      <SearchResultItem key={restaurant.id || restaurant.placeId || restaurant.place_id} place={restaurant} onAdd={onAddPlace} />
                     ))
                   )}
                 </div>
@@ -535,10 +549,7 @@ useEffect(() => {
                     photos: photoUrl ? [{ getUrl: () => photoUrl }] : [],
                     type: "restaurant",
                   };
-                  const exists = Object.values(itineraryByDay).some((dayList) =>
-                    (dayList || []).some((p) => p.id === newItem.id)
-                  );
-                  if (exists) {
+                  if (hasPlace(itineraryByDay, newItem)) {
                     alert("이미 일정에 추가된 음식점입니다.");
                     return;
                   }
@@ -558,7 +569,7 @@ useEffect(() => {
         </button>
 
         <div className="map-container">
-          <Map
+          {demo ? <DemoMap /> : <Map
             defaultCenter={{ lat: 37.5551, lng: 126.9707 }}
             defaultZoom={13}
             gestureHandling="greedy"
@@ -567,7 +578,7 @@ useEffect(() => {
             mapTypeControl={false}
             streetViewControl={false}
           >
-            <MapClickHandler onPlaceSelect={addToItinerary} />
+            <MapClickHandler onPlaceSelect={onAddPlace} />
             {initialSearchKeyword && (
               <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={handleManualSearch} />
             )}
@@ -585,7 +596,7 @@ useEffect(() => {
 
             {/* 마커 렌더링 */}
             {activeTab === "search" && searchResults.map((place) => (
-                <Marker key={place.id} position={{ lat: place.lat, lng: place.lng }} onClick={() => addToItinerary(place)} />
+                <Marker key={place.id} position={{ lat: place.lat, lng: place.lng }} onClick={() => onAddPlace(place)} />
             ))}
 
             {activeTab === "itinerary" && !isOptimized && mergedBeforeOptimize.map((place, index) => (
@@ -606,7 +617,7 @@ useEffect(() => {
                     ))}
                     {dayPlaces.map((place, idx) => {
                       if (idx === dayPlaces.length - 1) return null;
-                      return <DirectionsPolyline key={`${dayKey}-route-${idx}`} origin={{ lat: dayPlaces[idx].lat, lng: dayPlaces[idx].lng }} destination={{ lat: dayPlaces[idx + 1].lat, lng: dayPlaces[idx + 1].lng }} color={DAY_COLORS[dayIndex]} />;
+                      return <DirectionsPolyline key={`${dayKey}-route-${idx}`} origin={{ lat: dayPlaces[idx].lat, lng: dayPlaces[idx].lng }} destination={{ lat: dayPlaces[idx + 1].lat, lng: dayPlaces[idx + 1].lng }} color={DAY_COLORS[dayIndex % DAY_COLORS.length]} />;
                     })}
                   </React.Fragment>
                 );
@@ -615,10 +626,10 @@ useEffect(() => {
             {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
                 <Marker key={r.id || r.place_id} position={{ lat: r.lat, lng: r.lng }} icon={FOOD_MARKER_ICON} />
             ))}
-          </Map>
+          </Map>}
         </div>
       </div>
-    </APIProvider>
+    </Provider>
   );
 };
 export default MapPage;

@@ -3,13 +3,14 @@ import React from 'react';
 import { Map, Marker, APIProvider } from '@vis.gl/react-google-maps';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
+import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
 import { useNavigate } from "react-router-dom";
 import { useParams } from 'react-router-dom'; // ★ 필수 import
 // 12.17 수정
 import Button from 'react-bootstrap/Button';
-import useRouteLogic from './Route/useRouteLogic';
+import { sortedDayKeys } from '../lib/itinerary';
 
 const CUSTOM_COLOR = "#6C5CE7";
 
@@ -19,13 +20,17 @@ const MapDetailPage = ({
   mapCenter,
   DAY_COLORS,
   API_KEY,
+  demo, // 키 없는 로컬 예제 모드
 }) => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const dayKeys = Object.keys(itineraryByDay).sort();
-  const { encodeId } = useRouteLogic();
+  const dayKeys = sortedDayKeys(itineraryByDay);
+  // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
+  const Provider = demo ? React.Fragment : APIProvider;
+  const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
+
   return (
-    <APIProvider apiKey={API_KEY} libraries={["places"]}>
+    <Provider {...providerProps}>
       <div className="mappage-container">
         
         {/* ===== 왼쪽 사이드바: 일정 목록만 표시 ===== */}
@@ -103,7 +108,7 @@ const MapDetailPage = ({
 
         {/* ===== 오른쪽 지도 ===== */}
         <div className="map-container">
-          <Map
+          {demo ? <DemoMap /> : <Map
             defaultCenter={mapCenter} // 초기 중심값
             defaultZoom={13}
             gestureHandling="greedy"
@@ -148,10 +153,10 @@ const MapDetailPage = ({
                   </React.Fragment>
                 );
               })}
-          </Map>
+          </Map>}
         </div>
       </div>
-    </APIProvider>
+    </Provider>
   );
 };
 

@@ -5,7 +5,7 @@
 // 요청·응답 본문은 로그로 남기지 않습니다.
 // 401이면 토큰을 한 번 갱신해 같은 요청을 다시 보냅니다. 편집 중인 일정을 잃지 않도록 화면은 옮기지 않습니다.
 
-import { refreshStoredTokens } from '../pages/Login/authInterceptor.js';
+import { AuthError, authMessage, withAuth } from './authSession.js';
 
 const BASE = '/sts/api/ai';
 
@@ -18,56 +18,40 @@ export class AiRequestError extends Error {
   }
 }
 
-const defaultGetToken = () => {
-  try {
-    return globalThis.localStorage?.getItem('access_token') ?? null;
-  } catch {
-    return null;
-  }
-};
-
-const defaultRefreshToken = async () => {
-  try {
-    await refreshStoredTokens();
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const ACTIVE = new Set(['PENDING', 'RUNNING']);
 
 export function createAiClient({
   fetchImpl = (...args) => globalThis.fetch(...args),
-  getToken = defaultGetToken,
-  refreshToken = defaultRefreshToken,
+  getToken,
+  refreshToken = async () => false,
   sleep = defaultSleep,
   maxPolls = 120,
   minPollMs = 500,
   maxPollMs = 5000,
   defaultPollMs = 1500,
 } = {}) {
-  const headers = (withBody) => {
+  // 기본은 로그인 세션입니다. getToken을 넣으면 그 토큰을 쓰고, 401이면 refreshToken이 true일 때만 다시 보냅니다.
+  const authorized = (send) => (getToken ? withAuth(send, {
+    token: getToken(),
+    renew: async (error) => {
+      if (!await refreshToken()) throw error;
+      return getToken();
+    },
+  }) : withAuth(send));
+
+  const headers = (withBody, token) => {
     const h = {};
     if (withBody) h['Content-Type'] = 'application/json';
-    const token = getToken();
     if (token) h.Authorization = `Bearer ${token}`;
     return h;
   };
 
-  const send = (method, path, body) => {
-    const init = { method, headers: headers(body !== undefined) };
+  const request = (method, path, body) => authorized(async (token) => {
+    const init = { method, headers: headers(body !== undefined, token) };
     if (body !== undefined) init.body = JSON.stringify(body);
-    return fetchImpl(`${BASE}${path}`, init);
-  };
-
-  const request = async (method, path, body) => {
-    let response = await send(method, path, body);
-    if (response.status === 401 && await refreshToken()) {
-      response = await send(method, path, body);
-    }
+    const response = await fetchImpl(`${BASE}${path}`, init);
     let data = null;
     try {
       data = await response.json();
@@ -81,7 +65,7 @@ export function createAiClient({
       });
     }
     return data;
-  };
+  });
 
   const clampPoll = (ms) => {
     const n = Number.isFinite(ms) ? ms : defaultPollMs;
@@ -123,7 +107,7 @@ export function createAiClient({
 
 /** 화면 안내 문구. 로그인이 필요한 실패는 따로 알려 줍니다. */
 export function aiErrorMessage(error, fallback) {
-  return error?.status === 401 ? '로그인이 필요합니다. 로그인한 뒤 다시 시도해주세요.' : fallback;
+  return error instanceof AuthError || error?.status === 401 ? authMessage(error) : fallback;
 }
 
 // 실행 중이면 같은 Promise를 돌려줘 중복 제출을 막습니다(빠른 더블클릭 등).
