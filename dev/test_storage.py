@@ -33,6 +33,15 @@ class Storage(unittest.TestCase):
             for service in ("ai", "web"):
                 self.assertNotIn(name, [v["source"] for v in stack["services"][service]["volumes"]])
         self.assertNotEqual(*volumes)
+
+    def test_api_accepts_the_published_web_address(self):
+        for live in (False, True):
+            services = config(live)["services"]
+            port = services["web"]["ports"][0]["published"]
+            allowed = services["api"]["environment"]["APP_CORS_ALLOWEDORIGINS"].split(",")
+            self.assertEqual(sorted(allowed), [f"http://127.0.0.1:{port}", f"http://localhost:{port}"])
+
+    def test_launch_script_uses_the_persistent_volume(self):
         launch = (ROOT / "dev/api.sh").read_text(encoding="utf-8")
         self.assertIn("jdbc:h2:file:/data/", launch)
         self.assertIn("SPRING_JPA_HIBERNATE_DDL_AUTO=update", launch)

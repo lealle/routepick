@@ -12,6 +12,8 @@ services:
     secrets: [GEMINI_API_KEY, SERPAPI_KEY, GOOGLE_MAPS_API_KEY]
   api:
     networks: [default, backend]
+    environment:
+      APP_CORS_ALLOWEDORIGINS: "http://127.0.0.1:5174,http://localhost:5174"
     secrets: [GOOGLE_MAPS_API_KEY]
   web:
     ports: !override

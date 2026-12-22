@@ -20,6 +20,9 @@ services:
     depends_on:
       ai:
         condition: service_healthy
+    environment:
+      # The browser sends the page address as Origin. Allow both loopback names on the published port.
+      APP_CORS_ALLOWEDORIGINS: "http://127.0.0.1:${ROUTEPICK_PORT:-5173},http://localhost:${ROUTEPICK_PORT:-5173}"
     volumes:
       - internal:/internal:ro
       - database:/data

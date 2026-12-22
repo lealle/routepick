@@ -13,8 +13,9 @@ if PORT == 5174:
 BASE = "http://127.0.0.1:" + str(PORT)
 
 
-def call(path, data=None, token=None):
-    headers = {"Content-Type": "application/json"}
+def call(path, data=None, token=None, origin=BASE):
+    # Browsers send Origin on POST. Without it this check would miss a CORS rejection.
+    headers = {"Content-Type": "application/json", "Origin": origin}
     if token:
         headers["Authorization"] = "Bearer " + token
     req = Request(BASE + "/sts/api/" + path, headers=headers,
@@ -47,7 +48,7 @@ class LocalStack(unittest.TestCase):
         self.assertTrue(all(days))
         _, route = call("ai/optimize", dict(places=days[0], days=1), token)
         self.assertEqual(route["optimized_places"][0], days[0])
-        _, nearby = call("ai/nearby", dict(places=days), token)
+        _, nearby = call("ai/nearby", dict(places=days), token, origin=f"http://localhost:{PORT}")
         self.assertIn("recommendations", nearby)
 
 
