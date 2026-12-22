@@ -44,8 +44,8 @@ export const AuthProvider = ({ children }) => {
 
       setIsLoggedIn(true);
       return true;
-    } catch (error) {
-      console.error("로그인 에러:", error);
+    } catch {
+      // Axios errors can contain the submitted credentials in config.data.
       return false;
     }
   };

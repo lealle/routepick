@@ -21,3 +21,27 @@ test('signup does not log submitted credentials or issued tokens', async () => {
   assert.equal(ctx.next, '/login');
   assert.equal(JSON.stringify(events).includes('sentinel-'), false, 'credential data logged');
 });
+
+test('login saves the returned user and does not log failed request data', async () => {
+  const source = readFileSync(new URL('../src/pages/Login/AuthContext.jsx', import.meta.url), 'utf8');
+  const events = [];
+  const values = new Map();
+  const context = {
+    console: { error: (...args) => events.push(args) },
+    localStorage: { setItem: (key, value) => values.set(key, value) },
+    setUser() {}, setIsLoggedIn() {},
+    api: { post: async (url, body) => {
+      assert.equal(url, '/sts/api/v1/auth/authenticate');
+      if (body.password === 'sentinel-in') throw { config: { data: body } };
+      return { data: { access_token: 'fixture', refresh_token: 'fixture-refresh', user_id: 7 } };
+    }},
+  };
+  const login = vm.runInNewContext(source.slice(source.indexOf('const login ='),
+    source.indexOf('const logout =')) + '\nlogin', context);
+  assert.equal(await login('failed@example.invalid', 'sentinel-in'), false);
+  assert.equal(values.size, 0);
+  assert.equal(JSON.stringify(events).includes('sentinel-in'), false, 'request data logged');
+  assert.equal(await login('tester@example.invalid', 'fixture'), true);
+  assert.equal(JSON.parse(values.get('user')).memberId, 7);
+  assert.equal(values.get('access_token'), 'fixture');
+});
