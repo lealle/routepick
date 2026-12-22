@@ -5,7 +5,7 @@
 | 모드 | 필요한 준비 | 용도 |
 |---|---|---|
 | 기본 예제 5173 | Git, Docker Desktop, 최초 패키지 다운로드 | 키 없이 화면과 로그인, Spring, H2, 모의 AI 계약 확인 |
-| 실제 연동 5174 | 위 준비와 Python 3, 별도 브라우저용 키 및 서버용 키 3개 | 실제 장소 검색, 이동 경로, AI 분석. 사용량에 따라 비용 발생 가능 |
+| 실제 연동 5174 | 위 준비와 Python 3, 별도 브라우저용 키 및 서버용 키 2개 | 실제 장소 검색, 이동 경로, AI 분석. 사용량에 따라 비용 발생 가능 |
 
 5173의 정상 실행은 실제 지도나 AI까지 검증했다는 의미가 아니다. 두 환경은 컨테이너, 내부 키 볼륨과 H2 계정이 분리된다. 개발자마다 따로 실행한다. Compose 구성을 변경한 뒤에는 다시 빌드해야 한다. 아래의 명령은 각자 실행 시점을 결정해서 사용한다.
 
@@ -14,8 +14,7 @@
 | 변수 | 발급처와 기능 | 전달 위치 |
 |---|---|---|
 | VITE_GOOGLE_MAPS_API_KEY | Google Maps Platform의 브라우저용 지도·장소 검색·사진. Maps JavaScript API와 Places API (New), Routes API 사용 | Vite에서 브라우저에 보인다. 개발 주소에 맞는 별도 키가 필요하다 |
-| GOOGLE_MAPS_API_KEY | Google Maps Platform의 서버용 장소 검색과 지도 서비스. Python 식당 검색, Spring Places와 Routes 호출 | API와 AI만 받는다. 브라우저 키와 분리한다 |
-| SERPAPI_KEY | SerpApi의 Google Maps 검색. 목적지별 관광지 후보와 주변 음식점 수집 | AI만 받는다 |
+| GOOGLE_MAPS_API_KEY | Google Maps Platform의 서버용 장소 검색과 지도 서비스. Python의 Places API (New) Text Search로 목적지별 관광지 후보·식당·주변 음식점 수집, Spring Places와 Routes 호출 | API와 AI만 받는다. 브라우저 키와 분리한다 |
 | GEMINI_API_KEY | Google Gemini API. 체류 시간과 장소 특성 분석 | AI만 받는다 |
 
 브라우저에서는 [Route.computeRoutes](https://developers.google.com/maps/documentation/javascript/routes/route-class-overview), [Places 검색](https://developers.google.com/maps/documentation/javascript/place-search), [자동완성](https://developers.google.com/maps/documentation/javascript/place-autocomplete-data)을 사용한다. 서버에서는 Places API (New)와 Routes API를 사용한다. 호환성 검사는 모의 응답으로 진행했다. 실제 서비스별 권한과 요금, 지도 표시, 사진, 경로선은 키를 준비한 뒤 확인한다.

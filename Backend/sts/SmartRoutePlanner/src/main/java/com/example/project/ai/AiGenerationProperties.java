@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param baseUrl        AI(FastAPI) 서버 주소
  * @param connectTimeout 연결 제한 시간
- * @param readTimeout    응답 제한 시간. Gemini·SerpAPI를 거치므로 일반 API보다 길게 둡니다.
+ * @param readTimeout    응답 제한 시간. Gemini·Google Places를 거치므로 일반 API보다 길게 둡니다.
  * @param staleAfter     이 시간이 지나도 끝나지 않은 작업은 실패(TIMEOUT)로 봅니다. 서버 재시작 대비.
  * @param maxResultBytes 결과 JSON 최대 크기
  * @param pollAfterMs    프론트에 알려 줄 조회 간격
