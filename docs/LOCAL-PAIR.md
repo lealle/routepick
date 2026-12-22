@@ -98,7 +98,8 @@ python -B dev/smoke.py
 Get-Content -Raw dev/check-preview.mjs | docker compose --env-file NUL exec -T web node --input-type=module
 docker compose --env-file NUL exec -T web npm run build
 # 서버를 두고 UI 회귀 검사 (호스트 Node 22 이상)
-node --test Frontend/trip/tests/aiClient.test.js Frontend/trip/tests/signup.test.js Frontend/trip/tests/maps.test.js
+npm --prefix Frontend/trip ci
+npm --prefix Frontend/trip test
 # Python 회귀 검사 (외부 API 모의 처리)
 Push-Location Backend/python
 python -B -m unittest discover -s tests
