@@ -87,8 +87,7 @@ RoutePick은 여행지를 하나하나 검색하고 동선을 직접 짜야 하�
 ### AI / External API
 - Python
 - Gemini API
-- Google Maps API
-- SerpAPI
+- Google Maps API (Places API (New))
 
 ### Infrastructure
 - AWS S3

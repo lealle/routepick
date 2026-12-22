@@ -20,7 +20,7 @@
 ## 주요 기능
 
 - 회원가입 / 로그인 (JWT)
-- 여행지 검색 및 선택 (Google Places, SerpAPI)
+- 여행지 검색 및 선택 (Google Places)
 - AI 기반 여행 일정 자동 생성 (Gemini)
 - Google Maps 경로 시각화
 - 여행 일정 저장·조회, 리뷰·좋아요
@@ -32,7 +32,7 @@
 | Backend | Java 17, Spring Boot 3, Spring Security, JWT, JPA, QueryDSL, Hashids |
 | Frontend | React, Vite, JavaScript, Axios |
 | AI 서버 | Python, FastAPI, Gemini API, OR-Tools(경로 최적화), scikit-learn |
-| 외부 API | Google Maps / Places, SerpAPI |
+| 외부 API | Google Maps / Places |
 | 인프라 (팀 배포 당시) | AWS S3, EC2, RDS, Route 53 |
 
 ## 저장소 구조

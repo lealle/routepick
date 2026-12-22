@@ -7,7 +7,7 @@ import sys
 
 def main():
     import uvicorn
-    for name in ("GEMINI_API_KEY", "SERPAPI_KEY", "GOOGLE_MAPS_API_KEY"):
+    for name in ("GEMINI_API_KEY", "GOOGLE_MAPS_API_KEY"):
         value = (Path("/run/secrets") / name).read_text(encoding="utf-8").strip()
         if not value:
             raise SystemExit(f"Missing {name}")

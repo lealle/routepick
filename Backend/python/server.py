@@ -19,7 +19,6 @@ load_dotenv()
 
 # 2. 키 가져오기 (변수명 수정됨: GOOGLE_MAPS_API_KEY)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-SERPAPI_KEY = os.getenv("SERPAPI_KEY")
 GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY") # [수정됨]
 
 # 3. 키 로드 상태 확인 (로그 출력)
@@ -27,9 +26,6 @@ print("\n" + "="*40)
 print("🔑 서버 시작: API 키 로드 확인")
 if GEMINI_API_KEY: print("✅ GEMINI_API_KEY 로드 완료")
 else: print("❌ GEMINI_API_KEY 없음")
-
-if SERPAPI_KEY: print("✅ SERPAPI_KEY 로드 완료")
-else: print("❌ SERPAPI_KEY 없음")
 
 if GOOGLE_MAPS_API_KEY: print("✅ GOOGLE_MAPS_API_KEY 로드 완료")
 else: print("❌ GOOGLE_MAPS_API_KEY 없음 (.env 변수명 확인 필요)")
@@ -58,11 +54,11 @@ enricher = PlaceProcessor(GEMINI_API_KEY)
 segmenter = DaySegmenter()
 optimizer = RouteOptimizer() 
 # [수정] GOOGLE_MAPS_API_KEY 전달
-recommender = PlaceRecommender(SERPAPI_KEY, GOOGLE_MAPS_API_KEY) 
+recommender = PlaceRecommender(GOOGLE_MAPS_API_KEY)
 
 # 메인 생성기 V2 초기화
 # [수정] GOOGLE_MAPS_API_KEY 전달
-generator = CourseGeneratorV2(GEMINI_API_KEY, SERPAPI_KEY, GOOGLE_MAPS_API_KEY)
+generator = CourseGeneratorV2(GEMINI_API_KEY, GOOGLE_MAPS_API_KEY)
 
 # =========================================================
 #  1. [NEW] Generate API (AI 일정 생성)
@@ -173,7 +169,7 @@ def nearby(data: dict):
 
         return {"recommendations": final_recommendations}
     except Exception as e:
-        print(f"❌ Nearby Error: {e}")
+        print(f"❌ Nearby Error: {type(e).__name__}")
         return {"error": "NEARBY_FAILED"}
 
 

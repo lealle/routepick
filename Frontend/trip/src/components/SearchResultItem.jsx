@@ -1,5 +1,6 @@
 import React from 'react';
 import './SearchResultItem.css';
+import { photoNameOf, placesPhotoUrl } from '../lib/placePhoto.js';
 
 const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized }) => {
   const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -12,9 +13,11 @@ if (place.photoUrl) {
   photoUrl = place.photoUrl;
 }
 
-if (place.photoReferences && place.photoReferences.length > 0) {
-             photoUrl = `https://places.googleapis.com/v1/${place.photoReferences[0]}/media?maxWidthPx=400&key=${API_KEY}`;
-          }
+// Places 사진 이름(photoReferences 또는 AI 응답의 photo_reference)이 있으면 그것으로 그린다
+const photoName = photoNameOf(place);
+if (photoName) {
+  photoUrl = placesPhotoUrl(photoName, API_KEY);
+}
           
 // 2) 검색 결과(place.photos)가 있을 때 getUrl() 사용
 if (
