@@ -1,15 +1,15 @@
 import math
-from serpapi import GoogleSearch
 from modules.optimizer import RouteOptimizer
 from modules.clustering import DaySegmenter
+from modules.places_v1 import PlacesClient, place_summary
 
-# 메모리 캐시
-_RAM_CACHE = {}
+# Places 콘텐츠(이름·평점·주소 등)는 Google 정책상 요청 사이에 캐시하지 않는다.
+# https://developers.google.com/maps/documentation/places/web-service/policies
 
 class CourseGenerator:
-    def __init__(self, gemini_key, serp_key):
+    def __init__(self, gemini_key, maps_key=None):
         self.gemini_key = gemini_key
-        self.serp_key = serp_key
+        self.places = PlacesClient(maps_key) if maps_key else None
         
         self.optimizer = RouteOptimizer()
         self.segmenter = DaySegmenter()
@@ -82,83 +82,55 @@ class CourseGenerator:
         return optimized_itinerary
 
     def _search_places_by_regions(self, regions, limit=10, keyword_suffix="관광지"):
+        """지역별 텍스트 검색 결과를 평점 정렬 전 후보로 모은다(최대 60개, 다 채우면 멈춤).
+
+        오류가 나면 그때까지 모은 후보만 돌려준다. 결과는 저장하지 않으므로 다음 요청은 다시 검색한다.
+        """
         pool = []
-        
+        if not self.places:
+            print("   ⚠️ GOOGLE_MAPS_API_KEY 가 없어 장소를 검색하지 않습니다.")
+            return pool
+
+        seen = set()
         for region in regions:
-            query = f"{region} {keyword_suffix}" 
-            
-            cache_key = f"{query}_{limit}"
-            if cache_key in _RAM_CACHE:
-                pool.extend(_RAM_CACHE[cache_key])
-                continue
-
+            query = f"{region} {keyword_suffix}"
+            found = 0
             print(f"   🔍 검색 진행: {query} (목표: {limit}개)")
-            
-            # [핵심 수정] 페이지네이션 (Pagination) 로직 추가
-            # 원하는 개수(limit)를 채울 때까지 최대 3페이지(60개)까지 검색
-            start = 0
-            while len(pool) < limit and start < 60:
-                try:
-                    params = {
-                        "engine": "google_maps",
-                        "q": query,
-                        "type": "search",
-                        "api_key": self.serp_key,
-                        "hl": "ko", 
-                        "gl": "kr",
-                        "num": 20,      # 한 번에 20개
-                        "start": start  # 페이지 오프셋
-                    }
-                    
-                    search = GoogleSearch(params)
-                    results = search.get_dict()
-                    local_results = results.get("local_results", [])
-                    
-                    if not local_results:
-                        break # 더 이상 결과가 없으면 중단
-                    
-                    added_count_in_this_page = 0
-                    for place in local_results:
-                        # 목표 개수 다 채웠으면 중단
-                        if len(pool) >= limit: break
-                        
-                        gps = place.get("gps_coordinates", {})
-                        if not gps.get("latitude"): continue
-                        
-                        place_id = place.get("place_id")
-                        
-                        # 중복 방지
-                        if any(p['id'] == place_id for p in pool):
+            # 중복·좌표 없음을 걸러 내므로 상한(60)까지 받되, limit 을 채우면 바로 멈춘다.
+            pages = self.places.iter_text_search(query)
+            try:
+                for page in pages:
+                    for item in page:
+                        place = place_summary(item)
+                        if not place or place["id"] in seen:
                             continue
-
-                        place_obj = {
-                            "id": place_id,
-                            "name": place.get("title"),
+                        seen.add(place["id"])
+                        pool.append({
+                            "id": place["id"],
+                            "name": place["name"],
                             "region": region,
-                            "lat": gps.get("latitude"),
-                            "lng": gps.get("longitude"),
-                            "rating": place.get("rating", 0.0),
-                            "reviews": place.get("reviews", 0), 
-                            "type": "tourist_spot", 
-                            "vicinity": place.get("address", ""),
-                            "photoUrl": place.get("thumbnail"), 
-                            "duration_min": 90, 
-                            "best_time": "Anytime"
-                        }
-                        
-                        pool.append(place_obj)
-                        added_count_in_this_page += 1
-                    
-                    print(f"      - offset {start}: {added_count_in_this_page}개 추가됨 (누적 {len(pool)}/{limit})")
-                    
-                    # 다음 페이지 준비 (20개씩 건너뜀)
-                    start += 20
-                    
-                except Exception as e:
-                    print(f"   ⚠️ 검색 오류 ({region}): {e}")
-                    break
-            
-            # 결과 캐싱
-            _RAM_CACHE[cache_key] = pool
-        
+                            "lat": place["lat"],
+                            "lng": place["lng"],
+                            "rating": place["rating"],
+                            "reviews": place["reviews"],
+                            "type": "tourist_spot",
+                            "vicinity": place["address"],
+                            # API 키가 든 사진 URL 은 만들지 않는다. 화면이 photo_reference 로 그린다.
+                            "photoUrl": "",
+                            "photo_reference": place["photo_reference"],
+                            "duration_min": 90,
+                            "best_time": "Anytime",
+                        })
+                        found += 1
+                        if found >= limit:
+                            break
+                    if found >= limit:
+                        break
+            except Exception as e:
+                # 예외 메시지에 요청 정보가 섞일 수 있어 타입만 남긴다.
+                print(f"   ⚠️ 검색 오류 ({region}): {type(e).__name__}")
+            finally:
+                pages.close()
+            print(f"      - {found}개 수집 (목표 {limit})")
+
         return pool

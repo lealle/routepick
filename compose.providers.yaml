@@ -9,7 +9,7 @@ services:
     networks: [default, backend]
     volumes: !override
       - internal:/internal
-    secrets: [GEMINI_API_KEY, SERPAPI_KEY, GOOGLE_MAPS_API_KEY]
+    secrets: [GEMINI_API_KEY, GOOGLE_MAPS_API_KEY]
   api:
     networks: [default, backend]
     environment:
@@ -23,7 +23,5 @@ services:
 secrets:
   GEMINI_API_KEY:
     environment: GEMINI_API_KEY
-  SERPAPI_KEY:
-    environment: SERPAPI_KEY
   GOOGLE_MAPS_API_KEY:
     environment: GOOGLE_MAPS_API_KEY

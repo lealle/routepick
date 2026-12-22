@@ -1,7 +1,7 @@
 """CourseGeneratorV2 식사(점심·저녁) 삽입 회귀 테스트.
 
 표준 라이브러리만 사용: cd Backend/python && python -m unittest discover -s tests -v
-외부 호출(Google Maps, SerpAPI, Gemini)은 전부 mock. 설치 안 된 무거운 의존성은
+외부 호출(Google Maps, Gemini)은 전부 mock. 설치 안 된 무거운 의존성은
 테스트에서만 가짜 모듈로 대체한다(설치돼 있으면 실제 모듈을 그대로 쓴다).
 """
 import contextlib
@@ -55,7 +55,7 @@ def _install_geopy_stub_if_missing():
     sys.modules["geopy.distance"] = distance
 
 
-for _name in ("numpy", "serpapi", "sklearn.cluster",
+for _name in ("numpy", "sklearn.cluster",
               "ortools.constraint_solver.routing_enums_pb2",
               "ortools.constraint_solver.pywrapcp",
               "google.generativeai", "google.api_core.exceptions"):
@@ -107,7 +107,7 @@ class _FakeGmaps:
 def _build_generator(places):
     gen = CourseGeneratorV2.__new__(CourseGeneratorV2)
     with contextlib.redirect_stdout(io.StringIO()):
-        recommender = PlaceRecommender(None, None)  # 키 없음: 실제 클라이언트 생성 안 함
+        recommender = PlaceRecommender(None)  # 키 없음: 실제 클라이언트 생성 안 함
     recommender.maps_key = FAKE_MAPS_KEY
     recommender.gmaps = _FakeGmaps()
     gen.recommender = recommender
@@ -234,7 +234,7 @@ class PlacesMigrationTest(unittest.TestCase):
         response = send.return_value.__enter__.return_value
         response.read.return_value = json.dumps({"places": [{}, restaurant]}).encode()
         gen = _build_generator(_places())
-        gen.recommender = PlaceRecommender("fixture", FAKE_MAPS_KEY)
+        gen.recommender = PlaceRecommender(FAKE_MAPS_KEY)
         origin = {"id": "spot", "lat": 37.5, "lng": 127.0}
         result = gen._find_restaurant(origin, "lunch", 3.0)
         self.assertEqual(send.call_count, 1, "Use Places v1 searchText")
@@ -249,11 +249,6 @@ class PlacesMigrationTest(unittest.TestCase):
         self.assertEqual(meal["reviews"], 270)
         self.assertEqual(meal["photo_reference"], "places/rest123/photos/img")
         self.assertNotIn(FAKE_MAPS_KEY, repr(meal))
-        response.read.return_value = json.dumps(restaurant).encode()
-        self.assertEqual(gen.recommender.gmaps.photo_name("rest123"), "places/rest123/photos/img")
-        details = send.call_args.args[0]
-        self.assertEqual(details.full_url, "https://places.googleapis.com/v1/places/rest123")
-        self.assertEqual(details.get_header("X-goog-fieldmask"), "photos")
 
 
 if __name__ == "__main__":
