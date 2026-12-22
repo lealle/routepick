@@ -103,7 +103,6 @@ class QueryCountTest {
                     Place place = new Place();
                     place.setGooglePlaceId("g-" + r + "-" + p);
                     place.setName("place" + r + "-" + p);
-                    place.setPhotoReferences(new ArrayList<>(List.of("photo-" + r + "-" + p)));
                     place = placeRepository.save(place);
                     RoutePlace rp = new RoutePlace();
                     rp.setRoute(route);
@@ -147,7 +146,7 @@ class QueryCountTest {
         System.out.println("[R5] getRoutesByMember queries=" + queries + " (routes=" + ROUTES + ")");
         assertThat(routeService.getRoutesByMember(ownerId.longValue()))
                 .hasSize(ROUTES)
-                .allSatisfy(dto -> assertThat(dto.getPhotoUrl()).startsWith("photo-"));
+                .allSatisfy(dto -> assertThat(dto.getMainPlaceGoogleId()).matches("g-\\d+-0"));
         assertThat(queries).isLessThanOrEqualTo(4);
     }
 
@@ -168,7 +167,6 @@ class QueryCountTest {
                 Place place = new Place();
                 place.setGooglePlaceId("rev-" + o[0] + "-" + o[1]);
                 place.setName("day" + o[0] + "-" + o[1]);
-                place.setPhotoReferences(new ArrayList<>());
                 place = placeRepository.save(place);
                 RoutePlace rp = new RoutePlace();
                 rp.setRoute(route);
@@ -188,8 +186,9 @@ class QueryCountTest {
         var reversed = list.stream().filter(d -> d.getRouteId().equals(ids[0])).findFirst().orElseThrow();
         var empty = list.stream().filter(d -> d.getRouteId().equals(ids[1])).findFirst().orElseThrow();
         assertThat(reversed.getMainPlaceName()).isEqualTo("day1-0");
-        assertThat(reversed.getPhotoUrl()).isNull(); // 사진이 없는 장소
+        assertThat(reversed.getMainPlaceGoogleId()).isEqualTo("rev-1-0");
         assertThat(empty.getMainPlaceName()).isEqualTo("장소 없음");
+        assertThat(empty.getMainPlaceGoogleId()).isNull();
     }
 
     @Test

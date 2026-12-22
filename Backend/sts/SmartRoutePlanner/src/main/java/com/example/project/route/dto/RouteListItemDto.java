@@ -1,7 +1,6 @@
 package com.example.project.route.dto;
 
 import java.time.LocalDate;
-import java.util.List;
 
 import com.example.project.place.domain.Place;
 import com.example.project.route.domain.Route;
@@ -25,7 +24,7 @@ public class RouteListItemDto {
     private int totalDays;
 
     private String mainPlaceName;      // 첫 번째 장소 이름 (예: 인천국제공항)
-    private String photoUrl; // 첫 번째 장소의 사진 참조값 (구글 이미지 API용)
+    private String mainPlaceGoogleId;  // 첫 번째 장소의 Google 장소 ID. 화면이 이 ID로 사진을 새로 받음
     
     /**
      * Route 엔티티를 편하게 DTO로 변환하기 위한 생성자
@@ -40,15 +39,9 @@ public class RouteListItemDto {
      // 🔥 [추가된 로직] 첫 번째 장소 정보가 있으면 채워넣기
         if (firstPlace != null) {
             this.mainPlaceName = firstPlace.getName();
-
-            // 사진 목록이 있고 비어있지 않다면 첫 번째 사진 가져오기
-            List<String> photos = firstPlace.getPhotoReferences();
-            if (photos != null && !photos.isEmpty()) {
-                this.photoUrl = photos.get(0);
-            }
+            this.mainPlaceGoogleId = firstPlace.getGooglePlaceId();
         } else {
             this.mainPlaceName = "장소 없음";
-            this.photoUrl = null;
         }
     }
     

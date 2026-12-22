@@ -164,6 +164,22 @@ class AiGenerationJobServiceTest {
     }
 
     @Test
+    @DisplayName("결과를 저장할 때 Google 사진 이름과 작성자는 빼고 나머지는 그대로 둔다")
+    void doesNotStorePhotoNames() throws Exception {
+        when(client.generate(any())).thenReturn(new ObjectMapper().readTree("""
+                {"optimized_places":[[{"id":"p1","name":"경복궁","photoUrl":"","photo_reference":"places/p1/photos/1",
+                 "photos":[{"authorAttributions":[{"displayName":"사진가"}]}],"visit_order":1}],[]],"total":1}
+                """));
+        String id = service.submit(1, seoul).job().getId();
+
+        executor.runAll();
+
+        assertThat(new ObjectMapper().readTree(service.get(1, id).getResultJson())).isEqualTo(new ObjectMapper().readTree("""
+                {"optimized_places":[[{"id":"p1","name":"경복궁","photoUrl":"","visit_order":1}],[]],"total":1}
+                """));
+    }
+
+    @Test
     @DisplayName("진행 중에 같은 조건으로 다시 요청하면 같은 작업을 돌려주고 AI는 한 번만 부른다")
     void deduplicatesWhileActive() {
         SubmitResult first = service.submit(1, seoul);

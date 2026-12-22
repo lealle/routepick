@@ -383,6 +383,15 @@ class PhotoCreditTest(unittest.TestCase):
         self.assertEqual(credited["photos"], self.CREDIT)
         self.assertNotIn("photos", plain)
 
+    def test_source_link_is_kept_even_without_author(self):
+        photo = {"name": "places/p3/photos/ph3", "googleMapsUri": "https://maps.test/photo", "flagContentUri": "x"}
+        http = _FakeHttp({"places": [_place(3, photos=[photo])]})
+        with mock.patch("urllib.request.urlopen", http):
+            pool, _ = _quiet(CourseGenerator(None, FAKE_KEY)._search_places_by_regions, ["서울"], 1)
+        expected = [{"authorAttributions": [], "googleMapsUri": "https://maps.test/photo"}]
+        self.assertEqual(pool[0]["photos"], expected)
+        self.assertEqual(PlaceProcessor(None).structure(pool)[0]["photos"], expected)
+
 
 class ProvidersCheckTest(unittest.TestCase):
     """dev/providers.py check 는 SERPAPI_KEY 를 요구하지 않는다(docker 는 mock)."""

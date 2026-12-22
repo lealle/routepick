@@ -1,5 +1,7 @@
 package com.example.project.place.service;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.ExpectedCount.once;
@@ -75,6 +77,8 @@ class GooglePlacesClientTest {
         server.expect(once(), requestTo(URL))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("X-Goog-Api-Key", "test-key"))
+                // 저장할 수 없는 사진 이름은 요청하지 않습니다
+                .andExpect(header("X-Goog-FieldMask", not(containsString("photos"))))
                 .andRespond(withSuccess(BODY, MediaType.APPLICATION_JSON));
 
         PlaceRequestDto dto = client(3, 10).fetchPlaceDetails("abc");
@@ -82,7 +86,6 @@ class GooglePlacesClientTest {
         assertThat(dto.getGooglePlaceId()).isEqualTo("abc");
         assertThat(dto.getName()).isEqualTo("남산타워");
         assertThat(dto.getLat()).isEqualTo(37.55);
-        assertThat(dto.getPhotoReferences()).containsExactly("places/abc/photos/1");
         server.verify();
     }
 

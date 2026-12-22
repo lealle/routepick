@@ -127,19 +127,6 @@ public class RouteService {
                          // 1. Types
                             dto.setTypes(new ArrayList<>(p.getTypes())); 
 
-                            // 2. PhotoReferences
-                            if (p.getPhotoReferences() != null) {
-                                dto.setPhotoReferences(new ArrayList<>(p.getPhotoReferences()));
-                            } else {
-                                dto.setPhotoReferences(new ArrayList<>());
-                            }
-                            
-                            // 3. HtmlAttributions
-                            if (p.getHtmlAttributions() != null) {
-                                dto.setHtmlAttributions(new ArrayList<>(p.getHtmlAttributions()));
-                            } else {
-                                 dto.setHtmlAttributions(new ArrayList<>());
-                            }
                             // [Place 객체 데이터 복사] 
                             // PlaceResponseDto에 있는 모든 필드를 그대로 옮겨 담습니다.
                             dto.setId(p.getId());

@@ -51,7 +51,8 @@ class PlacesClient:
                 "rating": item.get("rating", 0), "user_ratings_total": item.get("userRatingCount", 0),
                 "formatted_address": item.get("formattedAddress", ""),
                 "photos": [
-                    {"photo_reference": p["name"], "authorAttributions": p.get("authorAttributions", [])}
+                    {"photo_reference": p["name"], "authorAttributions": p.get("authorAttributions", []),
+                     "googleMapsUri": p.get("googleMapsUri")}
                     for p in item.get("photos", []) if p.get("name")],
             })
         return {"results": results}
@@ -84,16 +85,17 @@ class PlacesClient:
 
 
 def photo_credit(photo):
-    """사진 작성자 표시를 응답에 넣을 항목으로 만든다. 작성자가 없는 사진이면 빈 dict 다.
+    """사진 출처(작성자, Google 지도의 원본 링크)를 응답에 넣을 항목으로 만든다. 출처가 없으면 빈 dict 다.
 
-    Google 정책상 작성자가 있는 사진은 보여줄 때마다 작성자를 함께 표시해야 한다.
-    화면이 쓰는 이름과 링크만 남기며, 모양은 브라우저 지도 라이브러리의 photos 와 같다.
+    Google 정책상 사진을 보여줄 때마다 작성자와 원본 링크를 함께 표시해야 한다.
+    화면이 쓰는 값만 남기며, 모양은 화면(mapsPlaces.js)의 photos 와 같다.
     """
     authors = [
         {key: author[key] for key in ("displayName", "uri") if author.get(key)}
         for author in photo.get("authorAttributions") or []
     ]
-    return {"photos": [{"authorAttributions": authors}]} if authors else {}
+    source = {"googleMapsUri": photo["googleMapsUri"]} if photo.get("googleMapsUri") else {}
+    return {"photos": [{"authorAttributions": authors, **source}]} if authors or source else {}
 
 
 def place_summary(item):
