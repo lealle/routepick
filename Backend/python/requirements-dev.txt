@@ -1,0 +1,4 @@
+# Test/CI only, not needed to run the server. Keep ASCII-only (see requirements.txt).
+# Install: cd Backend/python && python -m pip install -r requirements-dev.txt
+-r requirements.txt
+pytest==9.2.0
