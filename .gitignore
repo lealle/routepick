@@ -105,3 +105,15 @@ application-secret.*
 application-dev.*
 *.p8
 *.mobileprovision
+
+# Spring settings read from the module directory, database wallets and exports
+/Backend/sts/SmartRoutePlanner/config/
+/Backend/sts/SmartRoutePlanner/application*.yml
+/Backend/sts/SmartRoutePlanner/application*.yaml
+secrets/
+.secrets/
+[Ww]allet_*/
+/[Ww]allet/
+*.sso
+*.dmp
+.envrc
