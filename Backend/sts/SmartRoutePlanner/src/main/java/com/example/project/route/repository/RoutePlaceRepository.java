@@ -27,6 +27,9 @@ public interface RoutePlaceRepository extends JpaRepository<RoutePlace, Long> {
      * 특정 일정에 속한 모든 RoutePlace 삭제 (일정 수정/삭제 시 사용)
      */
     void deleteByRouteId(Long routeId);
+
+    /** firstDay일차부터 lastDay일차까지 저장된 장소가 하나라도 있는지 확인 */
+    boolean existsByRouteIdAndDayIndexBetween(Long routeId, int firstDay, int lastDay);
     
     Optional<RoutePlace> findFirstByRouteIdOrderByDayIndexAscOrderIndexAsc(Long routeId);
 
