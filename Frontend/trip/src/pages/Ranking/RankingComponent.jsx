@@ -6,7 +6,8 @@ import {
   getSeason
 } from "../../lib/rankingUtils";
 
-import PhotoCredit from "../../components/PhotoCredit";
+import GoogleCredit from "../../components/GoogleCredit";
+import { creditOf, photoCreditOf } from "../../lib/placePhoto.js";
 import "../../resources/css/RankingPage.css";
 import { useNavigate } from "react-router-dom";
 
@@ -52,8 +53,11 @@ const RankingComponent = () => {
         reviews: place.user_ratings_total, // 리뷰 개수를 reviews에도 넣어줌
         
         photoUrl: place.photoUrl,
-        // 화면 이동으로는 함수(getUrl)를 넘길 수 없어 사진 작성자만 넘긴다
-        photos: [{ authorAttributions: place.photos?.[0]?.authorAttributions ?? [] }],
+        // 화면 이동으로는 함수(getUrl)를 넘길 수 없어 사진 출처만 넘긴다
+        photos: [{
+          authorAttributions: place.photos?.[0]?.authorAttributions ?? [],
+          googleMapsUri: place.photos?.[0]?.googleMapsUri,
+        }],
         
         // 좌표값 추출
         lat: place.lat || (place.geometry.location.lat && place.geometry.location.lat()) || 0,
@@ -113,6 +117,9 @@ const RankingComponent = () => {
         지금 가장 HOT 🔥 한 {seasonName} 여행지 TOP 10
       </h2> 
 
+      {/* 지도가 없는 화면이라 목록 전체가 Google Maps 정보임을 따로 표시한다 */}
+      {!loading && !error && <div className="ranking-subtitle"><GoogleCredit /></div>}
+
       {loading && <p className="loading-text">데이터를 분석 중입니다...</p>}
       {error && <p className="error-text">{error}</p>}
 
@@ -144,6 +151,7 @@ const RankingComponent = () => {
                   >
                     {p.review || "등록된 한줄평이 없습니다."}
                   </p>
+                  {p.reviewSource?.text && <GoogleCredit label="리뷰" {...creditOf(p.reviewSource)} />}
 
                   <div className="ranking-meta">
                     <span className="star">★</span>
@@ -163,7 +171,7 @@ const RankingComponent = () => {
                   {p.photoUrl ? (
                     <>
                       <img src={p.photoUrl} alt={p.name} className="ranking-img" />
-                      <PhotoCredit place={p} overlay />
+                      <GoogleCredit {...photoCreditOf(p)} overlay />
                     </>
                   ) : (
                     <div className="no-img">No Image</div>

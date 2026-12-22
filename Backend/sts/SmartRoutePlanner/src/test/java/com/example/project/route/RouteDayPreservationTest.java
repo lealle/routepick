@@ -162,6 +162,28 @@ class RouteDayPreservationTest {
         assertSaved(route, "고친 여행", DAY_5, FIVE_DAYS.subList(0, 4));
     }
 
+    /** Google 정책상 사진 이름은 저장할 수 없습니다. 화면은 장소 ID로 사진을 새로 받습니다. */
+    @Test
+    void 사진_이름을_보내도_돌려주지_않고_목록은_첫_장소의_ID를_준다() throws Exception {
+        String photo = "places/synthetic-창덕궁/photos/1";
+        JsonNode place = ok(send(post("/api/place"), Map.of("googlePlaceId", placeId("창덕궁"), "name", "창덕궁",
+                "lat", 37.5, "lng", 127.0, "types", List.of("park"),
+                "photoReferences", List.of(photo), "htmlAttributions", List.of("<a>사진가</a>"))));
+        String route = create(START, List.of(List.of("창덕궁", "북촌")));
+        JsonNode detail = ok(mvc.perform(get("/api/route/" + route)
+                .header("Authorization", "Bearer " + accessToken)).andReturn().getResponse());
+        JsonNode list = ok(mvc.perform(get("/api/route/member/" + hashids.encode(detail.path("memberId").asLong()))
+                .header("Authorization", "Bearer " + accessToken)).andReturn().getResponse());
+
+        for (JsonNode body : List.of(place, detail, list)) {
+            assertThat(body.findValue("photoReferences")).isNull();
+            assertThat(body.findValue("htmlAttributions")).isNull();
+            assertThat(body.findValue("photoUrl")).isNull();
+            assertThat(body.toString()).doesNotContain(photo);
+        }
+        assertThat(list.path(0).path("mainPlaceGoogleId").asText()).isEqualTo(placeId("창덕궁"));
+    }
+
     /** 줄이려는 뜻을 날짜로 확인할 수 없는데 뒤 날짜의 장소가 빠진 요청. 빈 칸은 날짜 없음(null)입니다. */
     @ParameterizedTest(name = "{0}")
     @CsvSource({

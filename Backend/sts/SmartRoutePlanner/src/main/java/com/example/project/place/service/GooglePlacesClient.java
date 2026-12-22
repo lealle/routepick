@@ -68,6 +68,7 @@ public class GooglePlacesClient {
      * 나머지는 그 결과를 기다려 받습니다(같은 서버 안에서). 캐시는 재시도·서킷 브레이커 바깥에 있어서
      * 캐시 적중은 Google 호출 수에도, 서킷 실패율 계산에도 들어가지 않습니다.
      */
+    // 사진 이름은 저장할 수 없으므로 요청하지 않습니다. 화면이 placeId로 새로 받습니다.
     @Cacheable(cacheNames = CacheNames.PLACE_DETAILS, key = "#placeId", sync = true)
     public PlaceRequestDto fetchPlaceDetails(String placeId) {
 
@@ -88,8 +89,7 @@ public class GooglePlacesClient {
                         "location",
                         "rating",
                         "userRatingCount",
-                        "types",
-                        "photos"
+                        "types"
                 )
         );
 
@@ -142,22 +142,6 @@ public class GooglePlacesClient {
                 ? response.getTypes()
                 : Collections.emptyList());
 
-        // 사진 (첫 장만 사용)
-        if (response.getPhotos() != null && !response.getPhotos().isEmpty()) {
-            Photo photo = response.getPhotos().get(0);
-            dto.setPhotoReferences(
-                    List.of(photo.getName())
-            );
-            dto.setHtmlAttributions(Collections.emptyList());
-            dto.setPhotoWidth(0);
-            dto.setPhotoHeight(0);
-        } else {
-            dto.setPhotoReferences(Collections.emptyList());
-            dto.setHtmlAttributions(Collections.emptyList());
-            dto.setPhotoWidth(0);
-            dto.setPhotoHeight(0);
-        }
-
         return dto;
     }
 
@@ -181,8 +165,6 @@ public class GooglePlacesClient {
         private int userRatingCount;
 
         private List<String> types;
-
-        private List<Photo> photos;
     }
 
     @Getter
@@ -199,13 +181,5 @@ public class GooglePlacesClient {
     public static class Location {
         private double latitude;
         private double longitude;
-    }
-
-    @Getter
-    @Setter
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class Photo {
-        // New API 사진은 name으로 식별
-        private String name;
     }
 }

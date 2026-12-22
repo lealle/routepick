@@ -136,10 +136,6 @@ public class PlaceController {
         dto.setRating(place.getRating());
         dto.setUserRatingsTotal(place.getUserRatingsTotal());
         dto.setTypes(place.getTypes());
-        dto.setPhotoReferences(place.getPhotoReferences());
-        dto.setHtmlAttributions(place.getHtmlAttributions());
-        dto.setPhotoWidth(place.getPhotoWidth());
-        dto.setPhotoHeight(place.getPhotoHeight());
         return dto;
     }
 

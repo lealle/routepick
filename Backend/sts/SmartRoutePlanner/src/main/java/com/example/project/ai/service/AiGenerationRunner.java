@@ -2,6 +2,7 @@ package com.example.project.ai.service;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.List;
 import java.util.function.Predicate;
 
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -17,6 +18,7 @@ import com.example.project.ai.exception.AiServerException;
 import com.example.project.ai.repository.AiGenerationJobRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -53,6 +55,7 @@ public class AiGenerationRunner {
         try {
             AiGenerationRequest request = objectMapper.readValue(started.getRequestJson(), AiGenerationRequest.class);
             JsonNode result = client.generate(request);
+            removePhotos(result);
             String json = objectMapper.writeValueAsString(result);
             if (json.getBytes(StandardCharsets.UTF_8).length > properties.maxResultBytes()) {
                 fail(jobId, "AI_RESULT_TOO_LARGE", "생성된 일정이 너무 큽니다.");
@@ -66,6 +69,17 @@ public class AiGenerationRunner {
         } catch (Exception e) {
             log.error("AI 작업 처리 중 오류 jobId={}", jobId, e);
             fail(jobId, "INTERNAL_ERROR", "일정 생성 중 오류가 발생했습니다.");
+        }
+    }
+
+    /** Google 정책상 사진 이름과 작성자는 DB에 저장할 수 없습니다. 화면이 장소 ID로 새로 받습니다. */
+    private static void removePhotos(JsonNode result) {
+        for (JsonNode day : result.path("optimized_places")) {
+            for (JsonNode place : day) {
+                if (place instanceof ObjectNode fields) {
+                    fields.remove(List.of("photo_reference", "photos"));
+                }
+            }
         }
     }
 

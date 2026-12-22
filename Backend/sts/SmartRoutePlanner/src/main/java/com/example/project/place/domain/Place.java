@@ -34,20 +34,8 @@ public class Place {
     @Column(name = "type")
     private List<String> types;
 
-    // [수정 포인트 1] @Lob 제거 + length 추가
-    // Google Photo Reference는 길기 때문에 2000자 정도로 넉넉하게 잡습니다.
-    @ElementCollection
-    @CollectionTable(name = "place_photo", joinColumns = @JoinColumn(name = "place_id"))
-    @Column(name = "photo_reference", length = 2000) 
-    private List<String> photoReferences;
-
-    // [수정 포인트 2] @Lob 제거 + length 추가
-    // HTML Attribution(출처) 링크도 길어질 수 있으므로 늘려줍니다.
-    @ElementCollection
-    @CollectionTable(name = "place_photo_attr", joinColumns = @JoinColumn(name = "place_id"))
-    @Column(name = "html_attr", length = 2000)
-    private List<String> htmlAttributions;
-
+    // Google 정책상 사진 이름과 작성자는 저장할 수 없습니다. 화면이 googlePlaceId로 새로 받습니다.
+    // 아래 두 값은 항상 0입니다. 기존 DB의 열이 NOT NULL이라 빼면 새 장소를 저장할 수 없어 남겨 둡니다.
     private int photoWidth;
     private int photoHeight;
     

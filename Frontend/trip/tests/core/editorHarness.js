@@ -237,7 +237,7 @@ export function savedRoute(days, { startDate = '2026-12-01', endDate } = {}) {
     places: days.map((day) => day.map((n, i) => ({
       id: 100 + n, googlePlaceId: `test-place-0${n}`, name: `장소 ${n}`, formattedAddress: `합성 주소 ${n}`,
       lat: 37 + n / 100, lng: 127 + n / 100, rating: 4, userRatingsTotal: 10,
-      types: [], photoReferences: [], htmlAttributions: [], orderIndex: i + 1,
+      types: [], orderIndex: i + 1,
     }))),
   };
 }

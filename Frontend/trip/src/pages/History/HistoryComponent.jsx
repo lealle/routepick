@@ -60,7 +60,7 @@ const HistoryComponent = () => {
     region: item.mainPlaceName,
     tags: ["실내여행지", "바다"],
     liked: idx % 2 === 1,
-    photo: { photoReferences: item.photoUrl ? [item.photoUrl] : [] },
+    mainPlace: { place_id: item.mainPlaceGoogleId },
   }));
 
   
@@ -133,7 +133,7 @@ const toggleLike = (id) => {
       {cards.map((item) => (
         <div key={item.id} className="history-card">
           <div className="history-img-box">
-            <PlacePhoto place={item.photo} alt="trip" fallback={RoutePick} overlay />
+            <PlacePhoto place={item.mainPlace} alt="trip" fallback={RoutePick} overlay />
 
             <FaTrash
               className="history-trash-icon"

@@ -88,12 +88,20 @@ test('one text query supplies all fields and nearby search retains location and 
   assert.equal(selected.place_id, 'abc');
 });
 
-test('사진 작성자는 다른 화면으로 넘길 수 있는 이름과 링크만 남긴다', async () => {
+test('사진과 리뷰의 출처는 다른 화면으로 넘길 수 있는 값만 남긴다', async () => {
   const {getDetails} = await import('../src/lib/mapsPlaces.js');
   class Author { get displayName() { return '사진가'; } get uri() { return 'https://maps.test/1'; } toJSON() { return {}; } }
-  class Place { async fetchFields() { Object.assign(this, place, {photos: [{getURI: () => 'image', authorAttributions: [new Author()]}]}); } }
-  const {photos} = await getDetails({Place}, 'abc');
+  class Place { async fetchFields() { Object.assign(this, place, {
+    photos: [{getURI: () => 'image', authorAttributions: [new Author()], googleMapsURI: 'https://maps.test/photo'}],
+    reviews: [{text: '추천', authorAttribution: new Author(), googleMapsURI: 'https://maps.test/review'}, {text: '작성자 없음'}],
+  }); } }
+  const {photos, reviews} = await getDetails({Place}, 'abc', true);
   assert.deepEqual(structuredClone(photos[0].authorAttributions), [{displayName: '사진가', uri: 'https://maps.test/1'}]);
+  assert.equal(photos[0].googleMapsUri, 'https://maps.test/photo');
+  assert.deepEqual(structuredClone(reviews), [
+    {text: '추천', authorAttributions: [{displayName: '사진가', uri: 'https://maps.test/1'}], googleMapsUri: 'https://maps.test/review'},
+    {text: '작성자 없음', authorAttributions: [], googleMapsUri: undefined},
+  ]);
 });
 
 test('랭킹은 상세 조회로 바꾼 사진과 같은 사진의 작성자를 함께 넘긴다', async () => {
@@ -105,4 +113,6 @@ test('랭킹은 상세 조회로 바꾼 사진과 같은 사진의 작성자를 
   const [ranked] = await enrichPlaces([{place_id: 'abc', photos: [photo('search', '검색 사진가')]}]);
   assert.equal(ranked.photoUrl, 'detail');
   assert.equal(ranked.photos[0].authorAttributions[0].displayName, '상세 사진가');
+  assert.equal(ranked.review, '추천');
+  assert.equal(ranked.reviewSource.text, '추천');
 });

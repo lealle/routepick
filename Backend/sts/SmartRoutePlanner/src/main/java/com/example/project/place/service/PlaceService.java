@@ -87,10 +87,6 @@ public class PlaceService {
                     place.setUserRatingsTotal(dto.getUserRatingsTotal());
 
                     place.setTypes(dto.getTypes());
-                    place.setPhotoReferences(dto.getPhotoReferences());
-                    place.setHtmlAttributions(dto.getHtmlAttributions());
-                    place.setPhotoWidth(dto.getPhotoWidth());
-                    place.setPhotoHeight(dto.getPhotoHeight());
 
                     return placeRepository.save(place);
                 });

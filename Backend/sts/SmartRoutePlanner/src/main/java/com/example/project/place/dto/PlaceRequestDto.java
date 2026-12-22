@@ -21,10 +21,5 @@ public class PlaceRequestDto {
 
     private List<String> types;
 
-    private List<String> photoReferences;
-    private List<String> htmlAttributions;
-
-    private int photoWidth;
-    private int photoHeight;
 
 }
