@@ -13,12 +13,12 @@
 
 | 변수 | 발급처와 기능 | 전달 위치 |
 |---|---|---|
-| VITE_GOOGLE_MAPS_API_KEY | Google Maps Platform의 브라우저용 지도·장소 검색·사진. 현재 경로선은 DirectionsService 사용 | Vite에서 브라우저에 보인다. 개발 주소에 맞는 별도 키가 필요하다 |
+| VITE_GOOGLE_MAPS_API_KEY | Google Maps Platform의 브라우저용 지도·장소 검색·사진. Maps JavaScript API와 Places API (New), Routes API 사용 | Vite에서 브라우저에 보인다. 개발 주소에 맞는 별도 키가 필요하다 |
 | GOOGLE_MAPS_API_KEY | Google Maps Platform의 서버용 장소 검색과 지도 서비스. Python 식당 검색, Spring Places와 Routes 호출 | API와 AI만 받는다. 브라우저 키와 분리한다 |
 | SERPAPI_KEY | SerpApi의 Google Maps 검색. 목적지별 관광지 후보와 주변 음식점 수집 | AI만 받는다 |
 | GEMINI_API_KEY | Google Gemini API. 체류 시간과 장소 특성 분석 | AI만 받는다 |
 
-Google Cloud의 프로젝트별 서비스 사용 권한과 한도는 별도로 확인한다. 브라우저 지도, 장소 검색과 사진, DirectionsService 경로선, 서버 Places와 Routes는 실제 사용 경로가 다르다. 프로젝트에서 기존 방식의 장소·길찾기 호출을 지원하는지 확인한다. Google Maps 키만으로 SerpApi나 Gemini가 대체되지는 않는다. 외부 서비스별 권한과 과금 여부는 이 안내서 작성 과정에서 실호출로 검증하지 않았다.
+브라우저에서는 [Route.computeRoutes](https://developers.google.com/maps/documentation/javascript/routes/route-class-overview), [Places 검색](https://developers.google.com/maps/documentation/javascript/place-search), [자동완성](https://developers.google.com/maps/documentation/javascript/place-autocomplete-data)을 사용한다. 서버에서는 Places API (New)와 Routes API를 사용한다. 호환성 검사는 모의 응답으로 진행했다. 실제 서비스별 권한과 요금, 지도 표시, 사진, 경로선은 키를 준비한 뒤 확인한다.
 
 실제 모드를 실행하기 전에 프로젝트 접근 범위와 사용 예산을 두 사람이 정한다. 키는 채팅, 커밋, 이슈, 실행 명령 인자에 쓰지 않는다. PowerShell에서 아래 실행기를 사용하면 현재 프로세스의 환경변수를 먼저 확인하고 누락된 값만 가려서 입력받는다. 개인 설정 파일을 만들 필요가 없다. 브라우저용 지도 키는 공개 클라이언트에 전달되므로 서버 키를 재사용하지 않는다.
 
@@ -50,9 +50,6 @@ docker compose --env-file NUL ps
 
 macOS나 Linux에서는 NUL을 /dev/null로 바꾼다. 이 옵션은 개인별 환경 파일이 자동 적용되지 않게 한다. 첫 빌드에는 npm, Gradle, pip 패키지와 기본 이미지 다운로드 시간이 든다. 세 서비스가 모두 healthy이면 [홈](http://127.0.0.1:5173/)을 연다.
 
-1. [가입](http://127.0.0.1:5173/signup)과 [로그인](http://127.0.0.1:5173/login)을 차례로 진행한다. 실제 이메일이나 재사용하는 비밀번호는 사용하지 않는다. 예시 이메일은 dev-a@example.invalid와 dev-b@example.invalid다.
-2. [설문](http://127.0.0.1:5173/survey/SurveyFirstPage)에서 목적지 한 곳과 이틀 일정을 선택한다. 지역은 현재 화면에서 최대 2개이며 서버의 생성 요청 상한은 5개다. 여행 기간은 1~10일, 태그는 최대 10개로 맞춘다.
-3. 설문 완료 뒤 지도 위치에 로컬 일정 미리보기가 나타난다. Demo 1과 Demo 2는 예제 장소다. 브라우저 개발자 도구의 Network에서 generations POST 1건과 상태 조회 GET을 구분한다. 실패하면 아래 자동 검사로 UI와 API 문제를 분리한다.
 
 ### 실행 구성
 
@@ -64,6 +61,34 @@ macOS나 Linux에서는 NUL을 /dev/null로 바꾼다. 이 옵션은 개인별 �
 
 Spring과 AI는 내부 네트워크만 쓴다. 외부 지도·실제 식당 데이터·실제 AI 요금·Oracle 호환성은 이 실행으로 검증되지 않는다. 내부 키는 전용 Docker 볼륨에서 생성한다. 브라우저나 Git에 키를 복사하지 않는다. 각자의 H2 데이터도 공유되지 않는다. 같은 입력을 재현하려면 샘플과 테스트를 Git으로 전달한다.
 
+### 첫 실행에서 직접 확인하기
+
+1. Windows에서 Docker Desktop을 열고 Linux 엔진이 준비될 때까지 기다린다. Windows PowerShell에서 compose.yaml이 있는 저장소 루트를 연다. 이 폴더를 IDE에서 열어야 화면 변경이 반영된다.
+2. 기존 컨테이너가 있어도 이 변경을 처음 적용할 때는 위의 up --build 명령으로 이미지를 다시 만든다. start만 하면 이전 Java 이미지가 실행될 수 있다. 기존 메모리 DB에서 자동 이관되지는 않는다. 이전 테스트 자료가 필요하면 먼저 보존한다.
+3. [회원가입](http://127.0.0.1:5173/signup)에서 가상 이메일·닉네임·생년월일·성별과 다른 서비스에 쓰지 않는 8자리 이상 암호를 입력한다. [로그인](http://127.0.0.1:5173/login) 후 홈으로 이동하면 [설문](http://127.0.0.1:5173/survey/SurveyFirstPage)에서 이틀 일정을 요청한다. 예제에서는 일자별 Demo 장소가 보인다. 외부 지도와 실제 추천은 5174에서 별도 검증한다.
+4. 계정 유지 확인은 중지와 재개 후 방금 만든 계정으로 다시 로그인한다. 테스트로 만든 임시 계정은 실제 개발 DB에 존재하지 않는다. 재시작 후 이전 토큰이 남아 있으면 로그아웃한 다음 기존 계정으로 로그인한다.
+
+### SQL Developer를 함께 쓸 때
+
+기본 모드는 Spring이 컨테이너 안의 H2 파일에 직접 접속한다. Windows의 SQL Developer는 Oracle용 관리 도구다. 로컬 Oracle 연결에서 Docker H2의 회원과 일정은 보이지 않는다. **5173을 사용하기 위해 Oracle에 스키마를 생성할 필요가 없다.** H2의 Oracle 호환 모드와 실제 Oracle에서의 동작은 별도로 검증한다.
+
+Oracle에서 확인하려면 전용 개발용 계정으로 SQL Developer의 새 접속에서 Basic, localhost, 리스너 포트, 서비스 이름을 입력한다. 로컬 Oracle Free의 기본 예시는 1521과 FREEPDB1이다. SID와 서비스 이름을 혼동하지 않는다. 관리자 계정이나 기존 공용 DB를 앱 연결에 사용하지 않는다. 연결 테스트 뒤 현재 스키마를 확인하고, 아래 조회로 대상 테이블과 열 길이를 먼저 대조한다.
+
+```sql
+SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS container_name,
+       SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS schema_name
+FROM dual;
+
+SELECT table_name, column_name, data_type, char_length
+FROM user_tab_columns
+WHERE table_name IN ('TRAVEL_USER', 'TOKEN', 'ROUTE', 'ROUTE_PLACE')
+ORDER BY table_name, column_id;
+```
+
+**Backend/sts/RoutePlanner.sql은 그대로 실행하지 않는다.** 처음에 기존 테이블과 시퀀스를 삭제하는 명령이 있다. TOKEN의 user_id·MEMBER 참조도 현재 엔티티의 memberid·TRAVEL_USER와 다르다. 먼저 별도 개발 스키마에서 매핑과 마이그레이션을 검토한다. 특히 TOKEN.TOKEN이 기존 255자라면 토큰 식별자 추가 후 긴 이메일에서 저장이 실패할 수 있다. 엔티티는 2000자로 지정했다.
+
+Oracle 연결은 이번 기본 구성에 포함되지 않는다. 향후 Docker에서 Windows Oracle을 연결하려면 [Docker Desktop 호스트 연결 방식](https://docs.docker.com/desktop/features/networking/networking-how-tos/)을 참고한다. API 컨테이너 내부의 localhost는 자기 자신이다. 별도 Compose 설정에서 호스트 도달 경로, Oracle JDBC 드라이버, 별도 개발 계정, 스키마 검증 정책을 준비해야 한다. 현재 dev/api.sh는 H2를 직접 지정하므로 환경변수 하나만 바꿔서는 전환되지 않는다. 두 개발자가 같은 Oracle을 공유하려고 인터넷에 DB 포트를 개방하지 않는다.
+
 ### 반복 실행과 확인
 
 ```powershell
@@ -73,7 +98,7 @@ python -B dev/smoke.py
 Get-Content -Raw dev/check-preview.mjs | docker compose --env-file NUL exec -T web node --input-type=module
 docker compose --env-file NUL exec -T web npm run build
 # 서버를 두고 UI 회귀 검사 (호스트 Node 22 이상)
-node --test Frontend/trip/tests/aiClient.test.js Frontend/trip/tests/signup.test.js
+node --test Frontend/trip/tests/aiClient.test.js Frontend/trip/tests/signup.test.js Frontend/trip/tests/maps.test.js
 # Python 회귀 검사 (외부 API 모의 처리)
 Push-Location Backend/python
 python -B -m unittest discover -s tests
