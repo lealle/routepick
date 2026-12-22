@@ -1,16 +1,18 @@
 // App.jsx (수정 완료 버전)
 
 import React, { useState, useRef } from 'react';
-import axios from 'axios';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
+import { dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
+import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
+import { ApiTargetNotice } from './components/DemoPlaces';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+const DEMO = isDemoMode(import.meta.env);
 
 const App = () => {
-  const [activeTab, setActiveTab] = useState('search');
   const [searchResults, setSearchResults] = useState([]);
   const [nearbyGoogleRestaurants, setNearbyGoogleRestaurants] = useState([]);
   const [recommendedRestaurants, setRecommendedRestaurants] = useState([]);
@@ -24,6 +26,8 @@ const App = () => {
   // 12/11 수정 - 기존것들 다 3일로 고정되어 받는중 날짜를 받을때 그 날짜대로 하게끔 수정작업 
   // 🔥 [핵심 수정 1] 넘어온 일정 데이터(schedule) 꺼내기
   const scheduleData = location.state?.schedule; 
+  // 이미 만들어진 일정을 받아 오면 일정부터 보여준다
+  const [activeTab, setActiveTab] = useState(location.state?.aiResult ? 'itinerary' : 'search');
 
 
   // 12/12 수정 
@@ -54,6 +58,9 @@ const App = () => {
 
   // State 초기값으로 함수(initializeItinerary)를 넣어주면 최초 1회 실행됨
   const [itineraryByDay, setItineraryByDay] = useState(initializeItinerary);
+  // 최적화를 기다리는 동안 일정이 바뀌었는지 비교하기 위한 최신 값
+  const latestItinerary = useRef(itineraryByDay);
+  useEffect(() => { latestItinerary.current = itineraryByDay; }, [itineraryByDay]);
 
   /* 혹시 페이지 이동 없이 날짜만 바뀌는 경우를 대비해 useEffect 추가 (선택 사항)
      만약 App 컴포넌트가 아예 새로 마운트된다면 위의 useState 초기화로 충분합니다.
@@ -142,23 +149,21 @@ const App = () => {
 
 
   /* ============================================================
-     📍 Day1에 기본으로 장소 추가 (최적화 이전에는 임시로 Day1에 넣음)
+     📍 선택한 날에 장소 추가 (고르지 않으면 Day1)
   ============================================================ */
-  const addToItinerary = (place) => {
+  const addToItinerary = (place, day = 'day1') => {
     // 중복 체크 (모든 day에서 검색)
-    const exists = Object.values(itineraryByDay).some(dayList =>
-      dayList.some(item => item.id === place.id)
-    );
-    if (exists) {
+    if (hasPlace(itineraryByDay, place)) {
       alert("이미 일정에 추가된 장소입니다.");
       return;
     }
 
-    // 일단 최적화 전에는 Day1에만 추가
-    // 12/10 나중에 일정을 받을떄에는 일정에 맞게 하는것이 좋은듯 ex) 12/10 ~ 12/12 면 3일로 되도록 
-    setItineraryByDay({
-      ...itineraryByDay,
-      day1: [...itineraryByDay.day1, place]
+    // 지도 조회가 늦게 끝난 추가도 최신 일정에 더하도록 함수형으로 갱신
+    // 추천 맛집처럼 id 없이 place_id만 있는 장소는 삭제·정렬에 쓸 id를 채운다
+    const added = place.id ? place : { ...place, id: googlePlaceIdOf(place) };
+    setItineraryByDay(prev => hasPlace(prev, added) ? prev : {
+      ...prev,
+      [day]: [...(prev[day] ?? []), added]
     });
 
     setIsOptimized(false);
@@ -168,75 +173,6 @@ const App = () => {
   
 
 
-  /* ============================================================
-     📍 Day별 드래그앤드롭 정렬
-     - normal-list (최적화 전 단일 리스트)
-     - day1/day2/day3 (최적화 후 Day별 리스트)
-  ============================================================ */
-  const handleOnDragEnd = (result) => {
-    const { source, destination } = result;
-
-    if (!destination) return;
-
-    const { droppableId: sourceId } = source;
-    const { droppableId: destId } = destination;
-
-    // 0️⃣ 최적화 전: ItineraryListNormal 에서 오는 드래그 (droppableId: "normal-list")
-    if (sourceId === "normal-list" && destId === "normal-list") {
-      const items = Array.from(itineraryByDay.day1); // 최적화 전에는 day1만 사용
-
-      const [moved] = items.splice(source.index, 1);
-      items.splice(destination.index, 0, moved);
-
-      setItineraryByDay({
-        ...itineraryByDay,
-        day1: items
-      });
-      setIsOptimized(false);
-      return;
-    }
-
-    // 1️⃣ 최적화 이후: day1/day2/day3 사이 드래그
-    const sourceDay = sourceId;   // 예: "day1"
-    const destDay = destId;       // 예: "day2"
-
-    // 방어 코드: 혹시 모르는 droppableId
-    if (!itineraryByDay[sourceDay] || !itineraryByDay[destDay]) {
-      console.warn("알 수 없는 droppableId:", sourceDay, destDay);
-      return;
-    }
-
-    // 같은 Day 안에서 순서 변경
-    if (sourceDay === destDay) {
-      const items = Array.from(itineraryByDay[sourceDay] || []);
-      const [moved] = items.splice(source.index, 1);
-      items.splice(destination.index, 0, moved);
-
-      setItineraryByDay({
-        ...itineraryByDay,
-        [sourceDay]: items
-      });
-      setIsOptimized(false);
-      return;
-    }
-
-    // Day 간 이동
-    const sourceItems = Array.from(itineraryByDay[sourceDay] || []);
-    const destItems = Array.from(itineraryByDay[destDay] || []);
-
-    const [moved] = sourceItems.splice(source.index, 1);
-    destItems.splice(destination.index, 0, moved);
-
-    setItineraryByDay({
-      ...itineraryByDay,
-      [sourceDay]: sourceItems,
-      [destDay]: destItems
-    });
-
-    setIsOptimized(false);
-  };
-
-
  /* ============================================================
    📍 n일코스 최적화 요청 → Day별로 자동 배분된 결과 생성
 ============================================================ */
@@ -244,8 +180,8 @@ const handleOptimize = async () => {
   console.log("🔥 handleOptimize 실행됨 시작");
 
   // 전체 장소 합치기 (동적 처리)
-    const rawPlaces = Object.values(itineraryByDay).flat();
-    const currentDays = Object.keys(itineraryByDay).length; // 현재 일수 (예: 5)
+    const rawPlaces = sortedDayKeys(itineraryByDay).flatMap(day => itineraryByDay[day]);
+    const dayCount = dayCountOf(itineraryByDay); // 빈 날을 포함한 현재 일수 (예: 5)
 
     // 🔥 [핵심 수정] 백엔드로 보내기 전에 '함수'를 '문자열'로 변환 (Pre-processing)
     const totalPlaces = rawPlaces.map(place => {
@@ -272,17 +208,23 @@ const handleOptimize = async () => {
     // Spring(/sts/api/ai/optimize) 경유. 본문은 기존과 동일
     const data = await aiClient.optimize({
       places: totalPlaces,
-      days: scheduleData ? scheduleData.diffDays+1 : 3
-
+      days: dayCount
     });
-    const dayCount = scheduleData ? scheduleData.diffDays+1 : 3
+
+    if (latestItinerary.current !== itineraryByDay) {
+      alert("최적화하는 동안 일정이 바뀌어 결과를 적용하지 않았습니다. 다시 최적화해주세요.");
+      return;
+    }
 
     // 🔥 백엔드 구조가 [ [..], [..], [..] ] 이므로 dayN으로 변환
-    const newItinerary = itineraryFromResult(data, dayCount);
+    const optimizedDays = fitDays(mergeOptimized(totalPlaces, data?.optimized_places), dayCount);
+    if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
-    setItineraryByDay(newItinerary);
+    setItineraryByDay(fromDays(optimizedDays));
     setIsOptimized(true);
-    alert(`${dayCount}일 코스로 최적화 완료!`);
+    alert(DEMO
+      ? `예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`
+      : `${dayCount}일 코스로 최적화 완료!`);
 
   } catch (err) {
     console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
@@ -408,46 +350,9 @@ const handleNearby = async () => {
   // [로딩 화면] AI가 생성하는 동안 보여줄 간단한 UI
 
 
-  // 저장하기 누르면 POST 동작하는지 확인할려고 만든 함수
-  const handlePost = (e) => {
-    axios
-    .post('/sts/api/route', formToJSON)
-    .then((result) => {
-      if (result.data == '일정생성 성공'){
-        alert('일정이 히스토리에 저장되었습니다!');
-      }
-      const routeInfo = {
-        Id : form.id,
-        Day_index : form.Day_index,
-        Order_index : form.Order_ondex, 
-        Place_name : form.Place_name,
-        Place_id : form.Place_id
-      }
-      sessionStorage.setItem()
-    })
-  }
-
   /* ============================================================
      📍 화면 렌더링 (MapPage로 props 전달)
   ============================================================ */
-  if (import.meta.env.MODE === 'docker' && !API_KEY) {
-    return (
-      <main className="container py-5" style={{maxWidth: 760}}>
-        <p className="text-success fw-semibold">RoutePick · 로컬 미리보기</p>
-        <h1 className="h3">여행 일정</h1>
-        <p>외부 지도와 AI를 연결하지 않은 개발 환경입니다. 아래 장소는 테스트 데이터입니다.</p>
-        {isLoading && <p role="status">일정을 가져오는 중입니다.</p>}
-        {Object.entries(itineraryByDay).map(([day, places], index) => (
-          <section className="border rounded p-3 mb-3" key={day}>
-            <h2 className="h5">{index + 1}일차</h2>
-            {places.length === 0 ? <p>등록한 장소가 없습니다.</p> :
-              <ol>{places.map((place, n) => <li key={place.id ?? n}>{place.name}</li>)}</ol>}
-          </section>
-        ))}
-        <a href="/survey/SurveyFirstPage">다시 설문하기</a>
-      </main>
-    );
-  }
   return (
     <MapPage
       // ★ 3. MapPage에게 검색어 전달 (props로 넘겨줌)
@@ -474,7 +379,6 @@ const handleNearby = async () => {
       handleManualSearch={handleManualSearch}
       addToItinerary={addToItinerary}
 
-      handleOnDragEnd={handleOnDragEnd}
       handleOptimize={handleOptimize}
       removeFromItinerary={removeFromItinerary}
 
@@ -486,8 +390,12 @@ const handleNearby = async () => {
 
       DAY_COLORS={DAY_COLORS}
       API_KEY={API_KEY}
+      demo={DEMO}
+      isLoading={isLoading}
     />
   );
 };
 
-export default App;
+const MapEditor = () => (isApiTargetUnconfirmed(import.meta.env) ? <ApiTargetNotice /> : <App />);
+
+export default MapEditor;

@@ -119,8 +119,12 @@ def optimize(data: dict):
     if not places:
         return {"error": "No place data received"}
 
-    # 1) Enrich (체류시간/추천시간대)
-    places = enricher.process(places)
+    # 1) 필드 통일. 일차 분배와 경로 계산은 좌표만 쓰므로 Gemini 보강을 부르지 않는다.
+    requested = len(places)
+    places = enricher.structure(places)
+    # 일부만 돌려주면 화면이 일정을 그 결과로 바꿔 나머지가 사라진다. 오류면 기존 일정을 유지한다.
+    if len(places) != requested:
+        raise HTTPException(status_code=422, detail="PLACE_COORDINATES_REQUIRED")
     # 2) Segment (일차 분배)
     segmented = segmenter.segment(places, n_days=days)
     # 3) Optimize (경로 최적화)
@@ -129,6 +133,8 @@ def optimize(data: dict):
     # 배열 형태로 변환 (React 포맷)
     sorted_keys = sorted(optimized.keys(), key=lambda x: int(x.split()[1]))
     itinerary_list = [optimized[k]["places"] for k in sorted_keys]
+    if sum(map(len, itinerary_list)) != requested:
+        raise HTTPException(status_code=500, detail="OPTIMIZATION_FAILED")
 
     return {"optimized_places": itinerary_list}
 

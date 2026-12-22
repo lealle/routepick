@@ -1,10 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios'; 
+import React, { useState, useEffect, useMemo } from 'react';
 import MapDetailPage from './pages/MapDetailPage.jsx'; 
-import { useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import useRouteLogic from './pages/Route/useRouteLogic.jsx'; 
+import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
+import { ApiTargetNotice } from './components/DemoPlaces';
+import { daySpan, fromDays } from './lib/itinerary.js';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+const DEMO = isDemoMode(import.meta.env);
+const DAY_COLORS = ["#FF0000", "#2196F3", "#4CAF50"];
+const DEFAULT_CENTER = { lat: 37.5551, lng: 126.9707 };
+
+// 조회한 장소를 읽기 전용 화면의 장소 모양으로 바꾼다.
+const toSavedPlace = (place) => ({
+  id: place.place_id || place.id,
+  name: place.name,
+  address: place.formatted_address,
+  lat: place.lat,
+  lng: place.lng,
+  rating: place.rating,
+  reviews: place.reviews,
+  photoUrl: place.photoReferences?.length > 0
+    ? `https://places.googleapis.com/v1/${place.photoReferences[0]}/media?maxWidthPx=400&key=${API_KEY}`
+    : null,
+  type: 'saved',
+});
 
 const App = () => {
   // 1. URL 파라미터 및 Location 정보
@@ -30,130 +50,49 @@ const App = () => {
   // (이 로그는 렌더링 될 때마다 찍히므로 데이터 들어오기 전/후 비교 가능)
   // console.log("🎣 [Hook 상태 모니터링]", { hookTitle, hookStartDate, scheduleLength: hookSchedule?.length });
 
-  // -----------------------------------------------------------------
-  // [State] MapDetailPage에 넘겨줄 상태들
-  // -----------------------------------------------------------------
-  const [scheduleData, setScheduleData] = useState(location.state?.schedules || null);
-  const [itineraryByDay, setItineraryByDay] = useState({});
-  const [isOptimized, setIsOptimized] = useState(false);
-  
-  const [activeTab, setActiveTab] = useState('search');
-  const [searchResults, setSearchResults] = useState([]);
-  const [mapCenter, setMapCenter] = useState({ lat: 37.5551, lng: 126.9707 });
-  const [showButton, setShowButton] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const searchKeyword = location.state?.searchKeyword; 
-  const DAY_COLORS = ["#FF0000", "#2196F3", "#4CAF50"];
-
-  // ============================================================
-  // 🛠️ [Helper] 날짜 차이 계산
-  // ============================================================
-  const calculateDiffDays = (start, end) => {
-    if (!start || !end) return 1; 
-    const s = new Date(start);
-    const e = new Date(end);
-    const diffTime = Math.abs(e - s);
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; 
-  };
+  const [attempt, setAttempt] = useState(0);
+  // 조회 결과는 요청별로 구분한다. 일정이나 시도가 바뀌면 새 결과가 올 때까지 로딩이다.
+  const request = `${detailId}#${attempt}`;
+  const [outcome, setOutcome] = useState({});
+  const status = outcome.request === request ? outcome.status : 'loading'; // loading | ready | failed
+  const retry = () => setAttempt((n) => n + 1);
 
   // ============================================================
   // 📡 [Effect 1] 상세 정보 요청 (useRouteLogic 활용)
   // ============================================================
   useEffect(() => {
-    const fetchData = async () => {
-      if (detailId) {
-        setIsLoading(true);
-        try {
-          console.log(`📡 [API 요청 시작] handleGetRouteDetail 호출! ID: ${detailId}`);
-          
-          // 훅의 함수 호출 -> 훅 내부 상태(hookSchedule 등)가 업데이트됨
-          await handleGetRouteDetail(detailId);
-          
-          console.log("✅ [API 요청 성공] handleGetRouteDetail 완료");
-        } catch (error) {
-          console.error("❌ [API 요청 실패] 데이터 로딩 에러:", error);
-        } finally {
-          setIsLoading(false);
-        }
-      } else {
-        console.warn("⚠️ [API 요청 스킵] detailId가 없습니다.");
-      }
-    };
-    fetchData();
-  }, [detailId]);
+    if (!detailId) return;
+    // 다른 일정으로 옮기거나 다시 시도하면 이전 조회의 결과는 무시한다.
+    let active = true;
+    const finish = (status) => { if (active) setOutcome({ request, status }); };
+    Promise.resolve(handleGetRouteDetail(detailId))
+      .then((loaded) => finish(loaded ? 'ready' : 'failed'))
+      .catch(() => finish('failed'));
+    return () => { active = false; };
+  }, [detailId, request]);
 
-  // ============================================================
-  // 🔄 [Effect 2] 훅의 상태가 변하면 -> App 상태로 변환 (Sync)
-  // ============================================================
-  useEffect(() => {
-    // 훅에서 데이터가 들어왔는지 확인하는 로그
-    console.log("👀 [Sync Effect 감지] Hook 상태 변경됨:", { 
-        title: hookTitle, 
-        start: hookStartDate, 
-        scheduleLen: hookSchedule?.length 
-    });
+  // 화면에 보일 값은 조회 결과에서 바로 계산한다.
+  const scheduleData = hookStartDate && hookEndDate
+    ? { title: hookTitle, startDate: hookStartDate, endDate: hookEndDate, diffDays: daySpan(hookStartDate, hookEndDate) - 1 }
+    : null;
+  const itineraryByDay = useMemo(() => fromDays(hookSchedule.map((day) => day.map(toSavedPlace))), [hookSchedule]);
+  const mapCenter = useMemo(() => {
+    const first = itineraryByDay.day1?.[0];
+    return first ? { lat: first.lat, lng: first.lng } : DEFAULT_CENTER;
+  }, [itineraryByDay]);
 
-    if (hookTitle && hookStartDate && hookEndDate) {
-      console.log("📦 [데이터 변환 시작] 훅 데이터 -> App State 변환 중...");
+  if (detailId && status === 'failed') {
+    return (
+      <div className="container py-5 text-center" role="alert">
+        <h2 className="h4">여행 일정을 불러오지 못했습니다.</h2>
+        <p>연결 상태를 확인한 뒤 다시 시도해주세요.</p>
+        <button type="button" className="btn btn-primary me-2" onClick={retry}>다시 시도</button>
+        <Link to="/history" className="btn btn-outline-secondary">내 일정 목록</Link>
+      </div>
+    );
+  }
 
-      // 1. scheduleData (제목, 날짜) 업데이트
-      if (!scheduleData || scheduleData.title !== hookTitle) {
-        const diff = calculateDiffDays(hookStartDate, hookEndDate) - 1;
-        console.log(`📅 [날짜 계산] 차이: ${diff}일`);
-        
-        setScheduleData({
-          title: hookTitle,
-          startDate: hookStartDate,
-          endDate: hookEndDate,
-          diffDays: diff
-        });
-      }
-
-      // 2. Schedule(배열) -> ItineraryByDay(객체) 변환
-      const newItinerary = {};
-      
-      hookSchedule.forEach((dayList, index) => {
-        const dayKey = `day${index + 1}`;
-        
-        newItinerary[dayKey] = dayList.map(place => {
-          // 이미지 URL 생성 로직
-          let photoUrl = null;
-          if (place.photoReferences && place.photoReferences.length > 0) {
-             photoUrl = `https://places.googleapis.com/v1/${place.photoReferences[0]}/media?maxWidthPx=400&key=${API_KEY}`;
-          }
-
-          return {
-            id: place.place_id || place.id, 
-            name: place.name,
-            address: place.formatted_address,
-            lat: place.lat,
-            lng: place.lng,
-            rating : place.rating,
-            reviews: place.reviews,
-
-            photoUrl: photoUrl, 
-            type: 'saved'
-          };
-        });
-      });
-
-      console.log("✅ [최종 변환 완료] newItinerary:", newItinerary);
-
-      setItineraryByDay(newItinerary);
-      setIsOptimized(true);
-      setActiveTab('itinerary');
-
-      // 지도 중심 이동 (첫 번째 장소)
-      if (newItinerary.day1 && newItinerary.day1.length > 0) {
-        console.log("📍 [지도 이동] 첫 번째 장소로 이동:", newItinerary.day1[0]);
-        setMapCenter({ lat: newItinerary.day1[0].lat, lng: newItinerary.day1[0].lng });
-      }
-    }
-  }, [hookSchedule, hookTitle, hookStartDate, hookEndDate]);
-
-
-  if (isLoading || (detailId && !scheduleData)) {
+  if (detailId && (status === 'loading' || !scheduleData)) {
     return (
       <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa' }}>
         <h2 style={{color: '#333'}}>✈️ 여행 정보를 불러오는 중입니다...</h2>
@@ -166,27 +105,15 @@ const App = () => {
   return (
     <MapDetailPage
       scheduleData={scheduleData}
-      initialSearchKeyword={searchKeyword}
-      
-      activeTab={activeTab}
-      setActiveTab={setActiveTab}
-
-      searchResults={searchResults}
-      setSearchResults={setSearchResults}
-
       itineraryByDay={itineraryByDay}
-      setItineraryByDay={setItineraryByDay}
-
-
-
-      isOptimized={isOptimized}
       mapCenter={mapCenter}
-      showButton={showButton}
-      setShowButton={setShowButton}
       DAY_COLORS={DAY_COLORS}
       API_KEY={API_KEY}
+      demo={DEMO}
     />
   );
 };
 
-export default App;
+const MapDetail = () => (isApiTargetUnconfirmed(import.meta.env) ? <ApiTargetNotice /> : <App />);
+
+export default MapDetail;

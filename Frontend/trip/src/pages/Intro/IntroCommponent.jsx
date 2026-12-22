@@ -89,6 +89,9 @@ function IntroCommponent() {
           <Link to="/survey/SurveyFirstPage" className="cta-button">
             AI 일정 설계 시작하기
           </Link>
+          <Link to="/history" className="cta-button">
+            직접 일정 만들기
+          </Link>
 
           <a
             href="#"

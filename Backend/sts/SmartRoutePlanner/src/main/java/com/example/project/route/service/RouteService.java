@@ -1,5 +1,7 @@
 package com.example.project.route.service;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -214,6 +216,7 @@ public class RouteService {
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
         checkOwner(route, loginUserId);
+        checkNoMissingDays(route, dto);
 
         route.setTitle(dto.getTitle());
         route.setStartDate(dto.getStartDate());
@@ -302,6 +305,35 @@ public class RouteService {
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
         checkOwner(route, loginUserId);
+    }
+
+    /**
+     * 장소 배열에서 빠진 날에 저장된 장소가 있고, 일부러 줄인 것인지 알 수 없으면 거절합니다.
+     * 수정은 기존 장소를 모두 지우고 다시 넣기 때문에, 그대로 두면 그 장소들이 조용히 사라집니다.
+     * 유효한 시작·종료일로 기간을 줄인 요청이면 줄인 기간 안의 날만, 아니면 저장된 모든 날을 확인합니다.
+     */
+    private void checkNoMissingDays(Route route, RouteCreateRequestDto dto) {
+        int sentDays = dto.getPlaces().size();
+        int requestedPeriod = periodDays(dto.getStartDate(), dto.getEndDate());
+        int savedPeriod = periodDays(route.getStartDate(), route.getEndDate());
+        if (savedPeriod == 0) {
+            savedPeriod = route.getTotalDays();
+        }
+        boolean shortened = requestedPeriod > 0 && requestedPeriod < savedPeriod;
+        int lastDayToKeep = shortened ? requestedPeriod : Math.max(requestedPeriod, route.getTotalDays());
+        if (sentDays < lastDayToKeep
+                && routePlaceRepository.existsByRouteIdAndDayIndexBetween(route.getId(), sentDays + 1, lastDayToKeep)) {
+            throw new IllegalArgumentException("장소가 저장된 날이 빠져 있어 저장하지 않았습니다. "
+                    + lastDayToKeep + "일치가 필요한데 " + sentDays + "일치만 받았습니다.");
+        }
+    }
+
+    /** 시작일과 종료일을 모두 포함한 일수. 날짜가 없거나 거꾸로면 0입니다. */
+    private static int periodDays(LocalDate start, LocalDate end) {
+        if (start == null || end == null || end.isBefore(start)) {
+            return 0;
+        }
+        return (int) ChronoUnit.DAYS.between(start, end) + 1;
     }
 
     private Place requirePlace(Map<String, Place> places, String googlePlaceId) {

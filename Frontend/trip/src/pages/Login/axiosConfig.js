@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { authAdapter } from '../../lib/authSession';
 import { attachAuthInterceptor } from './authInterceptor';
 
 // 1. baseURL 제거 (빈 껍데기만 생성)
@@ -7,21 +8,10 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   withCredentials: true,
+  adapter: authAdapter(axios), // 토큰 첨부와 만료 시 갱신
 });
 
-// [요청 인터셉터] - 토큰 넣기 (그대로 유지)
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('access_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// [응답 인터셉터] 401 → 토큰 갱신 1회 후 재시도, 갱신 실패 → 로그인 화면, 403 → 재시도 없음 (authInterceptor.js)
+// 로그인이 끝나면 로그인 화면으로 보냅니다. 편집 중에는 보내지 않습니다 (authInterceptor.js)
 attachAuthInterceptor(api);
 
 export default api;

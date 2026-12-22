@@ -48,7 +48,8 @@ public class PlaceController {
      */
     @PostMapping
     public PlaceResponseDto savePlace(@RequestBody PlaceRequestDto dto) {
-        Place place = placeService.savePlace(dto);
+        // 같은 새 장소를 동시에 등록하면 먼저 저장된 장소를 돌려줍니다 (PlaceResolver 참고)
+        Place place = placeResolver.saveOrReuse(dto);
         return toDto(place);
     }
 
