@@ -15,7 +15,8 @@ function normalize(place) {
     types: place.types,
     photos: (place.photos || []).map(photo => ({
       getUrl: options => photo.getURI(options),
-      authorAttributions: photo.authorAttributions,
+      // SDK 객체는 화면 이동(history.state)이나 JSON을 거치면 값이 사라지므로 이름과 링크만 옮겨 담는다.
+      authorAttributions: (photo.authorAttributions || []).map(({ displayName, uri }) => ({ displayName, uri })),
     })),
     reviews: place.reviews,
   };

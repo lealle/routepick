@@ -20,9 +20,7 @@ const toSavedPlace = (place) => ({
   lng: place.lng,
   rating: place.rating,
   reviews: place.reviews,
-  photoUrl: place.photoReferences?.length > 0
-    ? `https://places.googleapis.com/v1/${place.photoReferences[0]}/media?maxWidthPx=400&key=${API_KEY}`
-    : null,
+  photoReferences: place.photoReferences, // 사진과 작성자는 PlacePhoto가 새로 받는다
   type: 'saved',
 });
 

@@ -6,6 +6,7 @@ import {
   getSeason
 } from "../../lib/rankingUtils";
 
+import PhotoCredit from "../../components/PhotoCredit";
 import "../../resources/css/RankingPage.css";
 import { useNavigate } from "react-router-dom";
 
@@ -51,6 +52,8 @@ const RankingComponent = () => {
         reviews: place.user_ratings_total, // 리뷰 개수를 reviews에도 넣어줌
         
         photoUrl: place.photoUrl,
+        // 화면 이동으로는 함수(getUrl)를 넘길 수 없어 사진 작성자만 넘긴다
+        photos: [{ authorAttributions: place.photos?.[0]?.authorAttributions ?? [] }],
         
         // 좌표값 추출
         lat: place.lat || (place.geometry.location.lat && place.geometry.location.lat()) || 0,
@@ -158,7 +161,10 @@ const RankingComponent = () => {
                 {/* 오른쪽: 이미지 */}
                 <div className="ranking-img-box">
                   {p.photoUrl ? (
-                    <img src={p.photoUrl} alt={p.name} className="ranking-img" />
+                    <>
+                      <img src={p.photoUrl} alt={p.name} className="ranking-img" />
+                      <PhotoCredit place={p} overlay />
+                    </>
                   ) : (
                     <div className="no-img">No Image</div>
                   )}

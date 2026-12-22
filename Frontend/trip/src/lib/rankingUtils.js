@@ -87,6 +87,7 @@ export const enrichPlaces = async (places) => {
       rating: detail.rating,
       user_ratings_total: detail.user_ratings_total,
       photoUrl: makePhotoUrl(detail.photos?.[0]),
+      photos: detail.photos, // photoUrl과 같은 사진의 작성자를 표시한다
       review: detail.reviews?.[0]?.text || "한줄평 없음",
       // 좌표 데이터 저장 
       geometry: detail.geometry, 
