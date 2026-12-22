@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getRoutePath } from '../src/utils/getRoutePath.js';
+import { fetchSeasonCandidates, fetchDetails } from '../src/lib/rankingUtils.js';
+
+const origin = {lat: 37.55, lng: 126.9};
+const destination = {lat: 37.56, lng: 127};
+const location = {lat: () => origin.lat, lng: () => origin.lng};
+
+function sdk(libs) {
+  global.window = {google: {maps: {importLibrary: async name => libs[name]}}};
+}
+
+test('a transit route with only the current Routes library returns points and minutes', async () => {
+  let request;
+  sdk({routes: {Route: {computeRoutes: async input => {
+    request = input;
+    return {routes: [{path: [location, destination], durationMillis: 90100}]};
+  }}}});
+  const result = await getRoutePath(origin, destination, 'TRANSIT');
+  assert.deepEqual(result, {path: [origin, destination], durationMin: 2});
+  assert.equal(request.travelMode, 'TRANSIT');
+  assert.deepEqual(request.fields.sort(), ['durationMillis', 'path']);
+});
+
+test('empty routes and unavailable library preserve straight-line fallback', async () => {
+  sdk({routes: {Route: {computeRoutes: async () => ({routes: []})}}});
+  assert.equal(await getRoutePath(origin, destination), null);
+  sdk({});
+  assert.equal(await getRoutePath(origin, destination), null);
+});
+
+const place = {id: 'abc', displayName: '서울', location, rating: 4.1, userRatingCount: 88,
+  formattedAddress: '서울시', photos: [{getURI: ({maxWidth}) => 'image-' + maxWidth}],
+  reviews: [{text: '추천'}]};
+
+test('ranking merges duplicate search hits and retains details, photos and reviews', async () => {
+  const calls = [];
+  class Place {
+    constructor({id}) { this.id = id; }
+    async fetchFields({fields}) {
+      calls.push(fields);
+      Object.assign(this, place);
+    }
+    static async searchByText(request) {
+      calls.push(request);
+      return {places: [place]};
+    }
+  }
+  sdk({places: {Place}});
+  const results = await fetchSeasonCandidates();
+  assert.equal(results.length, 1);
+  assert.equal(results[0].user_ratings_total, 88);
+  assert.equal(results[0].place_id, 'abc');
+  const detail = await fetchDetails('abc');
+  assert.equal(detail.name, '서울');
+  assert.equal(detail.photos[0].getUrl({maxWidth: 500}), 'image-500');
+  assert.equal(detail.reviews[0].text, '추천');
+  assert.ok(calls.at(-1).includes('reviews'));
+});
+
+test('one text query supplies all fields and nearby search retains location and type', async () => {
+  const {searchText, nearby, selectPrediction} = await import('../src/lib/mapsPlaces.js');
+  let count = 0;
+  const lib = {Place: {
+    searchByText: async input => {
+      count++;
+      assert.equal(input.textQuery, '서울');
+      assert.equal(input.maxResultCount, 1);
+      return {places: [place]};
+    },
+    searchNearby: async input => {
+      assert.deepEqual(input.locationRestriction, {center: origin, radius: 700});
+      assert.deepEqual(input.includedTypes, ['restaurant']);
+      return {places: [place, {id:'bad'}]};
+    },
+  }};
+  assert.equal((await searchText(lib, ' 서울 ', 1))[0].name, '서울');
+  assert.equal(count, 1);
+  assert.deepEqual(await searchText(lib, ' ', 1), []);
+  assert.equal(count, 1);
+  const items = await nearby(lib, origin, 700, 'restaurant');
+  assert.equal(items.length, 1);
+  assert.equal(items[0].geometry.location.lat(), origin.lat);
+  const selected = await selectPrediction({toPlace: () => ({...place, async fetchFields({fields}) {
+    assert.ok(fields.includes('location'));
+  }})});
+  assert.equal(selected.place_id, 'abc');
+});
