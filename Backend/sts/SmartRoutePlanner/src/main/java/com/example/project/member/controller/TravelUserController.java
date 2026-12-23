@@ -6,8 +6,8 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.example.project.member.domain.MemberLikeRoute;
 import com.example.project.member.domain.TravelUser;
+import com.example.project.member.dto.LikeRouteResponse;
 import com.example.project.member.dto.UpdateProfileRequest;
 import com.example.project.member.dto.UserInfoResponse;
 import com.example.project.member.service.TravelUserService;
@@ -76,7 +76,8 @@ public class TravelUserController {
     // 6) 좋아요한 루트 목록
     // =========================
     @GetMapping("/likes")
-    public ResponseEntity<List<MemberLikeRoute>> getMyLikedRoutes(Principal principal) {
+    public ResponseEntity<List<LikeRouteResponse>> getMyLikedRoutes(Principal principal) {
+        // 엔티티 대신 DTO로 응답합니다 (회원 정보·순환참조 노출 방지).
         return ResponseEntity.ok(service.getMyLikedRoutes(principal));
     }
 

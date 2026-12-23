@@ -85,12 +85,7 @@ public class MemberLikeRouteService {
     public List<LikeRouteResponse> getLikedRoutesDto(Integer userId) {
 
         return getLikedRoutes(userId).stream()
-                .map(like -> LikeRouteResponse.builder()
-                        .likeId(like.getId())
-                        .routeId(like.getRoute().getId())
-                        .routeName(like.getRoute().getTitle())   // Route 엔티티의 제목
-                        .likeDate(like.getLikeDate())
-                        .build()
-                ).toList();
+                .map(LikeRouteResponse::from)
+                .toList();
     }
 }
