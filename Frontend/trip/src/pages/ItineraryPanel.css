@@ -1,0 +1,337 @@
+/* 일정 편집기 안에서만 쓰는 색과 간격 */
+.sidebar.rp-planner {
+  --rp-blue: #1565c0;
+  --rp-ink: #172a40;
+  --rp-muted: #566579;
+  --rp-line: #dfe6ef;
+  --rp-tint: #eff6ff;
+  --rp-pad: clamp(14px, 4vw, 20px);
+  width: min(400px, calc(100vw - 36px));
+  min-width: 0;
+  color-scheme: light;
+  color: var(--rp-ink);
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.025em;
+  word-break: keep-all;
+  border-right: 1px solid var(--rp-line);
+  box-shadow: none;
+}
+
+.rp-planner .sidebar-tabs {
+  padding: 0 var(--rp-pad);
+  gap: 12px;
+  border-color: var(--rp-line);
+}
+
+.rp-planner .sidebar-tabs button {
+  flex: 1;
+  padding: 0;
+  min-height: 56px;
+  background: white;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--rp-muted);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rp-planner .sidebar-tabs :is(.active, [aria-pressed="true"]) {
+  border-bottom-color: var(--rp-blue);
+  color: var(--rp-blue);
+  font-weight: 700;
+}
+
+.rp-planner .rp-days {
+  margin: 0;
+  padding: 18px var(--rp-pad) 16px;
+  border: 0;
+  border-bottom: 1px solid var(--rp-line);
+  min-width: 0;
+}
+
+.rp-planner .rp-days-label {
+  display: block;
+  float: none;
+  margin: 0 0 10px;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.rp-planner .rp-day-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.rp-planner .rp-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 1px;
+  background: white;
+  border: 1px solid var(--rp-line);
+  border-radius: 9px;
+  font-weight: 700;
+  color: var(--rp-ink);
+  font-size: 15px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-planner .rp-day small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rp-muted);
+  letter-spacing: -.035em;
+}
+
+.rp-planner .rp-day[aria-pressed="true"] {
+  color: var(--rp-blue);
+  border-color: var(--rp-blue);
+  box-shadow: inset 0 0 0 1px var(--rp-blue);
+  background: var(--rp-tint);
+}
+
+.rp-planner .rp-day[aria-pressed="true"] small {
+  color: inherit;
+}
+
+.rp-planner .itinerary-tab {
+  min-height: 0;
+  padding: 0;
+}
+
+.rp-planner .itinerary-scroll {
+  padding: 16px var(--rp-pad);
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.rp-planner .rp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 90%;
+  text-align: center;
+  padding: 18px 0;
+}
+
+/* 두 지점을 잇는 경로. 외부 지도나 이미지 요청 없이 표시한다. */
+.rp-planner .rp-empty::before {
+  content: "";
+  width: 84px;
+  height: 54px;
+  margin-bottom: 18px;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 54'%3E%3Cpath fill='%23edf5ff' d='m3 14 22-8 30 8 23-8v34l-23 8-30-8-22 8z'/%3E%3Cpath fill='%23dbeafa' d='m25 6 30 8v34l-30-8z'/%3E%3Cpath d='M15 34h21a6 6 0 0 0 0-12h-3a5 5 0 0 1 0-10h8q6 0 9 7l4 8q3 6 11 6' fill='none' stroke='%231565c0' stroke-width='2.2' stroke-dasharray='3 5' stroke-linecap='round'/%3E%3Ccircle cx='15' cy='34' r='4.5' fill='white' stroke='%231565c0' stroke-width='3'/%3E%3Cpath d='M65 32s-11-12-11-19a11 11 0 0 1 22 0c0 7-11 19-11 19Z' fill='%231565c0'/%3E%3Ccircle cx='65' cy='13' r='4' fill='white'/%3E%3C/svg%3E");
+}
+
+.rp-planner .rp-empty strong {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.rp-planner .rp-empty p {
+  margin: 7px 0 18px;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* MapPage.css의 목록 삭제 버튼 규격에서 빈 화면 동작만 분리 */
+.rp-planner .rp-empty button {
+  width: auto !important;
+  height: 44px !important;
+  padding: 0 22px !important;
+  font-size: 15px !important;
+  border-radius: 8px !important;
+  border: 0;
+  background: var(--rp-tint);
+  font-weight: 700;
+  color: var(--rp-blue);
+}
+
+.rp-planner .rp-views {
+  display: flex;
+  margin: 14px var(--rp-pad) 0;
+  padding: 3px;
+  background: #f0f3f8;
+  border-radius: 9px;
+}
+
+.rp-planner .rp-views button {
+  flex: 1;
+  padding: 6px 2px;
+  min-height: 40px;
+  background: transparent;
+  color: var(--rp-muted);
+  font-size: 14px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+
+.rp-planner .rp-views [aria-pressed="true"] {
+  background: white;
+  border-color: var(--rp-line);
+  color: var(--rp-blue);
+  font-weight: 700;
+}
+
+.rp-planner .rp-note {
+  margin: 12px var(--rp-pad) 0;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.rp-planner .rp-actions {
+  padding: 16px var(--rp-pad) max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rp-line);
+}
+
+.rp-planner .rp-actions .save-dropdown-wrapper {
+  margin: 0;
+}
+
+.rp-planner .rp-primary,
+.rp-planner .rp-secondary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  min-height: 50px;
+  color: white;
+  background: var(--rp-blue);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+  border: 0;
+  border-radius: 10px;
+}
+
+.rp-planner .rp-secondary {
+  min-height: 44px;
+  background: transparent;
+  color: var(--rp-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rp-planner .rp-primary:has(+ .btn-save-toggle) {
+  border-radius: 10px 0 0 10px;
+}
+
+.rp-planner .save-dropdown-wrapper .rp-primary {
+  flex: 1;
+}
+
+.rp-planner .rp-actions .btn-save-toggle {
+  flex: 0 0 46px;
+  background: var(--rp-blue);
+  border-left: 1px solid #ffffff66;
+}
+
+.rp-planner .rp-primary:disabled {
+  background: #edf1f6;
+  color: #59697c;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.sidebar-toggle-btn.rp-fold {
+  flex: 0 0 34px;
+  height: 52px;
+  border: 1px solid #dfe6ef;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+  background: white;
+  color: #45576c;
+  box-shadow: 2px 2px 6px #172a4014;
+  transform: none;
+  font-size: 14px;
+}
+
+.rp-planner button:focus-visible,
+.sidebar-toggle-btn.rp-fold:focus-visible {
+  outline: 3px solid #103967;
+  outline-offset: 2px;
+}
+
+.rp-planner .sidebar-tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) {
+  .rp-planner .rp-day:enabled:hover,
+  .rp-planner .rp-secondary:enabled:hover,
+  .sidebar-toggle-btn.rp-fold:hover {
+    background: #eff6ff;
+    color: #124e94;
+  }
+  .rp-planner .rp-primary:enabled:hover {
+    background: #104f9c;
+  }
+}
+
+@media (max-width: 840px) {
+  .mappage-container:has(.rp-planner) {
+    height: 100dvh;
+  }
+  .mappage-container:has(.rp-planner) .searchbox-overlay {
+    top: 10px;
+    left: 50% !important;
+    width: min(400px, calc(100vw - 28px));
+  }
+  .mappage-container:has(.rp-planner) .searchbox-container {
+    width: 100%;
+    top: 0;
+  }
+  .mappage-container:has(.rp-planner) .searchbox-input:focus-visible {
+    outline: 3px solid #103967;
+    outline-offset: 2px;
+  }
+  .mappage-container:has(.open .rp-planner .itinerary-tab) .searchbox-overlay {
+    visibility: hidden;
+  }
+  .mappage-container:has(.open .rp-planner .search-tab) .searchbox-overlay {
+    width: min(370px, calc(100vw - 66px));
+    left: min(200px, calc(50% - 18px)) !important;
+  }
+  .rp-planner:has(.search-tab) {
+    padding-top: 74px;
+  }
+}
+
+@media (max-width: 389px) {
+  .rp-planner .rp-day-options { gap: 4px; }
+  .rp-planner .rp-day small { font-size: 11px; }
+}
+
+@media (max-height: 560px) {
+  .rp-planner .sidebar-tabs button { min-height: 44px; }
+  .rp-planner .rp-days, .rp-planner .rp-actions { padding-block: 6px; }
+  .rp-planner .rp-day { min-height: 48px; padding-block: 4px; }
+  .rp-planner .rp-empty::before { display: none; }
+  .sidebar.rp-planner { overflow-y: auto; }
+  .rp-planner .itinerary-tab, .rp-planner .search-tab { min-height: 250px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-container:has(.rp-planner),
+  .rp-planner button,
+  .sidebar-toggle-btn.rp-fold,
+  .mappage-container:has(.rp-planner) .searchbox-overlay {
+    transition: none !important;
+  }
+}
