@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
-import { dayCountOf, daySpan, fromDays, hasPlace, localDate, moveInMergedList, movePlace, toDays } from '../lib/itinerary';
+import { dayCountOf, dayLabel, daySpan, fromDays, hasPlace, localDate, moveInMergedList, movePlace, toDays } from '../lib/itinerary';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import api from './Login/axiosConfig';
@@ -28,9 +28,9 @@ import NearbyFoodController from '../components/NearbyFoodController';
 
 import MapClickHandler from '../components/MapClickHandler';
 import './MapPage.css';
+import './ItineraryPanel.css';
 
 // 12/11
-import Button from 'react-bootstrap/Button';
 import ButtonGroup from 'react-bootstrap/ButtonGroup';
 import Dropdown from 'react-bootstrap/Dropdown';
 import SplitButton from 'react-bootstrap/SplitButton';
@@ -91,6 +91,10 @@ const MapPage = ({
   API_KEY,
   demo, // 키 없는 로컬 예제 모드
   isLoading, // AI 일정을 받아 오는 중
+  generationError, // AI 일정을 만들지 못한 이유
+  isOptimizing,
+  review, // 결과로 확인하는 일정과 그 출처. 의미는 map.jsx에 있다
+  setReview,
 }) => {
   // 사이드바 열림/닫힘 상태 관리 (기본값: true/열림)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -174,6 +178,12 @@ const MapPage = ({
       if (idx !== -1) return { dayKey, index: idx };
     }
     return null;
+  };
+
+  // 전체 순서 목록에서 눌러도 그 장소의 날짜와 자리를 기억한다
+  const handleSelectInMergedList = (place) => {
+    const pos = findPlacePosition(place);
+    handleSelectPlaceForFood(place, pos?.dayKey, pos?.index);
   };
 
   /* ============================================================
@@ -278,7 +288,7 @@ const MapPage = ({
       alert("예제 모드에서는 예제 장소만 추가할 수 있습니다.");
       return;
     }
-    addToItinerary(place, targetDay);
+    addToItinerary(place, addDay);
   };
 
   // 화면에 있는 날은 모두 포함하고, 선택하거나 조회한 기간이 더 길면 그 기간에 맞춘다.
@@ -291,13 +301,13 @@ const MapPage = ({
   lastDay.setDate(today.getDate() + dayCount - 1);
   const schedule = scheduleData || { startDate: localDate(today), endDate: localDate(lastDay) };
   const DAY_KEYS = Array.from({ length: dayCount }, (_, i) => `day${i + 1}`);
+  const addDay = DAY_KEYS.includes(targetDay) ? targetDay : 'day1';
   const totalItineraryCount = DAY_KEYS.reduce((acc, key) => {
     return acc + (itineraryByDay[key]?.length || 0);
   }, 0);
   const mergedBeforeOptimize = DAY_KEYS.flatMap(key => itineraryByDay[key] || []);
-  const CUSTOM_COLOR = "#6C5CE7";
   const [showSaveMenu, setShowSaveMenu] = useState(false);
-  const [showMerged, setShowMerged] = useState(false); // 최적화 전 목록을 날짜 구분 없이 볼지
+  const [showMerged, setShowMerged] = useState(false); // 결과를 날짜 구분 없이 볼지
 
   // 장소 등록부터 일정 저장이 끝날 때까지 한 번만 실행한다. 실패해도 편집 내용은 그대로 남는다.
   const [isSaving, setIsSaving] = useState(false);
@@ -363,10 +373,64 @@ const MapPage = ({
 
   // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
   useEffect(() => {
-    if (currentRoute) setItineraryByDay(fromDays(schedules));
-  }, [currentRoute, schedules]);
+    if (!currentRoute) return;
+    const saved = fromDays(schedules);
+    setItineraryByDay(saved);
+    setReview({ source: 'saved', itinerary: saved });
+  }, [currentRoute, schedules, setItineraryByDay, setReview]);
 
+  // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다.
+  const isReady = !routeId || (loadedRouteId === routeId && review !== null);
+  // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
+  const reviewing = isReady && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
+  const isBusy = isOptimizing || isSaving;
+  const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
+  // 단계가 바뀌면 같은 자리의 버튼 동작도 바뀐다. 더블클릭의 두 번째 클릭은 무시한다.
+  const firstClick = (run) => (event) => { if (!(event?.detail > 1)) run(); };
 
+  // 목록 대신 보여 줄 안내. 장소가 있으면 null
+  const findPlaces = { label: "장소 찾기", run: () => setActiveTab("search") };
+  const getNotice = () => {
+    if (!isReady) {
+      return detailError
+        ? { role: "alert", title: "일정을 불러오지 못했습니다", text: detailError.message,
+          action: detailError.canRetry && { label: "다시 불러오기", run: () => handleGetRouteDetail(routeId) } }
+        : { role: "status", title: "일정을 불러오는 중입니다", text: "잠시만 기다려주세요." };
+    }
+    if (totalItineraryCount > 0) return null;
+    if (isLoading) return { role: "status", title: "AI 일정을 만드는 중입니다", text: "완성되면 여기에 표시합니다." };
+    if (generationError) {
+      return { role: "alert", title: "AI 일정을 만들지 못했습니다", text: `${generationError} 장소를 직접 찾아 담을 수도 있습니다.`, action: findPlaces };
+    }
+    return { title: "아직 담은 장소가 없습니다", text: `가고 싶은 곳을 담으면 ${dayCount}일 코스를 만들 수 있습니다.`, action: findPlaces };
+  };
+  const notice = getNotice();
+
+  const getNote = () => {
+    if (!reviewing && review) {
+      return `확인한 뒤 일정이 바뀌었습니다. ${demo ? "다시 나누거나" : "다시 최적화하거나"} 현재 순서를 유지해 확인해주세요.`;
+    }
+    if (!reviewing) {
+      return demo ? "예제 규칙으로 날짜만 나눕니다. 실제 경로 계산이 아닙니다." : "최적화하거나 현재 순서를 유지한 뒤 저장할 수 있습니다.";
+    }
+    return {
+      optimized: demo
+        ? "예제 규칙으로 나눈 결과입니다. 실제 이동 경로는 계산하지 않았습니다."
+        : `${dayCount}일 코스로 최적화한 결과입니다. 확인한 뒤 저장해주세요.`,
+      manual: "직접 정한 순서입니다. 이동 경로는 계산하지 않았습니다.",
+      saved: "저장된 일정입니다. 지금 순서로 수정할 수 있습니다.",
+      ai: "AI가 만든 일정입니다. 확인한 뒤 저장해주세요.",
+    }[review.source];
+  };
+  const note = getNote();
+
+  const getPrimaryLabel = () => {
+    if (isOptimizing) return demo ? "나누는 중입니다" : "최적화하는 중입니다";
+    if (isSaving) return "저장하는 중입니다";
+    if (!reviewing) return demo ? `${dayCount}일 예제로 나누기` : `${dayCount}일 코스로 최적화하기`;
+    return routeId ? "수정하기" : "일정 저장하기";
+  };
+  const primaryLabel = getPrimaryLabel();
 
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
@@ -386,24 +450,29 @@ const MapPage = ({
         </div>
 
         {/* 사이드바 + 패널 컨테이너 */}
-        <div className={`sidebar-container ${isSidebarOpen ? 'open' : 'closed'}`}>
-          <div className="sidebar">
+        <div className={`sidebar-container ${isSidebarOpen ? 'open' : 'closed'}`} inert={!isSidebarOpen}>
+          <div className="sidebar rp-planner">
             <div className="sidebar-tabs">
               <TabButton isActive={activeTab === "search"} onClick={() => setActiveTab("search")}>
-                🔍 장소 찾기
+                장소 찾기
               </TabButton>
               <TabButton isActive={activeTab === "itinerary"} onClick={() => setActiveTab("itinerary")}>
-                📅 나의 일정 ({totalItineraryCount})
+                나의 일정 ({totalItineraryCount})
               </TabButton>
             </div>
 
-            {dayCount > 1 && (
-              <label className="target-day">
-                장소를 추가할 날
-                <select value={targetDay} onChange={(e) => setTargetDay(e.target.value)}>
-                  {DAY_KEYS.map((key, i) => <option key={key} value={key}>{i + 1}일차</option>)}
-                </select>
-              </label>
+            {isReady && dayCount > 1 && (
+              <div className="rp-days" role="group" aria-labelledby="rp-days-label">
+                <span className="rp-days-label" id="rp-days-label">장소를 추가할 날</span>
+                <div className="rp-day-options">
+                  {DAY_KEYS.map((key, i) => (
+                    <button key={key} type="button" className="rp-day" aria-pressed={key === addDay} onClick={() => setTargetDay(key)}>
+                      <span>{i + 1}일차</span>
+                      <small>{dayLabel(routeId ? startDate : schedule.startDate, i)}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {/* 검색 탭 */}
@@ -431,72 +500,71 @@ const MapPage = ({
             {/* 일정 탭 */}
             {activeTab === "itinerary" && (
               <div className="itinerary-tab">
+                {reviewing && (
+                  <div className="rp-views" role="group" aria-label="일정 보기 방식">
+                    <button type="button" aria-pressed={!showMerged} onClick={() => setShowMerged(false)}>날짜별</button>
+                    <button type="button" aria-pressed={showMerged} onClick={() => setShowMerged(true)}>전체 순서</button>
+                  </div>
+                )}
+                {!notice && <p className="rp-note" role="status">{note}</p>}
                 <div className="itinerary-scroll">
-                  {totalItineraryCount === 0 ? (
-                    <p className="itinerary-empty">{isLoading ? "일정을 가져오는 중입니다." : "장소를 추가하세요!"}</p>
+                  {notice ? (
+                    <div className="rp-empty" role={notice.role}>
+                      <strong>{notice.title}</strong>
+                      <p>{notice.text}</p>
+                      {notice.action && <button type="button" onClick={notice.action.run}>{notice.action.label}</button>}
+                    </div>
+                  ) : reviewing && showMerged ? (
+                    <ItineraryListNormal
+                      list={mergedBeforeOptimize}
+                      handleOnDragEnd={handleOnDragEnd}
+                      removeFromItinerary={removeFromItinerary}
+                      onSelectPlace={handleSelectInMergedList}
+                    />
                   ) : (
-                    <>
-                      {!isOptimized && showMerged ? (
-                        <ItineraryListNormal
-                          list={mergedBeforeOptimize}
-                          handleOnDragEnd={handleOnDragEnd}
-                          removeFromItinerary={removeFromItinerary}
-                          onSelectPlace={handleSelectPlaceForFood}
-                        />
-                      ) : (
-                        <ItineraryListOptimized
-                          itineraryByDay={itineraryByDay}
-                          setItineraryByDay={setItineraryByDay}
-                          removeFromItinerary={removeFromItinerary}
-                          DAY_COLORS={DAY_COLORS}
-                          onSelectDay={handleSelectDayForFood}
-                          onSelectPlace={handleSelectPlaceForFood}
-                          // 🔥 [핵심] MapPage의 드래그 핸들러를 전달
-                          onDragEnd={handleOnDragEnd} 
-                        />
-                      )}
-                    </>
+                    <ItineraryListOptimized
+                      itineraryByDay={itineraryByDay}
+                      setItineraryByDay={setItineraryByDay}
+                      removeFromItinerary={removeFromItinerary}
+                      DAY_COLORS={DAY_COLORS}
+                      onSelectDay={handleSelectDayForFood}
+                      onSelectPlace={handleSelectPlaceForFood}
+                      // 🔥 [핵심] MapPage의 드래그 핸들러를 전달
+                      onDragEnd={handleOnDragEnd}
+                    />
                   )}
                 </div>
 
-                {!isOptimized && (
-                  <button type="button" className="view-toggle" onClick={() => setShowMerged((prev) => !prev)}>
-                    {showMerged ? "날짜별로 보기" : "전체 순서로 보기"}
-                  </button>
-                )}
-                {!isOptimized && (
-                  <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }} onClick={handleOptimize}>
-                    {demo ? `🧪 ${dayCount}일 예제로 나누기 (실제 경로 계산 아님)` : `🚀 ${dayCount}일 코스로 최적화하기`}
-                  </Button>
-                )}
-                <div className="save-dropdown-wrapper">
-                    {/* 🔥 [수정] routeId가 있으면 '수정하기', 없으면 '저장하기' 버튼 표시 */}
-                    {routeId ? (
-                      <button className="btn-save-main" onClick={onUpdateClick} disabled={isSaving}>
-                        💾 수정하기
+                {!notice && (
+                  <div className="rp-actions">
+                    <div className="save-dropdown-wrapper">
+                      <button type="button" className="rp-primary" disabled={isBusy}
+                        onClick={firstClick(!reviewing ? handleOptimize : routeId ? onUpdateClick : onSaveClick)}>
+                        {primaryLabel}
                       </button>
-                    ) : (
-                      <button className="btn-save-main" onClick={onSaveClick} disabled={isSaving}>
-                        💾 저장하기
-                      </button>
-                    )}
-
-                    {isOptimized && !demo && (
-                      <button className="btn-save-toggle" onClick={() => setShowSaveMenu((prev) => !prev)}>▼</button>
-                    )}
-                    {isOptimized && !demo && showSaveMenu && (
-                      <div className="save-dropdown-menu">
-                        <div className="save-dropdown-item" onClick={() => {
-                            handleNearby();
-                            setShowNearbyResult(true);
-                            setShowFoodPanel(false);
-                            setShowSaveMenu(false);
-                          }}>
-                          🍽️ 주변 맛집 찾기
+                      {reviewing && !demo && (
+                        <button type="button" className="btn-save-toggle" aria-label="다른 동작 보기" aria-expanded={showSaveMenu}
+                          onClick={() => setShowSaveMenu((prev) => !prev)}>▼</button>
+                      )}
+                      {reviewing && !demo && showSaveMenu && (
+                        <div className="save-dropdown-menu">
+                          <button type="button" className="save-dropdown-item" onClick={() => {
+                              handleNearby();
+                              setShowNearbyResult(true);
+                              setShowFoodPanel(false);
+                              setShowSaveMenu(false);
+                            }}>
+                            주변 맛집 찾기
+                          </button>
                         </div>
-                      </div>
-                    )}
-                </div>
+                      )}
+                    </div>
+                    <button type="button" className="rp-secondary" disabled={isBusy}
+                      onClick={firstClick(reviewing ? handleOptimize : onKeepOrder)}>
+                      {!reviewing ? "현재 순서 유지" : demo ? "예제로 다시 나누기" : "다시 최적화"}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -565,7 +633,8 @@ const MapPage = ({
             )}
         </div>
 
-        <button className="sidebar-toggle-btn" onClick={toggleSidebar} title={isSidebarOpen ? "지도 넓게 보기" : "사이드바 열기"}>
+        <button type="button" className="sidebar-toggle-btn rp-fold" onClick={toggleSidebar} title={isSidebarOpen ? "지도 넓게 보기" : "사이드바 열기"}
+          aria-label={isSidebarOpen ? "사이드바 접기" : "사이드바 열기"} aria-expanded={isSidebarOpen}>
           {isSidebarOpen ? '◀' : '▶'}
         </button>
 

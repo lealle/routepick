@@ -16,6 +16,14 @@ export function localDate(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** 시작일에서 offset일 뒤의 월일과 요일. 예: '12/31 (목)'. 날짜가 없으면 빈 문자열. 시간대와 무관하게 날짜만 셉니다. */
+export function dayLabel(startDate, offset) {
+  const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})/.exec(startDate ?? '') ?? [];
+  if (!year) return '';
+  const date = new Date(Date.UTC(year, month - 1, Number(day) + offset));
+  return `${date.getUTCMonth() + 1}/${date.getUTCDate()} (${'일월화수목금토'[date.getUTCDay()]})`;
+}
+
 /** 일수를 count에 맞춥니다. 모자라면 빈 날을 붙이고, 남으면 뒤쪽의 빈 날만 뺍니다. */
 export function fitDays(days, count) {
   let length = Math.max(days.length, count);

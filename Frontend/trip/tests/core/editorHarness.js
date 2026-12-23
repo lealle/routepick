@@ -191,9 +191,9 @@ export async function openEditor({ routeId, state, api, optimize, generate, near
     list: wired(/<ItineraryListNormal\s+list=\{(\w+)\}/),
     drag: wired(/<ItineraryListNormal[^>]*?handleOnDragEnd=\{(\w+)\}/),
     add: wired(/<MapClickHandler onPlaceSelect=\{(\w+)\}/),
-    optimize: wired(/className="btn-optimize"[^>]*?onClick=\{(\w+)\}/),
-    save: wired(/className="btn-save-main" onClick=\{(\w+)\}[^>]*>\s*💾 저장/),
-    update: wired(/className="btn-save-main" onClick=\{(\w+)\}[^>]*>\s*💾 수정/),
+    optimize: wired(/className="rp-primary"[^>]*?firstClick\(!reviewing \? (\w+)/),
+    save: wired(/className="rp-primary"[^>]*?routeId \? \w+ : (\w+)\)/),
+    update: wired(/className="rp-primary"[^>]*?routeId \? (\w+) : \w+\)/),
     remove: 'removeFromItinerary', nearby: 'handleNearby', itinerary: 'itineraryByDay', isOptimized: 'isOptimized', dayCount: 'dayCount',
   };
   if (pageSource.includes('[targetDay, setTargetDay]')) outputs.chooseDay = 'setTargetDay';

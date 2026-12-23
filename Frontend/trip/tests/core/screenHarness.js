@@ -26,9 +26,9 @@ const FAKES = {
   'react-modal': { default: ({ isOpen, children }) => (isOpen ? children : null) },
   fa: { FaHeart: 'heart-on', FaRegHeart: 'heart-off' }, fa6: { FaTrash: 'trash' },
   OwnCalendar: host('calendar'), PlacePhoto: host('photo'), GoogleCredit: host('google-credit'), 'RoutePick.png': {},
-  dnd: { DragDropContext: ({ children }) => children, Droppable: passDrag, Draggable: passDrag },
+  dnd: { DragDropContext: ({ onDragEnd, children }) => h('drag-context', { onDragEnd }, children), Droppable: passDrag, Draggable: passDrag },
   SearchResultItem: host('place-card'), Button: host('button'), 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'google-provider' },
-  MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), DemoPlaces: { DemoMap: 'demo-map', ApiTargetNotice: 'api-target' },
+  MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), MapClickHandler: host('map-click'), FoodSidebar: host('food-panel'), DemoPlaces: { DemoMap: 'demo-map', DemoSearchBox: 'demo-search', ApiTargetNotice: 'api-target' },
 };
 
 /**
@@ -63,7 +63,7 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
     if (type !== Fragment) nodes.push(node);
     walk(own.children, `${key}/${String(type)}`);
   };
-  const ui = { log };
+  const ui = { log, close: hooks.unmount };
   const render = () => {
     nodes.length = 0;
     text.length = 0;
@@ -74,8 +74,8 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   ui.settle = async () => { for (let i = 0; i < 8; i++) { await new Promise(setImmediate); ui.refresh(); } };
   ui.find = (match) => ui.nodes.filter((node) => (typeof match === 'function' ? match(node)
     : node.type === match || String(node.props.className ?? '').split(' ').includes(match)));
-  ui.press = async (node) => {
-    node.props.onClick({ stopPropagation() {}, preventDefault() {} }); // 요청이 끝나기를 기다리지 않는다
+  ui.press = async (node, event = {}) => {
+    node.props.onClick({ stopPropagation() {}, preventDefault() {}, ...event }); // 요청이 끝나기를 기다리지 않는다
     ui.refresh();
     await ui.settle();
   };
