@@ -6,8 +6,9 @@
 |---|---|---|
 | 기본 예제 5173 | Git, Docker Desktop, 최초 패키지 다운로드 | 키 없이 화면과 로그인, Spring, H2, 모의 AI 계약 확인 |
 | 실제 연동 5174 | 위 준비와 Python 3, 별도 브라우저용 키 및 서버용 키 2개 | 실제 장소 검색, 이동 경로, AI 분석. 사용량에 따라 비용 발생 가능 |
+| Docker 없이 5183 | JDK 17, Node.js, 최초 패키지 다운로드 | 키와 Docker 없이 가입, 직접 일정 만들기, 저장 확인. [Docker 없이 켜기](#docker-없이-켜기) 참고 |
 
-5173의 정상 실행은 실제 지도나 AI까지 검증했다는 의미가 아니다. 두 환경은 컨테이너, 내부 키 볼륨과 H2 계정이 분리된다. 개발자마다 따로 실행한다. Compose 구성을 변경한 뒤에는 다시 빌드해야 한다. 아래의 명령은 각자 실행 시점을 결정해서 사용한다.
+5173의 정상 실행은 실제 지도나 AI까지 검증했다는 의미가 아니다. 5173과 5174는 컨테이너, 내부 키 볼륨과 H2 계정이 분리된다. 개발자마다 따로 실행한다. Compose 구성을 변경한 뒤에는 다시 빌드해야 한다. 아래의 명령은 각자 실행 시점을 결정해서 사용한다.
 
 ### 실제 연동에 필요한 외부 서비스
 
@@ -94,7 +95,7 @@ Test-Path .\Frontend\trip\src\lib\demoPlaces.js
 
 **다음 중 하나라도 보이면 가입이나 저장을 하지 않고 중지한다.**
 
-- 주소가 Compose로 연 5173이 아니거나, 다른 프로그램이 5173을 함께 쓰고 있다.
+- 주소가 Compose로 연 5173도, [Docker 없이 켠](#docker-없이-켜기) 5183도 아니거나, 다른 프로그램이 같은 포트를 함께 쓰고 있다.
 - 편집 화면에 `RoutePick · 로컬 미리보기` 안내가 없다. 실제 지도나 지도 오류가 나오는 경우도 포함한다.
 - 프론트가 어느 API에 연결됐는지 모른다. `ROUTEPICK_API`를 직접 바꾼 적이 있다면 로컬 주소인지 먼저 확인한다.
 
@@ -130,6 +131,159 @@ ORDER BY table_name, column_id;
 **Backend/sts/RoutePlanner.sql은 그대로 실행하지 않는다.** 원문은 처음에 기존 테이블과 시퀀스를 삭제하므로 파일 전체를 주석으로 바꿔 보존한다. 예전 복제본에는 주석 처리하지 않은 원문이 남아 있을 수 있다. 주석을 풀어서 실행하지도 않는다. 자세한 내용은 [구형 SQL 안내](legacy-routeplanner-sql.md)에 있다. TOKEN의 user_id·MEMBER 참조도 현재 엔티티의 memberid·TRAVEL_USER와 다르다. 먼저 별도 개발 스키마에서 매핑과 마이그레이션을 검토한다. 특히 TOKEN.TOKEN이 기존 255자라면 토큰 식별자 추가 후 긴 이메일에서 저장이 실패할 수 있다. 엔티티는 2000자로 지정했다.
 
 Oracle 연결은 이번 기본 구성에 포함되지 않는다. 향후 Docker에서 Windows Oracle을 연결하려면 [Docker Desktop 호스트 연결 방식](https://docs.docker.com/desktop/features/networking/networking-how-tos/)을 참고한다. API 컨테이너 내부의 localhost는 자기 자신이다. 별도 Compose 설정에서 호스트 도달 경로, Oracle JDBC 드라이버, 별도 개발 계정, 스키마 검증 정책을 준비해야 한다. 현재 dev/api.sh는 H2를 직접 지정하므로 환경변수 하나만 바꿔서는 전환되지 않는다. 두 개발자가 같은 Oracle을 공유하려고 인터넷에 DB 포트를 개방하지 않는다.
+
+### Docker 없이 켜기
+
+Java를 자주 고치거나 디버깅할 때 쓴다. 화면은 5183, Spring은 8190을 쓰므로 Docker 예제 5173과 겹치지 않는다. 아래 명령은 코드와 대조하고 문법만 확인했다. 이 순서대로 실행한 기록은 아직 없다.
+
+```text
+브라우저 → 화면 5183(Vite) → Spring 8190 → 파일 H2
+                                   └→ Python 8000 (최적화, 설문, 주변 맛집에만)
+```
+
+| 준비물 | 버전 |
+|---|---|
+| JDK | 17 |
+| Node.js | 20.19 이상 20.x 또는 22.12 이상 |
+| Gradle, Oracle, API 키 | 필요 없다. Gradle은 저장소의 Wrapper가 내려받는다 |
+
+DB와 가상 환경은 저장소 옆의 `routepick-local` 폴더에 둔다. **Docker의 H2, 이 폴더의 H2, 상대 PC의 H2는 모두 다른 DB다.** 한쪽에서 만든 계정과 일정은 다른 쪽에 보이지 않는다.
+
+먼저 버전과 포트를 확인한다. 마지막 명령에 아무것도 나오지 않아야 한다. 무언가 나오면 원래 켠 곳에서 종료한다.
+
+```powershell
+java -version
+node --version
+Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+  Where-Object LocalPort -in 5183, 8190 |
+  Select-Object LocalAddress, LocalPort, OwningProcess
+```
+
+#### 터미널 A: Spring
+
+**이 작업만 할 새 PowerShell 창**을 저장소 루트에서 연다. 첫 부분은 이 창에 남은 다른 DB와 키 설정을 비운다. Windows에 저장된 환경 변수와 파일은 바꾸지 않는다. `java -version`이 17이 아니면 먼저 이 창의 `JAVA_HOME`을 JDK 17 폴더로 지정한다.
+
+```powershell
+if (-not (Test-Path .\compose.yaml)) {
+  '중지: 저장소 루트로 이동한 뒤 다시 실행한다'
+} else {
+  $root = (Get-Location).Path
+  $local = Join-Path (Split-Path $root) 'routepick-local'
+  $localUrl = $local -replace '\\', '/'
+  New-Item -ItemType Directory -Force "$local\db" | Out-Null
+
+  Get-ChildItem Env: |
+    Where-Object Name -match '^(SPRING_|APP_|APPLICATION_|SERVER_|GOOGLE_|HASHIDS_|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$)' |
+    ForEach-Object { Remove-Item "Env:$($_.Name)" }
+
+  # 개인 설정 파일을 읽지 않고 아래 값만 쓴다
+  $env:SPRING_CONFIG_LOCATION = "optional:file:$localUrl/no-config/"
+  $env:SPRING_DATASOURCE_URL = "jdbc:h2:file:$localUrl/db/routepick;MODE=Oracle;WRITE_DELAY=0"
+  $env:SPRING_DATASOURCE_USERNAME = 'sa'
+  $env:SPRING_DATASOURCE_DRIVER_CLASS_NAME = 'org.h2.Driver'
+  $env:SPRING_JPA_HIBERNATE_DDL_AUTO = 'update'
+  $env:SERVER_ADDRESS = '127.0.0.1'
+  $env:SERVER_PORT = '8190'
+
+  # 로그인 서명 키. 이 블록을 실행할 때마다 새로 만든다
+  $bytes = New-Object byte[] 48
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($bytes)
+  $rng.Dispose()
+  $env:APPLICATION_SECURITY_JWT_SECRETKEY = [Convert]::ToBase64String($bytes)
+  $env:APPLICATION_SECURITY_JWT_EXPIRATION = '3600000'
+  $env:APPLICATION_SECURITY_JWT_REFRESHTOKEN_EXPIRATION = '86400000'
+
+  # 일정 번호를 주소로 바꾸는 값. 비밀값이 아니며 화면의 VITE_SALT와 같아야 한다
+  $env:HASHIDS_SALT = 'routepick-demo'
+  $env:HASHIDS_MINLENGTH = '8'
+
+  # 외부로 요청이 나가지 않게 서버가 없는 주소를 넣는다
+  $env:GOOGLE_MAPS_APIKEY = 'offline'
+  $env:GOOGLE_PLACES_APIKEY = 'offline'
+  $env:APP_EXTERNAL_GOOGLE_PLACESBASEURL = 'http://127.0.0.1:9'
+  $env:APP_EXTERNAL_GOOGLE_ROUTESBASEURL = 'http://127.0.0.1:9'
+  $env:APP_AIGENERATION_BASEURL = 'http://127.0.0.1:9'
+  $env:APP_CORS_ALLOWED_ORIGINS = 'http://127.0.0.1:5183,http://localhost:5183'
+
+  Set-Location "$root\Backend\sts\SmartRoutePlanner"
+  .\gradlew.bat --no-daemon -PdockerH2 bootRun
+}
+```
+
+`-PdockerH2`는 실행에 H2를 포함하라는 옵션이다. 이름과 달리 Docker를 켜지 않는다. 로그에서 DB 주소가 `jdbc:h2:file:`로 시작하고 `Started SmartRoutePlannerApplication`이 나오는지 본다. 다른 DB면 바로 Ctrl+C로 멈춘다. 켜져 있는 동안 Gradle 진행률이 100%가 되지 않는 것은 정상이다.
+
+로그인, 일정 주소, Google 설정은 코드에 기본값이 없다. 하나라도 빠지면 Spring이 켜지지 않는다.
+
+#### 터미널 B: 화면
+
+새 창을 저장소 루트에서 연다. `npm ci`는 기존 `node_modules`를 지우고 다시 설치하므로 폴더가 없을 때만 실행한다.
+
+```powershell
+Set-Location .\Frontend\trip
+if (Test-Path .\node_modules) { '이미 설치됨' } else { npm.cmd ci --no-fund --no-audit }
+$env:ROUTEPICK_API = 'http://127.0.0.1:8190'
+$env:VITE_SALT = 'routepick-demo'
+Remove-Item Env:VITE_GOOGLE_MAPS_API_KEY -ErrorAction SilentlyContinue
+npm.cmd run dev -- --mode docker --host 127.0.0.1 --port 5183 --strictPort
+```
+
+`http://127.0.0.1:5183`을 연다. 화면이 `/sts`로 보낸 요청을 Vite가 `ROUTEPICK_API`에 적힌 8190으로 넘긴다. `--mode docker`는 예제 화면을 켜는 Vite 모드 이름이며 Docker와 관계없다. 가입하고 로그인한 뒤 [직접 일정 만들기](#직접-일정-만들기)의 1~5번을 5183에서 진행한다.
+
+끌 때는 B, A 순서로 Ctrl+C를 누른다. 다음에 켤 때 터미널 A의 블록을 다시 실행하면 로그인 서명 키가 바뀌므로 **기존 계정으로 다시 로그인**한다. 계정과 저장한 일정은 파일 H2에 남는다.
+
+#### Python이 필요한 기능
+
+| 기능 | Python | 외부 키 |
+|---|---|---|
+| 가입, 로그인, 직접 일정 만들기, 저장, 수정, 공유 | 필요 없음 | 필요 없음 |
+| 날짜와 순서 최적화 | 필요 | 필요 없음 |
+| 설문으로 일정 만들기 | 필요 | `GOOGLE_MAPS_API_KEY`, `GEMINI_API_KEY` |
+| 주변 맛집 | 필요 | `GOOGLE_MAPS_API_KEY` |
+
+Python을 켜지 않으면 `예제로 나누기`와 설문만 실패한다. 편집과 저장은 그대로 된다.
+
+Spring과 Python은 같은 내부 키를 가져야 한다. 외부에서 발급받는 키가 아니라 두 서버가 서로 확인하는 임의 값이다.
+
+| 상태 | 결과 |
+|---|---|
+| Python에 `INTERNAL_API_KEY`가 없음 | Python이 모든 요청을 503으로 거절 |
+| Spring의 `APP_AIGENERATION_INTERNALAPIKEY`가 없거나 다름 | Python이 401로 거절 |
+
+두 경우 모두 Spring은 켜져 있다. 화면의 최적화 요청은 502로, 설문 작업은 실패로 끝난다. 브라우저의 로그인 만료 401과는 다른 문제다. `AI_ALLOW_NO_KEY=true`는 키 검사를 끄는 옵션이므로 쓰지 않는다.
+
+최적화까지 확인하려면 Python 3.12 이상을 준비하고 8000번 포트가 비어 있는지 본다. 터미널 A의 Spring을 Ctrl+C로 끄고 **같은 창**에서 실행한다. 내부 키를 새로 만들어 두 서버에 함께 넘기며 파일에는 저장하지 않는다.
+
+```powershell
+if (-not $root -or -not $local) {
+  '중지: 터미널 A의 블록을 먼저 실행한 창에서 진행한다'
+} elseif (Get-NetTCPConnection -State Listen -LocalPort 8000 -ErrorAction SilentlyContinue) {
+  '중지: 8000번 포트를 다른 프로그램이 쓰고 있다'
+} else {
+  $python = "$local\venv\Scripts\python.exe"
+  if (-not (Test-Path $python)) { python -m venv "$local\venv" }
+  & $python -m pip install -r "$root\Backend\python\requirements.txt"
+
+  $bytes = New-Object byte[] 32
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($bytes)
+  $rng.Dispose()
+  $env:INTERNAL_API_KEY = [Convert]::ToBase64String($bytes)
+  $env:APP_AIGENERATION_INTERNALAPIKEY = $env:INTERNAL_API_KEY
+  $env:APP_AIGENERATION_BASEURL = 'http://127.0.0.1:8000'
+
+  # 외부 키와 개인 설정 파일 없이 켠다
+  Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_MAPS_API_KEY, Env:AI_ALLOW_NO_KEY, Env:AI_SERVER_HOST, Env:AI_SERVER_PORT -ErrorAction SilentlyContinue
+  $env:PYTHON_DOTENV_DISABLED = '1'
+  $env:PYTHONUTF8 = '1'
+  Start-Process -FilePath $python -ArgumentList '-B', 'server.py' -WorkingDirectory "$root\Backend\python"
+
+  Set-Location "$root\Backend\sts\SmartRoutePlanner"
+  .\gradlew.bat --no-daemon -PdockerH2 bootRun
+}
+```
+
+Python은 새 창에서 켜진다. 끌 때는 그 창에서 Ctrl+C를 누른다. 이 상태의 `예제로 나누기`는 실제 최적화 코드를 거치지만, 화면에는 예제라는 문구가 그대로 나온다. 키가 없으므로 설문과 주변 맛집은 시험하지 않는다. `dev/fixture.py`는 컨테이너 안의 경로를 쓰므로 Windows에서 직접 켜지 않는다.
 
 ### 반복 실행과 확인
 
@@ -171,7 +325,7 @@ API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스�
 
 - 포트 충돌이 나면 5173을 쓰는 프로그램을 원래 켠 곳에서 종료한다. 꼭 다른 포트가 필요하면 `ROUTEPICK_PORT`를 쓴다. Compose가 화면 포트와 Spring의 허용 주소를 함께 바꾼다. Docker 없이 켤 때는 `APP_CORS_ALLOWED_ORIGINS`에 실제 브라우저 주소를 적는다. 이 값은 기본 목록에 더하지 않고 전체를 대체하므로 쓸 주소를 쉼표로 모두 적는다. 5174는 실제 연동 전용으로 비워 둔다. 로그인이 풀리면 재로그인한다.
 - 같은 PC에서 두 작업 폴더를 동시에 띄울 때는 포트와 함께 `$env:COMPOSE_PROJECT_NAME = 'routepick-b'`도 바꾼다. 포트는 `ROUTEPICK_PORT`로 지정한다. 이후 ps, logs, down 모두 같은 터미널에서 실행한다.
-- 홈은 뜨는데 요청이 실패하면 먼저 ps와 smoke.py를 본다. 403 응답이 `Invalid CORS request`이면 브라우저 주소를 확인한다. smoke.py는 Origin을 보내지 않으므로 통과해도 이 문제를 찾지 못한다. 그 밖의 401은 로그인이 없거나 만료된 것이므로 다시 로그인한다. 403은 권한이 없는 것이다. 400은 요청의 기간·목적지·태그를 확인한다. 429라면 재시도를 멈추고 제한이 풀릴 때까지 기다린다. 502나 503은 api와 ai 상태부터 확인한다. 로그 공유 전 인증 정보, 주소, 요청 본문을 지운다.
+- 홈은 뜨는데 요청이 실패하면 먼저 ps와 smoke.py를 본다. 403 응답이 `Invalid CORS request`이면 브라우저 주소를 확인한다. smoke.py는 Origin을 함께 보낸다. 가입, 설문, 최적화는 `127.0.0.1`, 주변 맛집은 `localhost` 주소를 쓰므로 둘 중 하나라도 허용 목록에서 빠지면 실패한다. 그 밖의 주소와 실제 브라우저의 동작은 검사하지 않는다. 그 밖의 401은 로그인이 없거나 만료된 것이므로 다시 로그인한다. 403은 권한이 없는 것이다. 400은 요청의 기간·목적지·태그를 확인한다. 429라면 재시도를 멈추고 제한이 풀릴 때까지 기다린다. 502나 503은 api와 ai 상태부터 확인한다. 로그 공유 전 인증 정보, 주소, 요청 본문을 지운다.
 
 ## Git으로 둘이 작업하기
 
