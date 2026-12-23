@@ -3,7 +3,9 @@ package com.example.project.route.service;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.example.project.place.domain.Place;
@@ -32,8 +34,35 @@ public class RouteCommandService {
     private final PlaceResolver placeResolver;
 
     public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId) {
+        return create(dto, loginUserId, null);
+    }
+
+    /**
+     * 같은 사용자가 같은 키와 내용으로 다시 부르면 처음 만든 일정의 ID를 돌려줍니다. 키가 null이면 매번 새로 만듭니다.
+     * <p>
+     * 동시에 들어온 요청은 먼저 조회해도 서로 보이지 않으므로 유니크 제약(uk_route_save_key)이 하나만 남깁니다.
+     * 진 쪽의 트랜잭션은 이미 롤백되었고, 다시 찾는 조회는 새 트랜잭션에서 돕니다.
+     * 찾지 못하면 다른 제약 위반이므로 원래 예외를 그대로 던집니다.
+     */
+    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return createRoute(dto, loginUserId);
+        }
+        RouteSaveKey saveKey = RouteSaveKey.of(idempotencyKey, loginUserId, dto);
+        Optional<Long> saved = routeService.findSaved(saveKey);
+        if (saved.isPresent()) {
+            return saved.get();
+        }
+        try {
+            return create(dto, loginUserId, saveKey);
+        } catch (DataIntegrityViolationException e) {
+            return routeService.findSaved(saveKey).orElseThrow(() -> e);
+        }
+    }
+
+    private Long create(RouteCreateRequestDto dto, Integer loginUserId, RouteSaveKey saveKey) {
         Map<String, Place> places = placeResolver.resolveAll(placeIdsOf(dto));
-        return routeService.createRoute(dto, loginUserId, places);
+        return routeService.createRoute(dto, loginUserId, places, saveKey);
     }
 
     public void updateRoute(Long routeId, RouteCreateRequestDto dto, Integer loginUserId) {

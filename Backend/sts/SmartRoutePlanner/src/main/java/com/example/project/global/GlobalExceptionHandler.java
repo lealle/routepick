@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.example.project.global.exception.CustomException;
 import com.example.project.global.exception.ExternalApiUnavailableException;
+import com.example.project.global.exception.RouteSaveKeyReusedException;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -130,6 +131,19 @@ public class GlobalExceptionHandler {
                 .success(false)
                 .message("저장할 수 없는 값이거나 이미 저장된 데이터와 충돌합니다. 확인 후 다시 시도해 주세요.")
                 .code("DATA_CONFLICT")
+                .build();
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    /** 이미 저장에 쓴 Idempotency-Key로 다른 내용을 보냄 → 409. 기존 일정의 ID는 알려 주지 않습니다. */
+    @ExceptionHandler(RouteSaveKeyReusedException.class)
+    public ResponseEntity<ErrorResponse> handleSaveKeyReused(RouteSaveKeyReusedException e) {
+
+        ErrorResponse response = ErrorResponse.builder()
+                .success(false)
+                .message(e.getMessage())
+                .code("SAVE_KEY_REUSED")
                 .build();
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
