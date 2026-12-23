@@ -55,7 +55,12 @@ export const AuthProvider = ({ children }) => {
     return true;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const token = localStorage.getItem('access_token');
+    // 서버의 로그인도 끝낸다. 답이 늦거나 실패해도 이 브라우저의 로그인은 기다리지 않고 지운다.
+    const notified = token && fetch('/sts/api/v1/auth/logout', {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true, signal: AbortSignal.timeout(3000),
+    }).catch(() => {});
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
 
@@ -64,6 +69,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
 
     setIsLoggedIn(false);
+    await notified; // 페이지를 옮기면 보내던 요청이 끊길 수 있다
     window.location.href = '/';
   };
 
