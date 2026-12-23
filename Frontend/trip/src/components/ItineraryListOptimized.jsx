@@ -36,7 +36,7 @@ const ItineraryListOptimized = ({
         >
           {dayPlaces.length === 0 && (
              <div className="day-empty">
-               {pending ? "여기로 끌어 놓기" : "장소를 추가해주세요"}
+               {!inEditor ? "정해진 장소가 없어요" : pending ? "여기로 끌어 놓기" : "장소를 추가해주세요"}
              </div>
           )}
 

@@ -6,10 +6,10 @@ import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
-import { calendarDay, dayCountOf, daySpan, fromDays, googlePlaceIdOf, hasPlace, localDate, moveInMergedList, movePlace, toDays } from '../lib/itinerary';
+import { calendarDay, dayCountOf, daySpan, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
-import { warnBeforeLeave } from '../lib/leaveGuard';
+import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
 import { notify } from '../lib/notify';
 import api from './Login/axiosConfig';
 import { protectDraft } from './Login/authInterceptor';
@@ -20,6 +20,8 @@ import HandleMapIdle from '../components/HandleMapIdle';
 import NearbySearch from '../components/SearchPlaceButton';
 import PlacePin from '../components/PlacePin';
 import TabButton from '../components/TabButton';
+import TripInfoForm from '../components/TripInfoForm';
+import { useAuth } from './Login/AuthContext';
 import SearchResultItem from '../components/SearchResultItem';
 
 import ItineraryListNormal from '../components/ItineraryListNormal';
@@ -133,6 +135,8 @@ const PlanComparison = ({ before, after, calendar, period, demo, onRestore, onCl
     </dialog>
   );
 };
+
+const MAX_TRIP_DAYS = 5; // 새 일정 달력(OwnCalendar)과 같은 한도
 
 const MapPage = ({
   scheduleData,
@@ -275,23 +279,28 @@ const MapPage = ({
   ============================================================ */
   // 한 장소 행이 달력 전체보다 넓어도 포인터 아래 날짜 한 곳만 드롭을 받는다.
   const [dropDay, setDropDay] = useState(null);
-  const toggleLock = id => setLockedIds(prev => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
+  const toggleLock = id => setLockedIds(prev => (prev.has(id) ? unlockDay(prev, id) : lockDay(prev, id, 'pinned')));
+  // 날짜를 직접 고른 장소는 나눌 때 그 날짜에 남긴다. 다시 끌어 옮기는 것은 막지 않고, 옮긴 날짜를 따른다.
+  const keepDay = (place) => {
+    const id = place.id ?? googlePlaceIdOf(place);
+    if (dayCount > 1) setLockedIds(prev => lockDay(prev, id, 'chosen'));
+  };
   const commitMove = next => {
     if (lockedIds.size && DAY_KEYS.some(day => itineraryByDay[day]?.some(
-      p => lockedIds.has(p.id) && !next[day]?.includes(p)))) {
+      p => lockedIds.get(p.id) === 'pinned' && !next[day]?.includes(p)))) {
       notify('날짜가 고정된 장소가 있어요. 날짜별 목록에서 핀을 해제한 뒤 옮겨주세요.', 'warning');
-      return;
+      return false;
     }
     setItineraryByDay(next);
+    return true;
+  };
+  const moveToDay = (source, day, index) => {
+    const place = itineraryByDay[source.day]?.[source.index];
+    if (place && commitMove(movePlace(itineraryByDay, source, { day, index })) && source.day !== day) keepDay(place);
   };
   const assignDay = (source, day) => {
     if (source.day === day || !DAY_KEYS.includes(day)) return;
-    commitMove(movePlace(itineraryByDay, source, { day, index: itineraryByDay[day].length }));
+    moveToDay(source, day, itineraryByDay[day].length);
   };
   const handleOnDragEnd = (result) => {
     setDropDay(null);
@@ -345,8 +354,7 @@ const MapPage = ({
     }
 
     // 날짜별 목록 안에서 놓은 위치를 유지한다.
-    commitMove(movePlace(itineraryByDay,
-      { day: sourceId, index: source.index }, { day: destId, index: destination.index }));
+    moveToDay({ day: sourceId, index: source.index }, destId, destination.index);
   };
 
   // 일정 데이터 로깅
@@ -398,21 +406,27 @@ const MapPage = ({
       notify("예제 모드에서는 예제 장소만 추가할 수 있습니다.", 'warning');
       return false;
     }
-    return addToItinerary(place, addDay);
+    const added = addToItinerary(place, addDay);
+    if (added && addDay !== 'day0') keepDay(place);
+    return added;
   };
 
   // 화면에 있는 날은 모두 포함하고, 선택하거나 조회한 기간이 더 길면 그 기간에 맞춘다.
-  const plannedDays = routeId ? daySpan(startDate, endDate) : (scheduleData?.diffDays ?? -1) + 1;
+  // 이 화면에서 고친 제목과 날짜. 저장된 값이나 처음 고른 기간보다 먼저 쓴다.
+  const [trip, setTrip] = useState(null);
+  const plannedDays = trip ? daySpan(trip.startDate, trip.endDate)
+    : routeId ? daySpan(startDate, endDate) : (scheduleData?.diffDays ?? -1) + 1;
   const dayCount = dayCountOf(itineraryByDay, plannedDays);
 
   // 날짜를 고르지 않은 새 일정은 오늘부터 시작한다.
   const today = new Date();
   const lastDay = new Date(today);
   lastDay.setDate(today.getDate() + dayCount - 1);
-  const schedule = scheduleData || { startDate: localDate(today), endDate: localDate(lastDay) };
+  const schedule = trip ?? (routeId ? { startDate, endDate } : scheduleData) ?? { startDate: localDate(today), endDate: localDate(lastDay) };
+  const tripTitle = trip?.title ?? (routeId ? title : '');
   const DAY_KEYS = Array.from({ length: dayCount }, (_, i) => `day${i + 1}`);
   const addDay = dayCount === 1 ? 'day1' : DAY_KEYS.includes(targetDay) ? targetDay : 'day0';
-  const firstDate = routeId ? startDate : schedule.startDate;
+  const firstDate = schedule.startDate;
   const calendar = DAY_KEYS.map((_, index) => calendarDay(firstDate, index));
   const period = calendar[0] && (dayCount === 1
     ? calendar[0].stamp
@@ -432,9 +446,9 @@ const MapPage = ({
   useEffect(() => {
     currentRoute?.places.flat().forEach((place) => storedPlaces.current.add(place.googlePlaceId));
   }, [currentRoute]);
-  // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소. 핀과 보기 방식은 저장하지 않으므로 뺀다.
-  const contentOf = (itinerary) => JSON.stringify([itinerary.day0 ?? [], ...toDays(itinerary, dayCount)]
-    .map((places) => places.map((place) => googlePlaceIdOf(place) ?? place.id)));
+  // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소, 고친 제목과 날짜. 핀과 보기 방식은 저장하지 않으므로 뺀다.
+  const contentOf = (itinerary, info) => JSON.stringify([info, ...[itinerary.day0 ?? [], ...toDays(itinerary, dayCount)]
+    .map((places) => places.map((place) => googlePlaceIdOf(place) ?? place.id))]);
   const [savedContent, setSavedContent] = useState(null); // 이 화면에서 마지막으로 저장한 내용
   const submitRoute = async (send) => {
     if (saving.current || pending) return;
@@ -454,7 +468,7 @@ const MapPage = ({
         return;
       }
       // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
-      if (await send()) setSavedContent(contentOf(itineraryByDay));
+      if (await send()) setSavedContent(contentOf(itineraryByDay, trip));
       else storedPlaces.current.clear();
     } finally {
       saving.current = false;
@@ -470,11 +484,11 @@ const MapPage = ({
       notify("장소를 한 곳 이상 추가한 뒤 저장해주세요.", 'warning');
       return;
     }
-    const tripTitle = prompt("여행 제목을 입력해주세요!", draftTitle.current);
-    if (!tripTitle) return;
-    draftTitle.current = tripTitle;
+    const newTitle = tripTitle || prompt("여행 제목을 입력해주세요!", draftTitle.current);
+    if (!newTitle) return;
+    draftTitle.current = newTitle;
     submitRoute(() => handleCreateRoute({
-      title: tripTitle,
+      title: newTitle,
       startDate: schedule.startDate,
       endDate: schedule.endDate,
       schedule: toDays(itineraryByDay, dayCount)
@@ -488,10 +502,11 @@ const MapPage = ({
     }
   }, [routeId]);
 
-  // 2. 수정 완료 버튼 클릭 시. 제목과 기간은 조회한 값을 유지한다.
+  // 2. 수정 완료 버튼 클릭 시. 제목과 기간은 고치지 않았으면 조회한 값을 유지한다.
   const onUpdateClick = () => {
     if (!canEdit()) return;
-    submitRoute(() => handleUpdateRoute(routeId, { title, startDate, endDate, schedule: toDays(itineraryByDay, dayCount) }));
+    submitRoute(() => handleUpdateRoute(routeId, {
+      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount) }));
   };
 
   // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
@@ -505,7 +520,7 @@ const MapPage = ({
   // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다.
   const isReady = !routeId || (loadedRouteId === routeId && review !== null);
   const unsaved = isReady
-    && contentOf(itineraryByDay) !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}));
+    && contentOf(itineraryByDay, trip) !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, null));
   useEffect(() => (unsaved ? warnBeforeLeave(window) : undefined), [unsaved]);
   // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
   const reviewing = isReady && !pending && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
@@ -527,6 +542,18 @@ const MapPage = ({
     setIsOptimized(before.isOptimized);
     setReview(before.source ? { source: before.source, itinerary: before.itinerary } : null);
   };
+  const [editingTrip, setEditingTrip] = useState(false);
+  const applyTrip = (info, days) => {
+    setTrip(info);
+    setEditingTrip(false);
+    if (days === dayCount) return;
+    // 줄어든 날은 비어 있을 때만 여기까지 온다. 확인한 일정이었으면 확인한 상태를 유지한다.
+    const next = { ...(pending && { day0: unassigned }), ...fromDays(toDays(itineraryByDay, days)) };
+    setItineraryByDay(next);
+    if (reviewing) setReview({ source: review.source, itinerary: next });
+  };
+  const save = () => (routeId ? onUpdateClick() : onSaveClick());
+  const { isLoggedIn } = useAuth();
   const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
   // 단계가 바뀌면 같은 자리의 버튼 동작도 바뀐다. 더블클릭의 두 번째 클릭은 무시한다.
   const firstClick = (run) => (event) => { if (!(event?.detail > 1)) run(); };
@@ -557,7 +584,7 @@ const MapPage = ({
       return `확인한 뒤 일정이 바뀌었습니다. ${demo ? "다시 나누거나" : "다시 최적화하거나"} 현재 순서를 유지해 확인해주세요.`;
     }
     if (!reviewing) {
-      return demo ? "예제 규칙으로 날짜만 나눕니다. 실제 경로 계산이 아닙니다." : "최적화하거나 현재 순서를 유지한 뒤 저장할 수 있습니다.";
+      return demo ? "예제 규칙으로 날짜만 나눕니다. 실제 경로 계산이 아닙니다." : "최적화하면 동선을 줄여 날짜를 나눕니다. 지금 순서 그대로 저장해도 됩니다.";
     }
     if (saveKeyReused) {
       return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
@@ -603,7 +630,8 @@ const MapPage = ({
           <DragDropContext onDragEnd={handleOnDragEnd}>
           <div className="sidebar rp-planner">
             <div className="sidebar-tabs" ref={sidebarTabs}>
-              <span className="rp-brand">RoutePick</span>
+              <Link to="/" className="rp-brand" title="홈으로 가기"
+                onClick={(event) => { if (unsaved && !confirmLeave(window)) event.preventDefault(); }}>RoutePick</Link>
               <TabButton isActive={activeTab === "search"} onClick={() => setActiveTab("search")}>
                 장소 찾기
               </TabButton>
@@ -623,6 +651,9 @@ const MapPage = ({
                     )}
                   </span>
                   {period && <span className="rp-period">{period}</span>}
+                  {!editingTrip && (
+                    <button type="button" className="rp-trip-edit" disabled={isBusy} onClick={() => setEditingTrip(true)}>제목·날짜 수정</button>
+                  )}
                   {activeTab === 'itinerary' && totalItineraryCount > 0 && (
                     <button type="button" className="rp-photo-switch" role="switch"
                       aria-label="일정에 장소 사진 표시" aria-checked={showPhotos}
@@ -632,6 +663,12 @@ const MapPage = ({
                     </button>
                   )}
                 </div>
+                {tripTitle && !editingTrip && <p className="rp-trip-title">{tripTitle}</p>}
+                {editingTrip && (
+                  <TripInfoForm info={{ title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate }}
+                    titleRequired={Boolean(routeId)} usedDays={DAY_KEYS.findLastIndex((key) => itineraryByDay[key]?.length) + 1}
+                    maxDays={Math.max(MAX_TRIP_DAYS, dayCount)} onApply={applyTrip} onCancel={() => setEditingTrip(false)} />
+                )}
                 {dayCount > 1 && (
                   <div className="rp-day-options">
                     {DAY_KEYS.map((key, i) => {
@@ -744,9 +781,16 @@ const MapPage = ({
 
                 {!notice && (
                   <div className="rp-actions">
+                    {!isLoggedIn && (
+                      <p className="rp-login-tip">
+                        저장하려면 로그인이 필요해요. <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>하고 돌아오면 이어서 저장할 수 있어요.
+                      </p>
+                    )}
                     {dayCount > 1 && totalItineraryCount > unassigned.length && !showMerged && (
                       <p className="rp-pin-guide" role="status">
-                        {lockedIds.size ? `날짜 고정 ${lockedIds.size}곳 · 나머지 장소만 날짜를 바꿔요.` : '핀을 누르면 장소의 날짜가 고정돼요.'}
+                        {!lockedIds.size ? '핀을 누르면 장소의 날짜가 고정돼요.'
+                          : lockedIds.size >= totalItineraryCount ? '모든 장소의 날짜를 직접 골랐어요. 나누면 날짜는 그대로 두고 순서만 바꿔요. 핀을 누르면 고정이 풀려요.'
+                          : `날짜 고정 ${lockedIds.size}곳 · 나머지 장소만 날짜를 바꿔요.`}
                       </p>
                     )}
                     <div className="save-dropdown-wrapper">
@@ -771,6 +815,19 @@ const MapPage = ({
                         </div>
                       )}
                     </div>
+                    {!reviewing && (
+                      <>
+                        <button type="button" className="rp-save" disabled={isBusy || pending}
+                          aria-describedby={pending ? 'rp-save-reason' : undefined} onClick={firstClick(save)}>
+                          {routeId ? "수정하기" : "일정 저장하기"}
+                        </button>
+                        {pending && (
+                          <p className="rp-save-reason" id="rp-save-reason">
+                            날짜를 정하지 않은 장소 {unassigned.length}곳을 날짜로 옮기거나 위 버튼으로 나누면 저장할 수 있어요.
+                          </p>
+                        )}
+                      </>
+                    )}
                     {reviewing && saveKeyReused && (
                       <button type="button" className="rp-secondary" disabled={isBusy}
                         onClick={firstClick(() => onSaveClick(true))}>새 일정으로 저장</button>

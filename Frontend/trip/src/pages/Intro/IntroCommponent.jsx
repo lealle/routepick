@@ -13,14 +13,12 @@ import '../../resources/css/IntroPage.css';
 import { FaSearch } from "react-icons/fa";
 
 // 이미지 리소스
-import MapImage from '../../resources/img/map.png';
-import PhoneTapImage from '../../resources/img/Intro1.png';
-import HotelRoomsPreview from '../../resources/img/Intro2.png';
-import FatiguePerson from '../../resources/img/Intro3.png';
-import SolutionBackground from '../../resources/img/Intro4.png';
-import HowToMapIcon from '../../resources/img/Intro5.png';
-import RoadMapInfographic from '../../resources/img/Intro6.png';
-import LoginV2Users from '../../resources/img/Intro7.png';
+import PhoneTapImage from '../../resources/img/Intro1.webp';
+import HotelRoomsPreview from '../../resources/img/Intro2.webp';
+import FatiguePerson from '../../resources/img/Intro3.webp';
+import HowToMapIcon from '../../resources/img/Intro5.webp';
+import RoadMapInfographic from '../../resources/img/roadmap.svg';
+import LoginV2Users from '../../resources/img/Intro7.webp';
 import RoutePick from '../../resources/img/RoutePick.png';
 
 
@@ -125,7 +123,7 @@ function IntroCommponent() {
         <section className="section-base experience-section">
           <div className="experience-grid">
             <div className="experience-card">
-              <img src={HowToMapIcon} className="how-to-map-icon" />
+              <img src={HowToMapIcon} className="how-to-map-icon" alt="지도에 표시된 여행지" />
             </div>
             <div className="experience-card">
               <h3>여행 준비, 이렇게 편할 수 있어요.</h3><br />
@@ -147,10 +145,10 @@ function IntroCommponent() {
               </p>
             </div>
             <div className="experience-card">
-              <img src={RoadMapInfographic} className="roadmap-infographic" />
+              <img src={RoadMapInfographic} className="roadmap-infographic" alt="숙소, 관광지, 맛집, 카페를 차례로 잇는 여행 동선" />
             </div>
             <div className="experience-card">
-              <img src={LoginV2Users} className="how-to-map-icon" />
+              <img src={LoginV2Users} className="how-to-map-icon" alt="" />
             </div>
             <div className="experience-card">
               <h3>근처에 뭐 있지?</h3>
@@ -175,11 +173,11 @@ function IntroCommponent() {
             </div>
 
             <div className="experience-card">
-              <img src={PhoneTapImage} className="phone-tap-image" />
+              <img src={PhoneTapImage} className="phone-tap-image" alt="" />
             </div>
 
             <div className="experience-card">
-              <img src={HotelRoomsPreview} className="hotel-thumbnails-image" />
+              <img src={HotelRoomsPreview} className="hotel-thumbnails-image" alt="" />
             </div>
 
             <div className="experience-card">
@@ -199,7 +197,7 @@ function IntroCommponent() {
             </div>
 
             <div className="experience-card">
-              <img src={FatiguePerson} className="fatigue-person-image" />
+              <img src={FatiguePerson} className="fatigue-person-image" alt="" />
             </div>
           </div>
 

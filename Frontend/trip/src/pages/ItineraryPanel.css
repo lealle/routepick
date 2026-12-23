@@ -334,7 +334,104 @@
 }
 
 /* 데스크톱에서만 날짜를 한 줄 달력으로, 장소를 연결된 목록으로 표시한다. */
-.rp-planner :is(.rp-photo-switch, .rp-target-label, .rp-brand, .rp-single, .rp-period, .rp-calendar-number, .rp-weekday,
+.rp-planner .rp-brand {
+  margin-right: auto;
+  align-self: center;
+  font: italic 900 16px/1 Arial, sans-serif;
+  letter-spacing: -1px;
+  color: var(--rp-blue);
+  text-decoration: none;
+}
+
+.rp-planner .rp-save {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid var(--rp-blue);
+  border-radius: 10px;
+  background: white;
+  color: var(--rp-blue);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rp-planner .rp-save:disabled {
+  border-color: var(--rp-line);
+  color: #59697c;
+  cursor: not-allowed;
+}
+
+.rp-planner :is(.rp-save-reason, .rp-login-tip) {
+  margin: 8px 0;
+  color: var(--rp-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rp-planner .rp-trip-edit {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--rp-blue);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rp-planner .rp-trip-title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.rp-planner .rp-trip-form {
+  display: grid;
+  gap: 10px;
+  margin-block: 10px 14px;
+  font-size: 13px;
+}
+
+.rp-planner .rp-trip-form p {
+  margin: 0;
+  color: #b3261e;
+}
+
+.rp-planner .rp-trip-form input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--rp-line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.rp-planner :is(.rp-trip-dates, .rp-trip-buttons) {
+  display: flex;
+  gap: 8px;
+}
+
+.rp-planner .rp-trip-dates label {
+  flex: 1;
+  min-width: 0;
+}
+
+.rp-planner .rp-trip-buttons button {
+  padding: 8px 16px;
+  border: 1px solid var(--rp-line);
+  border-radius: 8px;
+  background: white;
+}
+
+.rp-planner .rp-trip-buttons button[type="submit"] {
+  border-color: var(--rp-blue);
+  background: var(--rp-blue);
+  color: white;
+}
+
+.rp-planner :is(.rp-photo-switch, .rp-target-label, .rp-period, .rp-calendar-number, .rp-weekday,
                 .rp-stop-title, .rp-count, .rp-review-label) {
   display: none;
 }

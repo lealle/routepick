@@ -7,6 +7,7 @@ import OwnCalendar from "./../survey/OwnCalendar";
 import { Link, useNavigate } from "react-router-dom";
 import useRouteLogic from "./../Route/useRouteLogic";
 import PlacePhoto from "../../components/PlacePhoto";
+import { loginPath } from '../../lib/loginReturn.js';
 import { notify } from '../../lib/notify';
 import RoutePick from "./../../../src/resources/img/RoutePick.png";
 
@@ -167,7 +168,7 @@ const toggleLike = (id) => {
         <div className="history-notice" role="alert">
           <strong>내 일정을 불러오지 못했습니다.</strong>
           <p>{listLoad.failure.message}</p>
-          {listLoad.failure.kind === "login" && <Link to="/login" className="btn btn-primary">로그인</Link>}
+          {listLoad.failure.kind === "login" && <Link to={loginPath(window.location)} className="btn btn-primary">로그인</Link>}
           {listLoad.failure.canRetry && (
             <button type="button" className="btn btn-primary" onClick={handleGetMyRoutes}>다시 시도</button>
           )}

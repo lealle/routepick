@@ -75,3 +75,19 @@ test('접근 토큰이 없으면 서버를 부르지 않고 저장소만 지운�
   await page.done;
   assertLoggedOut(page);
 });
+
+test('새 탭에서 로그인하면 비로그인이던 탭도 로그인되고, 이미 로그인한 탭의 계정은 바꾸지 않는다', () => {
+  const effect = source.slice(source.indexOf('  useEffect(() => {\n    const adopt'), source.indexOf('  // 성공 여부를 돌려준다'));
+  for (const [before, after] of [[null, 9], [{ memberId: 7 }, 7]]) {
+    const tab = { user: before, active: Boolean(before) };
+    vm.runInNewContext(effect, {
+      useEffect: (run) => run(), localStorage: { getItem: () => '{"memberId":9}' },
+      window: { addEventListener: (type, run) => { tab[type] = run; }, removeEventListener() {} },
+      setUser: (next) => { tab.user = next(tab.user); }, setIsLoggedIn: (active) => { tab.active = active; },
+    });
+    tab.storage({ key: 'access_token', newValue: null });
+    assert.equal(tab.active, Boolean(before)); // 다른 탭의 로그아웃은 여기서 다루지 않는다
+    tab.storage({ key: 'access_token', newValue: 'fixture' });
+    assert.deepEqual([tab.user.memberId, tab.active], [after, true]);
+  }
+});

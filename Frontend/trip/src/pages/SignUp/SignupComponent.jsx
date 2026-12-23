@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../Login/AuthContext";
+import { returnPath, withReturn } from '../../lib/loginReturn.js';
 import { notify } from '../../lib/notify';
 import '../../resources/css/SignupPage.css';
 
@@ -18,11 +19,11 @@ const SignupComponent = () => {
 
   const navigate = useNavigate();
   const { startSession } = useAuth();
+  const destination = returnPath(window.location?.search); // 가입하기 전에 보던 화면. 없으면 홈
 
   const [formData, setFormData] = useState({
     email: '',
     nickname: '',
-    gender: '',
     password: '',
     confirmPassword: '',
   });
@@ -69,7 +70,6 @@ const SignupComponent = () => {
         email: formData.email,
         password: formData.password,
         nickname: formData.nickname,
-        gender: formData.gender, // 예: "MALE" or "FEMALE"
     };
 
     try {
@@ -85,14 +85,15 @@ const SignupComponent = () => {
         if (response.ok) {
             try {
                 if (startSession(await response.json())) {
-                    navigate('/', { replace: true, state: { welcome: formData.nickname } });
+                    if (destination !== '/') notify(`${formData.nickname}님, 환영해요! 하던 일을 이어서 할 수 있어요.`, 'success');
+                    navigate(destination, { replace: true, state: { welcome: formData.nickname } });
                     return;
                 }
             } catch {
                 // 가입은 성공했지만 응답을 읽거나 세션을 저장하지 못한 경우
             }
             notify("가입은 완료됐어요. 자동 로그인에 실패해 직접 로그인해주세요.", 'warning');
-            navigate('/login', { replace: true });
+            navigate(withReturn('/login', destination), { replace: true });
         } else {
             // 서버에서 에러 응답이 온 경우
             const errorData = await response.json(); // 백엔드 에러 메시지 확인
@@ -156,22 +157,6 @@ const SignupComponent = () => {
             />
           </div>
 
-          {/* 5. 성별 */}
-          <div className="input-group">
-            <label htmlFor="gender">성별</label>
-            <select 
-              id="gender" 
-              className="login-input" 
-              value={formData.gender} 
-              onChange={handleChange} 
-              required
-            >
-              <option value="" disabled>선택</option>
-              <option value="M">남성</option>
-              <option value="F">여성</option>
-            </select>
-          </div>
-          
           {/* 6. 비밀번호 */}
           <div className="input-group">
             <label htmlFor="password">비밀번호</label>

@@ -1,5 +1,8 @@
 const QUESTION = '저장하지 않은 내용이 있습니다. 이 화면을 나가면 사라집니다. 나갈까요?';
 
+/** 화면 안의 링크로 나가기 전에 묻습니다. 남기로 하면 false. */
+export const confirmLeave = (view) => view.confirm(QUESTION);
+
 let onHistoryMove = null; // 지금 되묻는 중인 화면의 처리기
 
 /**
@@ -13,7 +16,7 @@ export function watchHistory(view) {
 /**
  * 새로고침·탭 닫기와 브라우저 뒤로·앞으로 가기를 되묻습니다. 돌려받은 함수를 부르면 그만둡니다.
  * useBlocker는 데이터 라우터에서만 되므로, watchHistory로 BrowserRouter보다 먼저 popstate를 받아 취소한 이동을 되돌립니다.
- * 화면 안의 링크(navigate, Link)는 막지 않습니다. 편집 화면에는 같은 탭으로 나가는 링크가 없습니다.
+ * 화면 안의 링크(navigate, Link)는 막지 않습니다. 같은 탭으로 나가는 링크는 누를 때 confirmLeave로 직접 묻습니다.
  */
 export function warnBeforeLeave(view) {
   const onUnload = (event) => {

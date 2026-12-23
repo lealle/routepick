@@ -78,3 +78,23 @@ for (const [name, error, message] of [FAILURES[1], FAILURES[2], FAILURES[4]]) {
     }
   });
 }
+
+test("'수정하기'는 작성자에게만 보이고, 누구나 홈으로 갈 수 있다", async () => {
+  for (const [user, own] of [[{ memberId: 7 }, true], [{ memberId: 8 }, false], [null, false]]) {
+    const ui = await openScreen('mapdetail.jsx', {
+      params: { id: 'hash-55' }, api: { get: () => savedRoute([[1]]) }, user, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' },
+    });
+    await ui.settle();
+    const links = ui.nodes.map(({ props }) => props.to).filter(Boolean);
+    assert.equal(Boolean(button(ui, '수정하기')), own);
+    assert.equal(links.includes('/history'), own);
+    assert.ok(links.includes('/'));
+  }
+});
+
+test('읽기만 하는 상세의 빈 날은 장소를 추가하라고 하지 않는다', async () => {
+  const ui = await openDetail(() => savedRoute([[1], []]));
+  await ui.settle();
+  assert.doesNotMatch(ui.text, /장소를 추가해주세요/);
+  assert.match(ui.text, /정해진 장소가 없어요/);
+});

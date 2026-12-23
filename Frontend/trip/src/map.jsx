@@ -6,7 +6,7 @@ import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
-import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
+import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, unlockDay } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
@@ -87,7 +87,7 @@ const App = () => {
 
 
   const [isOptimized, setIsOptimized] = useState(false); // 지도에 날짜별 경로를 그릴지
-  const [lockedIds, setLockedIds] = useState(() => new Set());
+  const [lockedIds, setLockedIds] = useState(() => new Map()); // 날짜를 고정한 장소(lib/itinerary.js의 lockDay)
 
   // 사용자가 결과로 확인하는 일정. { source: 'optimized' | 'manual' | 'saved' | 'ai', itinerary }
   // 장소나 순서가 바뀌면 itineraryByDay가 새 객체가 되므로, itinerary와 다르면 낡은 결과다.
@@ -330,12 +330,7 @@ const handleNearby = async () => {
      📍 일정 삭제 (Day 안에서 삭제)
   ============================================================ */
   const removeFromItinerary = (id) => {
-    setLockedIds(prev => {
-      if (!prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
+    setLockedIds(prev => unlockDay(prev, id));
     const updated = {};
     Object.keys(itineraryByDay).forEach(dayKey => {
        updated[dayKey] = itineraryByDay[dayKey].filter(item => item.id !== id);
