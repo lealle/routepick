@@ -76,7 +76,7 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
         
         {/* 🔥 [수정] 제목 및 뱃지 영역 */}
         <div className="result-title" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-          {place.name}
+          {place.name?.trim() ? place.name : '이름 정보 없음'}
           
           {/* (1) 뱃지: 검색 모드이고, meal_type이 있을 때만 표시 */}
           {!isItineraryMode && place.meal_type && (
