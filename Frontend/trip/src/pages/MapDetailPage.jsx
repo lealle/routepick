@@ -7,7 +7,7 @@ import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useParams } from 'react-router-dom'; // ★ 필수 import
 // 12.17 수정
 import Button from 'react-bootstrap/Button';
@@ -22,6 +22,7 @@ const MapDetailPage = ({
   DAY_COLORS,
   API_KEY,
   demo, // 키 없는 로컬 예제 모드
+  isOwner, // 이 일정을 만든 사람이 보고 있는지
 }) => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -41,6 +42,10 @@ const MapDetailPage = ({
   borderBottom: '1px solid #d4d4d4', 
   fontFamily: "'Pretendard', 'Noto Sans KR', sans-serif" // 👈 깔끔한 글꼴 지정
 }}>
+  <nav className="detail-links" aria-label="다른 화면으로 가기">
+    <Link to="/">RoutePick 홈</Link>
+    {isOwner && <Link to="/history">내 일정 목록</Link>}
+  </nav>
   {/* 제목 영역: 더 굵고 꽉 찬 느낌으로 */}
   <div style={{ 
     fontSize: '28px',      
@@ -92,7 +97,7 @@ const MapDetailPage = ({
               isToggleOptimized={true} // 항상 최적화(보기) 모드
             />
           </div>
-          <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}
+          {isOwner && <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}
           onClick={() => {
     // /map으로 이동하면서 현재 페이지의 데이터를 들고 가고 싶다면 state에 담아 보냅니다.
 
@@ -104,7 +109,7 @@ const MapDetailPage = ({
     });
   }}  >
                     수정하기
-                  </Button>
+                  </Button>}
         </div>
 
         {/* ===== 오른쪽 지도 ===== */}

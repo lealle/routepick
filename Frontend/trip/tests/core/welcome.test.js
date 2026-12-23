@@ -8,12 +8,14 @@ const HOME = 'pages/Intro/IntroCommponent.jsx';
 const issued = { access_token: 'fixture', refresh_token: 'fixture-refresh', user_id: 17 };
 
 /** 가입 화면을 채워 엽니다. respond는 가입 요청에 답하고, sent는 보낸 요청 수입니다. */
-async function openSignup(respond) {
+async function openSignup(respond, search = '') {
   const sent = [];
   const bodies = [];
   globalThis.fetch = async (url, { body }) => { sent.push(url); bodies.push(JSON.parse(body)); return respond(); };
-  const ui = await openScreen(SIGNUP, { session: { startSession: (data) => Boolean(data.access_token) } });
-  const values = { email: 'demo@example.invalid', nickname: '여행자', gender: 'M', password: 'fixture-pass', confirmPassword: 'fixture-pass' };
+  const ui = await openScreen(SIGNUP, {
+    window: { location: { pathname: '/signup', search } }, session: { startSession: (data) => Boolean(data.access_token) },
+  });
+  const values = { email: 'demo@example.invalid', nickname: '여행자', password: 'fixture-pass', confirmPassword: 'fixture-pass' };
   for (const [id, value] of Object.entries(values)) {
     ui.nodes.find((node) => node.props.id === id).props.onChange({ target: { id, value } });
     ui.refresh();
@@ -32,14 +34,29 @@ test('가입에 성공하면 알림창 없이 닉네임을 들고 홈으로 간�
   assert.deepEqual(ui.log.navigateOptions, [{ replace: true, state: { welcome: '여행자' } }]);
 });
 
-test('필수로 받는 항목은 모두 서버로 보내고, 보내지 않는 생년월일은 받지 않는다', async () => {
-  const { ui, bodies, submit } = await openSignup(() => Response.json(issued));
-  const required = ui.nodes.filter((node) => node.props.required).map((node) => node.props.id);
-  assert.deepEqual(required, ['email', 'nickname', 'gender', 'password', 'confirmPassword']);
-  assert.doesNotMatch(ui.text, /생년월일/);
+test('로그인이 필요한 화면에서 온 가입은 그 화면으로 돌아간다', async () => {
+  const { ui, submit } = await openSignup(() => Response.json(issued), '?next=%2Fsurvey%2FSurveyFirstPage');
   submit();
   await ui.settle();
-  assert.deepEqual(bodies, [{ email: 'demo@example.invalid', password: 'fixture-pass', nickname: '여행자', gender: 'M' }]);
+  assert.deepEqual(ui.log.navigate, ['/survey/SurveyFirstPage']);
+  assert.match(ui.log.alerts.join(), /환영해요/); // 환영 문구가 있는 홈을 거치지 않으므로 알림으로 알린다
+});
+
+test('자동 로그인에 실패하면 돌아갈 화면을 들고 로그인으로 간다', async () => {
+  const { ui, submit } = await openSignup(() => Response.json({}), '?next=%2Fmytravel');
+  submit();
+  await ui.settle();
+  assert.deepEqual(ui.log.navigate, ['/login?next=%2Fmytravel']);
+});
+
+test('필수로 받는 항목은 모두 서버로 보내고, 쓰지 않는 생년월일과 성별은 받지 않는다', async () => {
+  const { ui, bodies, submit } = await openSignup(() => Response.json(issued));
+  const required = ui.nodes.filter((node) => node.props.required).map((node) => node.props.id);
+  assert.deepEqual(required, ['email', 'nickname', 'password', 'confirmPassword']);
+  assert.doesNotMatch(ui.text, /생년월일|성별/);
+  submit();
+  await ui.settle();
+  assert.deepEqual(bodies, [{ email: 'demo@example.invalid', password: 'fixture-pass', nickname: '여행자' }]);
 });
 
 test('가입 버튼을 연달아 눌러도 요청은 한 번이고, 실패하면 다시 누를 수 있다', async () => {

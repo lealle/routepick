@@ -8,6 +8,12 @@ import { Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
 import { notify } from '../../lib/notify';
 
+// AI 서버는 이 이름으로 장소를 검색한다("강릉 관광지"). 목록을 바꿀 때 서버는 고치지 않아도 된다.
+const REGIONS = [
+    ['국내 여행지', ['서울', '부산', '제주', '강릉', '속초', '경주', '여수', '전주', '대구']],
+    ['해외 여행지', ['오사카', '도쿄', '후쿠오카', '삿포로', '타이베이', '다낭', '나트랑', '방콕', '싱가포르']],
+];
+
 function SurveyTwoPage() {
 
     // 🔥 [수정 포인트] 변수명을 selectedTags로 통일했습니다.
@@ -47,7 +53,9 @@ function SurveyTwoPage() {
 
     const renderTag = (label) => (
         <button
-            // 🔥 [수정 포인트] selectedTags 사용 가능해짐
+            key={label}
+            type="button"
+            aria-pressed={selectedTags.includes(label)}
             className={`survey4-tag ${selectedTags.includes(label) ? "active" : ""}`}
             onClick={() => toggleTag(label)}
         >
@@ -74,18 +82,12 @@ function SurveyTwoPage() {
                         <img src={survey1} width={250} alt="설문 이미지" />
                     </div>
                 </div>
-                <div className='survey-grid'>
-                    {renderTag("서울")}
-                    {renderTag("부산")}
-                    {renderTag("대구")}
-                    {renderTag("인천")}
-                    {renderTag("광주")}
-                    {renderTag("대전")}
-                    {renderTag("울산")}
-                    {renderTag("제주")}
-                    {renderTag("오사카")}
-                    {renderTag("도쿄")}
-                </div>
+                {REGIONS.map(([title, names]) => (
+                    <div key={title} role="group" aria-label={title} className="survey-regions">
+                        <h4>{title}</h4>
+                        <div className="survey-grid">{names.map(renderTag)}</div>
+                    </div>
+                ))}
 
                 <div className='survey-grid2'>
                     <Link to="/survey/SurveyFirstPage" className="back-button">

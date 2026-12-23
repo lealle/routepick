@@ -660,3 +660,9 @@
 .sidebar-container.closed + .sidebar-toggle-btn {
   color: #2196f3; /* 닫혔을 땐 파란색 화살표 */
 }
+
+.detail-links {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+}

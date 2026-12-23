@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../pages/Login/AuthContext.jsx";
 import { notify } from '../../lib/notify.js';
+import { loginPath, withReturn } from '../../lib/loginReturn.js';
 import RoutePick from "../../resources/img/RoutePick.png";
 import "../../resources/css/Header.css";
 
@@ -14,15 +15,9 @@ function Header() {
     navigate("/");
   };
 
-  const handleClick = (e) => {
-        if (!isLoggedIn) {
-            e.preventDefault(); // 기본 Link 동작 (이동) 방지 (선택 사항)
-            notify("로그인 후 이용 가능합니다.", 'warning');
-            navigate("/");
-            return;
-        }
-    };
-console.log("HEADER isLoggedIn =", isLoggedIn);
+  const askLogin = () => {
+    if (!isLoggedIn) notify("로그인한 뒤 볼 수 있어요. 로그인하면 마이페이지로 이동합니다.", 'warning');
+  };
 
   return (
     <header className="main-header">
@@ -34,8 +29,8 @@ console.log("HEADER isLoggedIn =", isLoggedIn);
         <Link to="/history">나의 여행지
         </Link>
         <Link to="/ranking">랭킹</Link>
-        <Link to={isLoggedIn ? "/mytravel" : "#"} 
-          onClick={handleClick}>마이페이지</Link>
+        <Link to={isLoggedIn ? "/mytravel" : withReturn("/login", "/mytravel")}
+          onClick={askLogin}>마이페이지</Link>
       </nav>
 
       <nav className="header-nav-right">
@@ -44,7 +39,7 @@ console.log("HEADER isLoggedIn =", isLoggedIn);
             로그아웃
           </button>
         ) : (
-          <Link to="/login">로그인하기</Link>
+          <Link to={loginPath(window.location)}>로그인하기</Link>
         )}
       </nav>
     </header>

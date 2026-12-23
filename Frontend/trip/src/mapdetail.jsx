@@ -6,6 +6,8 @@ import useRouteLogic from './pages/Route/useRouteLogic.jsx';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 import { daySpan, fromDays } from './lib/itinerary.js';
+import { loginPath } from './lib/loginReturn.js';
+import { useAuth } from './pages/Login/AuthContext';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const DEMO = isDemoMode(import.meta.env);
@@ -41,8 +43,12 @@ const App = () => {
     title: hookTitle,
     startDate: hookStartDate,
     endDate: hookEndDate,
+    currentRoute,
     detailError
   } = useRouteLogic();
+
+  const { user } = useAuth();
+  const isOwner = Boolean(user?.memberId) && currentRoute?.memberId === user.memberId; // 저장은 서버도 작성자에게만 허락한다
 
   // 🔍 [로그] 훅에서 가져온 초기 상태 확인
   // (이 로그는 렌더링 될 때마다 찍히므로 데이터 들어오기 전/후 비교 가능)
@@ -84,7 +90,7 @@ const App = () => {
       <div className="container py-5 text-center" role="alert">
         <h2 className="h4">여행 일정을 불러오지 못했습니다.</h2>
         <p>{detailError?.message}</p>
-        {detailError?.kind === 'login' && <Link to="/login" className="btn btn-primary me-2">로그인</Link>}
+        {detailError?.kind === 'login' && <Link to={loginPath(window.location)} className="btn btn-primary me-2">로그인</Link>}
         {detailError?.canRetry !== false && (
           <button type="button" className="btn btn-primary me-2" onClick={retry}>다시 시도</button>
         )}
@@ -111,6 +117,7 @@ const App = () => {
       DAY_COLORS={DAY_COLORS}
       API_KEY={API_KEY}
       demo={DEMO}
+      isOwner={isOwner}
     />
   );
 };
