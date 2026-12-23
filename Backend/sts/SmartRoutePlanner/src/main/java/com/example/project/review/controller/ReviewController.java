@@ -1,9 +1,13 @@
 package com.example.project.review.controller;
 
+import com.example.project.member.domain.TravelUser;
 import com.example.project.review.dto.ReviewCreateRequestDto;
 import com.example.project.review.dto.ReviewResponseDto;
 import com.example.project.review.service.ReviewService;
+import com.example.project.route.exception.RouteAccessDeniedException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -42,13 +46,15 @@ public class ReviewController {
     }
 
     /**
-     * 특정 일정 + 특정 일차 리뷰 조회
+     * 특정 일정 + 특정 일차 리뷰 조회. 비공개 일정의 리뷰는 일정 작성자만 볼 수 있다.
      */
     @GetMapping("/{routeId}/{dayIndex}")
     public List<ReviewResponseDto> getReviews(
             @PathVariable Long routeId,
-            @PathVariable int dayIndex) {
-        return reviewService.getReviews(routeId, dayIndex);
+            @PathVariable int dayIndex,
+            @AuthenticationPrincipal TravelUser loginUser) {
+        Integer viewerId = loginUser != null ? loginUser.getId() : null;
+        return reviewService.getReviews(routeId, dayIndex, viewerId);
     }
 
     /**
@@ -74,5 +80,11 @@ public class ReviewController {
     public void deleteReview(@PathVariable Long reviewId,
                              Principal principal) {
         reviewService.deleteReview(reviewId, principal);
+    }
+
+    /** 비공개 일정은 상세 조회와 같이 본문 없이 비로그인 401, 다른 회원 403 으로 응답합니다. */
+    @ExceptionHandler(RouteAccessDeniedException.class)
+    ResponseEntity<Void> handleRouteAccessDenied(RouteAccessDeniedException e) {
+        return ResponseEntity.status(e.getStatus()).build();
     }
 }
