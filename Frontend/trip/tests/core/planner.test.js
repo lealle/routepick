@@ -9,7 +9,7 @@ const REAL = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
 const DEMO = { DEV: true, MODE: 'docker', SSR: true, ROUTEPICK_LOCAL_API: true };
 const nested = {
   TabButton: 'components/TabButton.jsx', ItineraryListNormal: 'components/ItineraryListNormal.jsx',
-  ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', MapPage: 'pages/MapPage.jsx',
+  ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', TripInfoForm: 'components/TripInfoForm.jsx', MapPage: 'pages/MapPage.jsx',
 };
 const trip = (startDate, endDate, diffDays) => ({ schedule: { startDate, endDate, diffDays } });
 const FIVE_DAYS = trip('2026-12-29', '2027-01-02', 4);
@@ -86,17 +86,23 @@ async function drag(ui, move) {
   ui.refresh();
   await ui.settle();
 }
-async function build(t, options = {}, plan = PLAN) {
+async function build(t, { keepPins, ...options } = {}, plan = PLAN) {
   const ui = await open(t, { state: FIVE_DAYS, ...options });
   for (const [i, day] of plan.entries()) {
     if (days(ui).length) await ui.press(days(ui)[i]);
     for (const n of day) await add(ui, searched(n));
   }
   await showPlan(ui);
+  // 날짜를 고르고 담은 장소는 그 날짜에 고정된다. 나누기를 보는 검사는 고정을 푼 상태에서 시작한다.
+  if (!keepPins) for (const [i, pin] of ui.find('rp-pin').entries()) if (pin.props['aria-pressed']) await ui.press(ui.find('rp-pin')[i]);
   return ui;
 }
-const NO_REVIEW = [/저장하기/, /수정하기/, /전체 순서/, /다시 최적화/];
+const NO_REVIEW = [/전체 순서/, /다시 최적화/];
+const SAVE = /^(일정 저장하기|수정하기)$/;
+/** 확인 단계가 아니다. 저장은 주 동작이 아니고, 장소가 없으면 저장도 없다. */
 function assertEditing(ui) {
+  for (const node of ui.find('rp-primary')) assert.doesNotMatch(labelOf(node), SAVE);
+  if (!ui.find('place-card').length) assert.equal(has(ui, SAVE), false);
   for (const label of NO_REVIEW) assert.equal(has(ui, label), false, `편집 중에 보임: ${label}`);
 }
 const spread = ({ places, days: count }) => ({ optimized_places: Array.from({ length: count }, (_, i) => places.filter((_, j) => j % count === i)) });
@@ -137,7 +143,7 @@ test('loose places before optimization', async (t) => {
   await press(ui, '5일 코스로 최적화하기');
   assert.equal(request.days, 5);
   assert.equal(request.places.length, 3);
-  assert.deepEqual(planOf(ui), [[1], [3], [2], [], []]);
+  assert.deepEqual(planOf(ui), [[2], [3], [1], [], []]); // 직접 옮긴 장소 2는 그 날짜에 남는다
   assert.equal(ui.find('rp-unassigned').length, 0);
   assert.equal(labelOf(primary(ui)), '일정 저장하기');
 });
@@ -303,11 +309,120 @@ test('장소를 모두 지우면 다시 빈 화면이 된다', async (t) => {
   assertEditing(ui);
 });
 
-test('장소가 있으면 기간에 맞는 최적화가 주 동작이고 저장은 아직 없다', async (t) => {
+test('장소가 있으면 기간에 맞는 최적화가 주 동작이고 저장은 보조 동작이다', async (t) => {
   const ui = await build(t);
   assert.equal(labelOf(primary(ui)), '5일 코스로 최적화하기');
   assert.equal(labelOf(secondary(ui)), '현재 순서 유지');
   assertEditing(ui);
+  assert.equal(button(ui, '일정 저장하기').props.disabled, false);
+});
+
+test('나누거나 순서를 확인하지 않아도 보이는 순서 그대로 저장한다', async (t) => {
+  const ui = await build(t, { api: { post: () => 55 } });
+  await press(ui, '일정 저장하기');
+  assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
+  assert.deepEqual(ui.ai, []);
+});
+
+test('날짜를 정하지 않은 장소가 있으면 저장 버튼이 이유와 함께 막혀 있다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS });
+  await add(ui, searched(1));
+  await showPlan(ui);
+  assert.equal(button(ui, '일정 저장하기').props.disabled, true);
+  assert.match(ui.text, /날짜를 정하지 않은 장소 ?1 ?곳/);
+});
+
+test('저장된 일정을 고치면 확인하지 않아도 바로 수정할 수 있다', async (t) => {
+  const ui = await open(t, { routeId: 'hash-55', api: { get: () => savedRoute(PLAN), put: () => 55 } });
+  await showPlan(ui);
+  await drag(ui, dragInList(0, 1, 'day4'));
+  await press(ui, '수정하기');
+  assert.deepEqual(sentIds(ui.log.put[0]), ids([[1, 2], [3], [], [5, 4], [6]]));
+});
+
+test('날짜를 고르고 담은 장소는 나눠도 그 날짜에 남고, 직접 옮기면 옮긴 날짜를 따른다', async (t) => {
+  const ui = await build(t, { keepPins: true, ai: { optimize: spread } });
+  assert.deepEqual(pressed(ui.find('rp-pin')), [true, true, true, true, true, true]);
+  await drag(ui, { type: 'PLACE', source: { droppableId: 'day1', index: 1 }, destination: { droppableId: 'day3', index: 0 } });
+  assert.deepEqual(planOf(ui), [[1], [3], [2], [4, 5], [6]]); // 직접 옮기는 것은 막지 않는다
+  assert.deepEqual(ui.log.alerts, []);
+  await press(ui, '5일 코스로 최적화하기');
+  assert.deepEqual(planOf(ui).map((day) => day.toSorted()), [[1], [3], [2], [4, 5], [6]]);
+});
+
+test('미지정으로 담은 장소는 고정하지 않는다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS, ai: { optimize: spread } });
+  for (const n of [1, 2]) await add(ui, searched(n));
+  await showPlan(ui);
+  await press(ui, '5일 코스로 최적화하기');
+  assert.deepEqual(pressed(ui.find('rp-pin')), [false, false]);
+});
+
+const change = (ui, name, value) => {
+  ui.nodes.find((node) => node.props.name === name).props.onChange({ target: { name, value } });
+  ui.refresh();
+};
+const applyInfo = async (ui) => { only(ui, 'rp-trip-form').props.onSubmit({ preventDefault() {} }); ui.refresh(); await ui.settle(); };
+
+test('저장된 일정의 제목과 날짜를 고쳐 저장한다', async (t) => {
+  const ui = await open(t, { routeId: 'hash-55', api: { get: () => savedRoute([[1], [2]]), put: () => 55 } });
+  await showPlan(ui);
+  await press(ui, '제목·날짜 수정');
+  assert.equal(ui.nodes.find((node) => node.props.name === 'title').props.value, '합성 일정');
+  change(ui, 'title', '새 제목');
+  change(ui, 'startDate', '2027-02-27');
+  change(ui, 'endDate', '2027-03-01');
+  await applyInfo(ui);
+  assert.equal(ui.find('rp-trip-form').length, 0);
+  assert.equal(labelOf(only(ui, 'rp-period')), '02.27 - 03.01');
+  assert.deepEqual(planOf(ui), [[1], [2], []]);
+  await press(ui, '수정하기');
+  const { title, startDate, endDate } = ui.log.put[0].body;
+  assert.deepEqual([title, startDate, endDate], ['새 제목', '2027-02-27', '2027-03-01']);
+  assert.deepEqual(sentIds(ui.log.put[0]), ids([[1], [2], []]));
+});
+
+test('새 일정에서 정한 제목과 날짜로 묻지 않고 저장한다', async (t) => {
+  const ui = await build(t, { api: { post: () => 55 } }, [[1], [2]]);
+  await press(ui, '제목·날짜 수정');
+  change(ui, 'title', '봄 여행');
+  change(ui, 'startDate', '2027-04-01');
+  change(ui, 'endDate', '2027-04-02');
+  await applyInfo(ui);
+  assert.deepEqual(planOf(ui), [[1], [2]]); // 뒤쪽의 빈 날은 뺀다
+  await press(ui, '일정 저장하기');
+  assert.deepEqual(ui.log.prompts, []);
+  const { title, startDate, endDate } = ui.log.post[0].body;
+  assert.deepEqual([title, startDate, endDate], ['봄 여행', '2027-04-01', '2027-04-02']);
+});
+
+for (const [name, dates, message] of [
+  ['돌아오는 날이 더 빠름', ['2026-12-05', '2026-12-04'], /빠를 수 없/],
+  ['장소가 있는 날보다 짧음', ['2026-12-01', '2026-12-01'], /2일차에 장소가 있/],
+  ['너무 긺', ['2026-12-01', '2027-12-01'], /최대 5일/],
+  ['날짜 없음', ['', '2026-12-02'], /날짜를 모두/],
+]) {
+  test(`적용할 수 없는 날짜는 이유를 알리고 일정을 바꾸지 않는다: ${name}`, async (t) => {
+    const ui = await open(t, { routeId: 'hash-55', api: { get: () => savedRoute([[1], [2]]) } });
+    await showPlan(ui);
+    await press(ui, '제목·날짜 수정');
+    change(ui, 'startDate', dates[0]);
+    change(ui, 'endDate', dates[1]);
+    await applyInfo(ui);
+    assert.match(ui.text, message);
+    await press(ui, '취소');
+    assert.deepEqual(planOf(ui), [[1], [2]]);
+    assert.equal(labelOf(only(ui, 'rp-period')), '12.01 - 12.02');
+  });
+}
+
+test('비로그인으로 짜는 동안 저장하려면 로그인이 필요하다고 미리 알리고 새 탭에서 연다', async (t) => {
+  for (const isLoggedIn of [false, true]) {
+    const ui = await build(t, { session: { isLoggedIn } });
+    const links = ui.nodes.filter(({ props }) => props.href === '/login');
+    assert.equal(links.length, isLoggedIn ? 0 : 1);
+    if (!isLoggedIn) assert.equal(links[0].props.target, '_blank'); // 담은 장소가 있는 이 화면을 떠나지 않는다
+  }
 });
 
 test('현재 순서 유지는 요청 없이 확인 단계로만 넘어가고, 저장하면 직접 정한 순서를 보낸다', async (t) => {

@@ -63,6 +63,21 @@ export function movePlace(itinerary, from, to) {
   return next;
 }
 
+/**
+ * 날짜를 고정한 장소 { 장소 ID → 'pinned' | 'chosen' }. 최적화할 때는 둘 다 날짜를 지킵니다.
+ * pinned는 핀을 누른 것이라 끌어 옮기지도 못하고, chosen은 날짜를 직접 골라 담거나 옮긴 것이라 다시 옮기면 그 날짜를 따릅니다.
+ */
+export function lockDay(locks, id, kind) {
+  return locks.has(id) ? locks : new Map(locks).set(id, kind);
+}
+
+export function unlockDay(locks, id) {
+  if (!locks.has(id)) return locks;
+  const next = new Map(locks);
+  next.delete(id);
+  return next;
+}
+
 // 서버가 반환한 순서를 최대한 유지한다. 고정 장소가 빠진 날에 자리가 없으면
 // 그날의 마지막 자유 장소를 빈자리로 보내고, 모두 고정이면 날짜별 개수를 조정한다.
 export function applyDateLocks(days, before, locks) {

@@ -73,8 +73,17 @@ test('예제 최적화는 실제 경로 계산이 아님을 알리고 장소를 
   await ui.act(() => ui.optimize());
   assert.match(ui.log.alerts.at(-1), /실제 이동 경로/);
   await ui.act(() => ui.save());
-  assert.deepEqual(sentIds(ui.log.post[0]), days([[1, 6], [2], [3], [4], [5]]));
+  assert.deepEqual(sentIds(ui.log.post[0]), days(PLAN)); // 날짜를 직접 고른 장소는 그 날짜에 남는다
   assert.equal(server.googleCalls, 0);
+});
+
+test('날짜를 고르지 않고 담은 예제 장소는 예제 규칙대로 날짜에 나눈다', async () => {
+  const server = fakeServer();
+  const ui = await openEditor({ demo: true, state: FIVE_DAYS, api: server.api, optimize: example });
+  for (const n of [1, 2, 3, 4, 5, 6]) await ui.act(() => ui.add(demoPlace(n)));
+  await ui.act(() => ui.optimize());
+  await ui.act(() => ui.save());
+  assert.deepEqual(sentIds(ui.log.post[0]), days([[1, 6], [2], [3], [4], [5]]));
 });
 
 test('예제 최적화가 실패해도 직접 배치한 일정을 그대로 저장할 수 있다', async () => {

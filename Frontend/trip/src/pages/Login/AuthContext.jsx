@@ -28,6 +28,21 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
+  // 새 탭에서 로그인하고 돌아오면 이 탭도 로그인한 상태가 된다.
+  // 이미 로그인한 탭은 바꾸지 않는다. 다른 계정으로 바뀐 것은 저장할 때 assertSameAccount가 막는다.
+  useEffect(() => {
+    const adopt = ({ key, newValue }) => {
+      if (key !== 'access_token' || !newValue) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem('user'));
+        if (saved?.memberId) setUser((current) => current ?? saved);
+        setIsLoggedIn(true);
+      } catch { /* 읽을 수 없는 정보는 쓰지 않는다 */ }
+    };
+    window.addEventListener('storage', adopt);
+    return () => window.removeEventListener('storage', adopt);
+  }, []);
+
   // 성공 여부를 돌려준다. onRejected는 서버가 이메일·비밀번호를 거절한 때만 부른다. 부르지 않은 실패는 서버나 연결 문제다.
   const login = async (email, password, onRejected) => {
     try {
