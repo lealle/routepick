@@ -5,7 +5,6 @@ from modules.recommender import PlaceRecommender
 from modules.enricher import PlaceProcessor
 from modules.places_v1 import photo_credit
 from geopy.distance import geodesic
-import re
 # [수정 1] 새로 만든 optimizer_v2에서 클래스 가져오기 (이름이 RouteOptimizer라고 가정)
 from modules.optimizer_v2 import RouteOptimizer 
 from modules.clustering import DaySegmenter
@@ -20,7 +19,8 @@ class CourseGeneratorV2(CourseGenerator):
         self.segmenter = DaySegmenter()
 
     def generate_full_course(self, regions, days, tags):
-        # 1. 지역별 날짜 배분
+        # 1. 지역별 날짜 배분. 같은 지역은 합치고, 날짜를 받지 못할 지역은 검색하지 않는다.
+        regions = list(dict.fromkeys(regions))[:max(days, 1)]
         num_regions = len(regions)
         region_day_allocations = []
 
@@ -46,8 +46,7 @@ class CourseGeneratorV2(CourseGenerator):
         # 지역별로 공평하게 N빵해서 검색 (예: 3일/2지역 -> 각 10~15개씩 검색)
         limit_per_region = math.ceil((total_needed * 2.0) / num_regions)
         
-        # 같은 지역이 여러 번 오면 이 요청 안에서 한 번만 검색해 재사용한다.
-        for region in dict.fromkeys(regions):
+        for region in regions:
             print(f"   🔍 [{region}] 장소 검색 시작 (목표: {limit_per_region}개)")
             # [중요] 한 지역씩 따로 검색해서 pool에 합침
             region_pool = self._search_places_by_regions([region], limit_per_region)
@@ -110,36 +109,22 @@ class CourseGeneratorV2(CourseGenerator):
         
         # ---------------------------------------------------------
 
-        # 4. 날짜별 정렬 및 식당 추가 (Loop)
-        sorted_raw_keys = sorted(
-            optimized_itinerary.keys(), 
-            key=lambda k: int(re.search(r'\d+', str(k)).group()) if re.search(r'\d+', str(k)) else 999
-        )
-        
+        # 4. 날짜별 식당 추가. n번째 목록은 항상 n일차다.
+        # 장소가 없는 날도 빈 목록으로 남겨, 뒤쪽 지역의 일정이 앞 날짜로 당겨지지 않게 한다.
         final_day_lists = []
-        real_day_sequence = 1  
-        
         added_place_ids = set()
         # 생성기는 서버에 하나뿐이라, 요청마다 다른 값은 self 가 아니라 이 함수 안에 둔다.
         used_restaurant_ids = set()
 
-        for day_key in sorted_raw_keys:
-            day_data = optimized_itinerary[day_key]
-            if isinstance(day_data, dict):
-                places = day_data.get('places', [])
-            else:
-                places = day_data
+        for day in range(1, days + 1):
+            places = optimized_itinerary.get(f"Day {day}", {}).get('places', [])
 
-            if not places: continue
-            
             # 맛집 시뮬레이션
             mixed_places = self._insert_dining_simulation(
-                places, tags, real_day_sequence, added_place_ids, used_restaurant_ids)
-            
+                places, tags, day, added_place_ids, used_restaurant_ids)
+
             # 메타데이터 재계산
             final_day_lists.append(self._recalculate_metadata(mixed_places))
-            
-            real_day_sequence += 1 
 
         return {"optimized_places": final_day_lists}
 
