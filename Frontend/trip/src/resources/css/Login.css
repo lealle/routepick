@@ -94,6 +94,11 @@
     background-color: #0056b3;
 }
 
+.login-button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+}
+
 /* 링크 그룹 */
 .link-group {
     display: flex;

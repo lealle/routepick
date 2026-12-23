@@ -30,10 +30,14 @@ const HistoryComponent = () => {
     handleGetMyRoutes,
     handleGetRouteDetail,
     handleDeleteRoute,
+    isRoutePublic,
     handleShareRoute,
   } = useRouteLogic();
 
-  const [detailId, setDetailId] = useState("");
+  // 공유 창에 열린 일정. step: checking(공개 여부 확인 중) | ask(공개할지 묻기) | public | private(비공개로 되돌림)
+  const [share, setShare] = useState(null);
+  const latestShare = useRef(null);
+  const changingShare = useRef(false); // 단추가 다시 그려지기 전의 두 번째 누름도 막는다
 
   // 하트를 누른 일정의 routeId. 서버에 저장하지 않으므로 새로고침하면 사라진다.
   const [likedIds, setLikedIds] = useState(new Set());
@@ -71,11 +75,40 @@ const toggleLike = (id) => {
 };
 // 기존에 작성하신 cards 변수 선언 바로 아래에 추가하세요
   const handleCopy = () => {
-    if (copyLinkRef.current) {
+    let copied = false;
+    try {
       copyLinkRef.current.select();
-      document.execCommand("copy");
-      alert("링크가 복사되었습니다!");
+      copied = document.execCommand("copy");
+    } catch {
+      // 브라우저가 복사를 막은 경우
     }
+    setShare({ ...share, copied });
+  };
+
+  const openShare = async (routeId) => {
+    const request = {};
+    latestShare.current = request;
+    const id = encodeId(routeId);
+    setShare({ id, step: "checking" });
+    setModalType("share");
+    setIsOpen(true);
+    const isPublic = await isRoutePublic(id);
+    if (latestShare.current === request) setShare({ id, step: isPublic ? "public" : "ask" });
+  };
+
+  const changeSharing = async (isPublic) => {
+    if (changingShare.current) return;
+    changingShare.current = true;
+    setShare({ ...share, busy: true, error: null });
+    let error;
+    const changed = await handleShareRoute(share.id, isPublic, (message) => { error = message; });
+    changingShare.current = false;
+    setShare(changed ? { id: share.id, step: isPublic ? "public" : "private" } : { ...share, busy: false, error });
+  };
+
+  // 공개 여부를 바꾸는 동안에는 결과를 놓치지 않도록 창을 닫지 않는다.
+  const closeModal = () => {
+    if (!changingShare.current) setIsOpen(false);
   };
 
   const [isDateSelected, setIsDateSelected] = useState(false);
@@ -112,6 +145,7 @@ const toggleLike = (id) => {
       <div
         className="history-card2"
         onClick={() => {
+          handleDateSelectComplete(null); // 달력은 열 때마다 비어 있으므로 전에 고른 날짜도 비운다
           setModalType("create");
           setIsOpen(true);
         }}
@@ -202,20 +236,7 @@ const toggleLike = (id) => {
 
               <button
                 className="btn-share"
-                onClick={async () => {
-                  // 1. 여기서 미리 암호화(encodeId)를 합니다.
-                  const hashedId = encodeId(item.routeId);
-
-                  // 2. 일정을 공개로 바꿉니다. 새 일정은 기본 비공개라 공개해야 링크가 열립니다.
-                  //    실패하면 handleShareRoute 가 안내하고 링크를 보여주지 않습니다.
-                  const shared = await handleShareRoute(hashedId);
-                  if (!shared) return;
-
-                  // 3. State에 암호화된 ID를 저장합니다.
-                  setDetailId(hashedId);
-                  setModalType("share");
-                  setIsOpen(true);
-                }}
+                onClick={() => openShare(item.routeId)}
               >
                 공유하기
               </button>
@@ -225,7 +246,7 @@ const toggleLike = (id) => {
       ))}
 
       <Modal
-        onRequestClose={() => setIsOpen(false)}
+        onRequestClose={closeModal}
         isOpen={isOpen}
         className="custom-modal"
         overlayClassName="custom-modal-overlay"
@@ -235,34 +256,57 @@ const toggleLike = (id) => {
             <h2>👻 링크 만들기</h2>
             <br />
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "10px 0",
-              }}
-            >
-              <input
-                type="text"
-                ref={copyLinkRef}
-                value={`${window.location.origin}/mapdetail/${detailId}`}
-                readOnly
+            {share.step === "checking" && <p role="status">공개 여부를 확인하는 중입니다...</p>}
+            {share.step === "ask" && (
+              <p>링크를 만들면 이 일정이 공개됩니다. 링크를 아는 사람은 누구나 로그인하지 않고도 볼 수 있습니다.</p>
+            )}
+            {share.step === "public" && (
+              <p role="status">이 일정은 공개 상태입니다. 링크를 아는 사람은 누구나 볼 수 있습니다.</p>
+            )}
+            {share.step === "private" && (
+              <p role="status">비공개로 되돌렸습니다. 이제 다른 사람은 이 링크로 일정을 볼 수 없습니다.</p>
+            )}
+
+            {share.step === "public" && (
+              <div
                 style={{
-                  fontSize: "14px",
-                  flexGrow: 1,
-                  padding: "8px",
-                  border: "1px solid #ccc",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "10px 0",
                 }}
-              />
+              >
+                <input
+                  type="text"
+                  aria-label="공유 링크"
+                  ref={copyLinkRef}
+                  value={`${window.location.origin}/mapdetail/${share.id}`}
+                  readOnly
+                  style={{
+                    fontSize: "14px",
+                    flexGrow: 1,
+                    padding: "8px",
+                    border: "1px solid #ccc",
+                  }}
+                />
 
-              <button className="copy-btn" onClick={handleCopy}>
-                복사하기
-              </button>
-            </div>
+                <button className="copy-btn" onClick={handleCopy}>
+                  복사하기
+                </button>
+              </div>
+            )}
+            {share.copied === true && <p role="status">링크를 복사했습니다.</p>}
+            {share.copied === false && <p role="alert">복사하지 못했습니다. 위 링크를 선택해 직접 복사해주세요.</p>}
+            {share.error && <p role="alert">{share.error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "20px" }}>
-              <button onClick={() => setIsOpen(false)}>닫기</button>
+            <div style={{ display: "flex", justifyContent: "center", gap: "20px", marginTop: "20px" }}>
+              {share.step === "ask" && (
+                <button disabled={Boolean(share.busy)} onClick={() => changeSharing(true)}>공개하고 링크 만들기</button>
+              )}
+              {share.step === "public" && (
+                <button disabled={Boolean(share.busy)} onClick={() => changeSharing(false)}>비공개로 되돌리기</button>
+              )}
+              <button disabled={Boolean(share.busy)} onClick={closeModal}>{share.step === "ask" ? "취소하기" : "닫기"}</button>
             </div>
           </>
         )}

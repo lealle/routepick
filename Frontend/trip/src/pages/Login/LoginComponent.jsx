@@ -8,7 +8,7 @@ import Naver from '../../resources/img/naver1.png';
 import Kakao from '../../resources/img/kakao2.png';
 import Google from '../../resources/img/google1.png';
 
-const LoginComponent = ({ onLogin }) => {
+const LoginComponent = ({ onLogin, error, isSending }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,8 +65,10 @@ const LoginComponent = ({ onLogin }) => {
           </div>
         </div>
 
-        <button type="submit" className="login-button">
-          로그인
+        {error && <p className="error-message" role="alert">{error}</p>}
+
+        <button type="submit" className="login-button" disabled={isSending}>
+          {isSending ? '로그인하는 중...' : '로그인'}
         </button>
       </form>
 
