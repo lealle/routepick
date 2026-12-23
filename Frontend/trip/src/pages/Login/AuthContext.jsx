@@ -28,13 +28,16 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = async (email, password) => {
+  // 성공 여부를 돌려준다. onRejected는 서버가 이메일·비밀번호를 거절한 때만 부른다. 부르지 않은 실패는 서버나 연결 문제다.
+  const login = async (email, password, onRejected) => {
     try {
       const response = await api.post('/sts/api/v1/auth/authenticate', { email, password });
       
       return startSession(response.data);
-    } catch {
+    } catch (error) {
       // Axios errors can contain the submitted credentials in config.data.
+      // 서버는 틀린 이메일·비밀번호를 400으로 거절한다(GlobalExceptionHandler).
+      if ([400, 401].includes(error.response?.status)) onRejected?.();
       return false;
     }
   };
