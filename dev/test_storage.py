@@ -45,3 +45,13 @@ class Storage(unittest.TestCase):
         launch = (ROOT / "dev/api.sh").read_text(encoding="utf-8")
         self.assertIn("jdbc:h2:file:/data/", launch)
         self.assertIn("SPRING_JPA_HIBERNATE_DDL_AUTO=update", launch)
+
+    def test_login_key_is_kept_with_the_accounts(self):
+        launch = (ROOT / "dev/api.sh").read_text(encoding="utf-8")
+        self.assertIn('SECRETKEY="$(cat /data/login.key)"', launch)
+        self.assertIn("if [ ! -s /data/login.key ]", launch)
+
+    def test_web_does_not_scan_files_nonstop(self):
+        for live in (False, True):
+            env = config(live)["services"]["web"]["environment"]
+            self.assertGreaterEqual(int(env.get("CHOKIDAR_INTERVAL", 100)), 1000)
