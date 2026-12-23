@@ -387,9 +387,9 @@ API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스�
 
 ### 기준 브랜치
 
-**`main` 하나를 기준으로 쓴다.** 새 작업은 `origin/main`에서 분기하고 PR도 main으로 보낸다. 병합은 저장소 소유자가 결정한다.
+**`main`은 검증된 안정판, `develop`은 공용 통합 개발판이다.** 초기 설치는 main에서 하고 새 기능·수정은 `origin/develop`에서 각자의 브랜치로 분기한다. 기능 PR의 base는 develop, 통합 테스트 이후 릴리스 PR의 base는 main / compare는 develop이다. 병합은 저장소 소유자가 결정한다. main과 develop에 직접 push하지 않는다.
 
-`dev/routepick-docker-ai`는 PR #30으로 main에 합쳐졌다. `personal/local-snapshot-20261208`도 #25로 합쳐졌다. 둘 다 새 작업의 출발점이나 PR 대상으로 쓰지 않는다. 이전 안내를 따라 dev 브랜치에서 작업 중이었다면 커밋한 뒤 `git fetch origin`과 `git merge origin/main`으로 최신 내용을 받는다.
+`dev/routepick-docker-ai`는 PR #30으로 main에 합쳐졌다. `personal/local-snapshot-20261208`도 #25로 합쳐졌다. 둘 다 새 작업의 출발점이나 PR 대상으로 쓰지 않는다. 이전 안내를 따라 dev 브랜치에서 작업 중이었다면 커밋한 뒤 `git fetch origin`을 실행하고 작업의 실제 PR 대상과 현재 기준을 먼저 확인한다. 새 작업은 develop에서 시작한다.
 
 원격과 공통 조상이 없는 예전 로컬 사본에서는 pull, 강제 push, `--allow-unrelated-histories`를 쓰지 않는다. 사본은 보관하고 새 폴더에 복제한다.
 
@@ -421,8 +421,10 @@ Test-Path .\compose.yaml
 2. **분기** 이슈 하나에 브랜치 하나를 만들고 이름에 이슈 번호를 넣는다. 상대 브랜치에 직접 push하지 않는다. API 필드, DB 스키마, lock 파일, Compose 파일은 바꾸기 전에 담당을 정한다.
 3. **테스트** 동작을 바꿀 때는 실패하는 테스트를 먼저 실행해 예상한 이유로 실패하는지 본다. 고친 뒤 같은 테스트와 해당 모듈 전체 테스트를 돌린다. 통과시키려고 테스트를 지우거나 약하게 만들지 않는다. 명령은 위의 ‘반복 실행과 확인’에 있다.
 4. **검토** PR에 실행한 검사와 실행하지 못한 검사를 구분해 적는다. 작성자가 아닌 사람이 같은 SHA에서 재현한다. 완료 조건을 모두 채웠을 때만 `Closes #번호`, 일부면 `Refs #번호`를 쓴다.
-5. **병합** 상대 확인과 CI 통과 뒤 저장소 소유자가 한다. 현재 비공개 저장소에는 브랜치 보호가 적용되지 않아 GitHub가 직접 push를 막아 주지 않는다. 두 사람 모두 `main`에 직접 push하지 않는다.
+5. **병합** 상대 확인과 CI 통과 뒤 저장소 소유자가 한다. 현재 비공개 저장소에는 브랜치 보호가 적용되지 않아 GitHub가 직접 push를 막아 주지 않는다. 두 사람 모두 `main`과 `develop`에 직접 push하지 않는다. 기능 PR은 develop에서 검증한 뒤 병합하며, develop의 통합 검증 이후 develop → main 릴리스 PR을 연다.
 6. **복구** 병합된 변경은 새 브랜치에서 되돌리는 커밋을 만들어 PR로 보낸다. 공유 브랜치에 reset, rebase, 강제 push를 하지 않는다. 코드를 되돌려도 DB 데이터와 스키마는 돌아오지 않으므로 DB 변경 PR에는 복구 방법을 따로 적는다.
+
+일반 개발 중의 되돌리기는 `origin/develop`에서 새 브랜치를 만들어 develop으로 PR을 보낸다. 이미 main에 배포된 수정의 긴급 복구라면 기준을 `origin/main`으로 바꾸고 main 대상 PR로 처리한 후 develop에도 반영한다.
 
 **되돌릴 커밋부터 확인한다.** 아래 블록들은 `$sha`가 비어 있으면 안내만 출력하고 Git을 바꾸지 않는다. SHA는 GitHub의 해당 PR에서 40자리 전체를 복사해 따옴표 안에 넣는다. 짧은 SHA는 받지 않는다.
 
@@ -456,7 +458,7 @@ if ($sha -notmatch '^[0-9a-f]{40}$' -or -not $branch) {
 } elseif (git status --porcelain) {
   '중지: 커밋하지 않은 변경이 있다'
 } else {
-  git switch --no-track -c $branch origin/main
+  git switch --no-track -c $branch origin/develop
   if ($LASTEXITCODE -eq 0) { git revert --no-edit -m 1 $sha }
 }
 ```
@@ -473,7 +475,7 @@ if ($sha -notmatch '^[0-9a-f]{40}$' -or -not $branch) {
 } elseif (git status --porcelain) {
   '중지: 커밋하지 않은 변경이 있다'
 } else {
-  git switch --no-track -c $branch origin/main
+  git switch --no-track -c $branch origin/develop
   if ($LASTEXITCODE -eq 0) { git revert --no-edit $sha }
 }
 ```
@@ -501,9 +503,9 @@ git status --short --untracked-files=all
 ```powershell
 git status -sb
 git fetch origin
-git switch --no-track -c feat/26-survey-result origin/main
+git switch --no-track -c feat/26-survey-result origin/develop
 # B는 별도 PC에서 대신 다음 이름으로 시작
-# git switch --no-track -c fix/27-meal-search origin/main
+# git switch --no-track -c fix/27-meal-search origin/develop
 git diff --stat
 git diff --check
 git status --short
@@ -514,9 +516,10 @@ git diff --cached --check
 git commit -m "fix(ai): reuse completed itinerary on map entry"
 ```
 
-4. 개인 브랜치를 `git push -u origin HEAD`로 게시한다. 기능 PR은 `main`으로 보낸다. 대화 인용과 개인 설정 없이 현상, 원인, 수정, 전후 수치, 실행한 검사, 미검증 범위를 적는다. 상대 개발자가 로컬에서 확인한 뒤 저장소 소유자가 병합한다.
-5. 합쳐진 뒤 다른 사람은 `git fetch origin`으로 새 커밋을 받고 자기 브랜치에서 `git merge origin/main`로 반영한다. 충돌이 나오면 `git status`로 파일을 확인하고 두 사람이 결정한다. 충돌을 취소하려면 작업 시작 전에 깨끗했던 폴더에서만 `git merge --abort`를 사용한다. 공유 이력을 강제로 덮어쓰지 않는다.
-6. 의존성이나 Docker 설정이 변경됐으면 up --build와 smoke.py를 다시 실행한다. 수정한 쪽의 회귀 테스트도 함께 돌린다. 수치 보고에는 데이터 크기, 동시성, 외부 호출 모의 여부, 반복 횟수 및 실패 횟수를 포함한다.
+4. 개인 브랜치를 `git push -u origin HEAD`로 게시한다. 기능 PR은 `develop`으로 보낸다. 대화 인용과 개인 설정 없이 현상, 원인, 수정, 전후 수치, 실행한 검사, 미검증 범위를 적는다. 상대 개발자가 로컬에서 확인한 뒤 저장소 소유자가 병합한다.
+5. 합쳐진 뒤 다른 사람은 `git fetch origin`으로 새 커밋을 받고 자기 브랜치에서 `git merge origin/develop`로 반영한다. 충돌이 나오면 `git status`로 파일을 확인하고 두 사람이 결정한다. 충돌을 취소하려면 작업 시작 전에 깨끗했던 폴더에서만 `git merge --abort`를 사용한다. 공유 이력을 강제로 덮어쓰지 않는다.
+6. 두 사람은 같은 develop SHA를 받아 통합 검증한다. 의존성이나 Docker 설정이 변경됐으면 up --build와 smoke.py를 다시 실행한다. 수정한 쪽의 회귀 테스트도 함께 돌린다. 수치 보고에는 데이터 크기, 동시성, 외부 호출 모의 여부, 반복 횟수 및 실패 횟수를 포함한다.
+7. 통합 검증 통과 후 develop → main PR을 만들고 저장소 소유자가 확인·병합한다. main에만 긴급 수정이 들어간 경우 develop에도 PR로 동기화한다. 기존 PR의 base는 자동 변경하지 않는다.
 
 ### 리뷰에 남기는 실험 기록
 

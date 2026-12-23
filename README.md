@@ -1,6 +1,6 @@
 # RoutePick 🧭
 
-**[두 사람의 Git·Docker 개발 안내](docs/LOCAL-PAIR.md)** · 기준 브랜치 `main`
+**[두 사람의 Git·Docker 개발 안내](docs/LOCAL-PAIR.md)** · 안정판 `main` · 공용 개발판 `develop` · 기능 PR 대상 `develop`
 
 > AI 기반 여행 일정 생성 & 지도 기반 경로 최적화 웹 서비스
 
