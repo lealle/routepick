@@ -68,7 +68,7 @@ public class RouteController {
         try {
             return ResponseEntity.ok(routeService.getRouteDetail(routeId, viewerId));
         } catch (RouteAccessDeniedException e) {
-            return ResponseEntity.status(toStatus(e)).build();
+            return ResponseEntity.status(e.getStatus()).build();
         }
     }
 
@@ -93,14 +93,8 @@ public class RouteController {
             boolean isPublic = routeService.changeVisibility(routeId, loginUser.getId(), body.getIsPublic());
             return ResponseEntity.ok(new RouteVisibilityResponse(isPublic));
         } catch (RouteAccessDeniedException e) {
-            return ResponseEntity.status(toStatus(e)).build();
+            return ResponseEntity.status(e.getStatus()).build();
         }
-    }
-
-    private static HttpStatus toStatus(RouteAccessDeniedException e) {
-        return e.getReason() == RouteAccessDeniedException.Reason.LOGIN_REQUIRED
-                ? HttpStatus.UNAUTHORIZED
-                : HttpStatus.FORBIDDEN;
     }
 
     /**

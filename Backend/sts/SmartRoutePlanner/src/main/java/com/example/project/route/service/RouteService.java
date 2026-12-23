@@ -129,7 +129,7 @@ public class RouteService {
         // 1. Route(일정) 본체 조회
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
-        checkReadable(route, viewerId);
+        RouteReadPolicy.checkReadable(route, viewerId);
 
         // 2. RoutePlace(연결정보) 조회 
         // ★ 핵심 1: DB에서 가져올 때 이미 dayIndex, orderIndex 순으로 정렬되어 옴
@@ -281,30 +281,11 @@ public class RouteService {
     public boolean changeVisibility(Long routeId, Integer loginUserId, boolean isPublic) {
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
-        if (!isOwner(route, loginUserId)) {
+        if (!RouteReadPolicy.isOwner(route, loginUserId)) {
             throw new RouteAccessDeniedException(Reason.NOT_OWNER);
         }
         route.setPublic(isPublic);
         return route.isPublic();
-    }
-
-    /** 공개 일정은 누구나, 비공개 일정은 작성자만 읽을 수 있습니다. */
-    private void checkReadable(Route route, Integer viewerId) {
-        if (route.isPublic()) {
-            return;
-        }
-        if (viewerId == null) {
-            throw new RouteAccessDeniedException(Reason.LOGIN_REQUIRED);
-        }
-        if (!isOwner(route, viewerId)) {
-            throw new RouteAccessDeniedException(Reason.NOT_OWNER);
-        }
-    }
-
-    /** 작성자 ID 는 지연 로딩 프록시에서도 추가 조회 없이 읽힙니다. */
-    private boolean isOwner(Route route, Integer userId) {
-        Integer ownerId = route.getUser() != null ? route.getUser().getId() : null;
-        return ownerId != null && Objects.equals(ownerId, userId);
     }
 
     /**
