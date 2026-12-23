@@ -3,8 +3,11 @@ import "../../resources/css/SurveyPage.css";
 import {Link} from 'react-router-dom';
 import survey from './../../resources/img/welcome.png';
 import Footer from '../../components/common/Footer';
+import { useAuth } from '../Login/AuthContext';
+import { loginPath } from '../../lib/loginReturn.js';
 
 function SurveyFirstPage() {
+    const { isLoggedIn } = useAuth();
     
     // 유효성 검사 등 필요한 로직
     const handleNextClick = () => {
@@ -19,15 +22,21 @@ function SurveyFirstPage() {
         <div className="survey-center">
         <img src={survey} width={400} />
             <h1>
-            AI 콕콕 플래너에<br/> 오신것을 환영합니다.
+            AI 톡톡 플래너에<br/> 오신 것을 환영합니다.
             </h1>
             <br/><br/> 
             <h3>
-                국내 여행을 계획 중이신가요?<br/>
+                여행을 계획 중이신가요?<br/>
                 여행을 떠날 지역, 기간, 테마만 알려주시면<br/>
                 자동으로 맞춤형 코스를 만들어 드립니다.
             </h3>
 
+            {!isLoggedIn && (
+                <p>
+                    AI 일정을 만들고 저장하려면 로그인이 필요해요.{' '}
+                    <Link to={loginPath(window.location)}>먼저 로그인하기</Link>
+                </p>
+            )}
             <br/>
             <Link to="/survey/SurveyTwoPage" 
             className="cta-button"

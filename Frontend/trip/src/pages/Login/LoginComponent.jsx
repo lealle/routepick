@@ -3,12 +3,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../../resources/css/Login.css';
 
-import LoginImg from '../../resources/img/login.png';
-import Naver from '../../resources/img/naver1.png';
-import Kakao from '../../resources/img/kakao2.png';
-import Google from '../../resources/img/google1.png';
+import LoginImg from '../../resources/img/login.webp';
 
-const LoginComponent = ({ onLogin, error, isSending }) => {
+const LoginComponent = ({ onLogin, error, isSending, signupPath = '/signup' }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,16 +71,7 @@ const LoginComponent = ({ onLogin, error, isSending }) => {
 
       {/* 링크 */}
       <div className="link-group">
-        <Link to="/signup">회원가입 하기</Link>
-        <a href="#" onClick={(e) => e.preventDefault()}>비밀번호 찾기</a>
-      </div>
-
-      {/* SNS 로그인 */}
-      <p className="sns-login-title">SNS 계정 간편 로그인</p>
-      <div className="sns-icons">
-        <img src={Naver} alt="네이버 로고" className="sns-icons" />
-        <img src={Kakao} alt="카카오 로고" className="sns-icons" />
-        <img src={Google} alt="구글 로고" className="sns-icons" />
+        <Link to={signupPath}>회원가입 하기</Link>
       </div>
     </div>
   );

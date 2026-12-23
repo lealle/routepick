@@ -167,6 +167,22 @@ class LoginRevocationTest {
     }
 
     @Test
+    void 새_비밀번호는_가입과_같은_규칙을_지켜야_하고_거절되면_로그인은_그대로다() throws Exception {
+        Login login = login(PASSWORD);
+
+        for (String refused : new String[] { "", "1234567", "가".repeat(25) }) {
+            MockHttpServletResponse response = send(post("/api/user/change-password"), login.access(),
+                    Map.of("currentPassword", PASSWORD, "newPassword", refused, "confirmationPassword", refused));
+            assertThat(response.getStatus()).as(refused).isEqualTo(400);
+            assertThat(json.readTree(response.getContentAsByteArray()).path("code").asText()).isEqualTo("INVALID_REQUEST");
+        }
+        assertThat(send(post("/api/user/change-password"), login.access(), Map.of()).getStatus()).isEqualTo(400);
+
+        assertThat(me(login.access())).isEqualTo(200);
+        assertThat(authenticate(PASSWORD).getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void 탈퇴하면_모든_로그인이_끝나고_일정_생성과_복구도_할_수_없다() throws Exception {
         Login other = login(PASSWORD);
         Login current = login(PASSWORD);

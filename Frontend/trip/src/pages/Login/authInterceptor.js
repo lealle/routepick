@@ -1,4 +1,5 @@
 import { AuthError, endSession, isAuthRequest } from '../../lib/authSession.js';
+import { loginPath } from '../../lib/loginReturn.js';
 
 /**
  * 로그인이 끝났을 때 화면을 어떻게 할지 정합니다 (axiosConfig.js 의 api, useRouteLogic.jsx 의 simpleAxios 가 함께 쓴다).
@@ -41,7 +42,7 @@ export function attachAuthInterceptor(instance, {
     if (ended && !isEditing()) {
       const usedToken = error instanceof AuthError ? null : config.headers?.Authorization?.replace('Bearer ', '');
       // 비로그인도 여는 화면(공유 링크)은 _skipLoginRedirect 로 이동을 막고 직접 안내한다.
-      if (endSession(usedToken) && !config?._skipLoginRedirect) navigate(LOGIN_PATH);
+      if (endSession(usedToken) && !config?._skipLoginRedirect) navigate(loginPath(globalThis.window?.location));
     }
     // 공유 링크 화면은 서버가 준 원래 401 을 보고 안내한다.
     return Promise.reject(ended && config?._skipLoginRedirect ? error.cause ?? error : error);

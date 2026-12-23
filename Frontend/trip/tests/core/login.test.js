@@ -81,3 +81,9 @@ test('로그인을 연달아 눌러도 요청은 한 번이고, 실패하면 다
   await ui.settle();
   assert.deepEqual(ui.log.navigate, ['/']);
 });
+
+test('아직 만들지 않은 비밀번호 찾기와 SNS 로그인은 보이지 않는다', async () => {
+  const { ui } = await openLogin(() => issued);
+  assert.doesNotMatch(ui.text, /비밀번호 찾기|SNS/);
+  assert.deepEqual(ui.nodes.filter(({ props }) => /네이버|카카오|구글/.test(props.alt ?? '')), []);
+});

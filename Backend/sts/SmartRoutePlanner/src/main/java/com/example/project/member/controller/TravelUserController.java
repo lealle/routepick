@@ -14,6 +14,7 @@ import com.example.project.member.service.TravelUserService;
 import com.example.project.route.dto.RouteListItemDto;
 import com.example.project.security.user.ChangePasswordRequest;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -47,7 +48,7 @@ public class TravelUserController {
     // =========================
     @PostMapping("/change-password")
     public ResponseEntity<String> changePassword(
-            @RequestBody ChangePasswordRequest req,
+            @Valid @RequestBody ChangePasswordRequest req,
             Principal principal) {
 
         service.changePassword(req, principal);
