@@ -54,7 +54,7 @@ docker compose --env-file NUL up -d --build --wait --wait-timeout 180
 docker compose --env-file NUL ps
 ```
 
-잠시 중지할 때는 `docker compose --env-file NUL stop`, 다시 시작할 때는 `docker compose --env-file NUL start`를 실행한다. 계정과 DB에 저장한 일정은 프로젝트 전용 볼륨에 남는다. 볼륨을 삭제하지 않는다. 재시작 후에는 기존 계정으로 다시 로그인한다. 실제 API 모드, 테스트, 브랜치 운영은 [개발 안내](docs/LOCAL-PAIR.md)를 참고한다.
+잠시 중지할 때는 `docker compose --env-file NUL stop`, 다시 시작할 때는 `docker compose --env-file NUL start`를 실행한다. 계정과 DB에 저장한 일정은 프로젝트 전용 볼륨에 남는다. 볼륨을 삭제하지 않는다. 다시 시작해도 14일 동안은 로그인이 유지된다. 실제 API 모드, 테스트, 브랜치 운영은 [개발 안내](docs/LOCAL-PAIR.md)를 참고한다.
 
 ## 모듈별 직접 실행
 

@@ -69,7 +69,7 @@ macOS나 Linux에서는 NUL을 /dev/null로 바꾼다. 이 옵션은 개인별 �
 | 서비스 | 역할 | 수정 후 반영 |
 |---|---|---|
 | web | React와 Vite. 호스트의 127.0.0.1에서만 접속. /sts 요청은 Spring으로 전달 | src 저장 시 자동 반영. Vite 설정, 의존성, public 변경은 이미지 재빌드 |
-| api | Spring Boot와 Oracle 호환 모드 H2. 인증, 요청 검증, 비동기 작업 처리 | Java 수정 뒤 재빌드. 계정과 저장된 일정 유지. 재시작 뒤 다시 로그인 |
+| api | Spring Boot와 Oracle 호환 모드 H2. 인증, 요청 검증, 비동기 작업 처리 | Java 수정 뒤 재빌드. 계정, 저장된 일정, 로그인 유지 |
 | ai | FastAPI와 실제 내부 키 검사. 외부 제공자 대신 dev/fixture.py가 샘플 결과 반환 | fixture와 내부 인증 모듈 수정 후 ai 재시작. 실제 생성기 수정은 별도 Python 테스트로 검증 |
 
 Spring과 AI는 내부 네트워크만 쓴다. 외부 지도·실제 식당 데이터·실제 AI 요금·Oracle 호환성은 이 실행으로 검증되지 않는다. 내부 키는 전용 Docker 볼륨에서 생성한다. 브라우저나 Git에 키를 복사하지 않는다. 각자의 H2 데이터도 공유되지 않는다. 같은 입력을 재현하려면 샘플과 테스트를 Git으로 전달한다.
@@ -79,7 +79,7 @@ Spring과 AI는 내부 네트워크만 쓴다. 외부 지도·실제 식당 데�
 1. Windows에서 Docker Desktop을 열고 Linux 엔진이 준비될 때까지 기다린다. Windows PowerShell에서 compose.yaml이 있는 저장소 루트를 연다. 이 폴더를 IDE에서 열어야 화면 변경이 반영된다.
 2. 기존 컨테이너가 있어도 이 변경을 처음 적용할 때는 위의 up --build 명령으로 이미지를 다시 만든다. start만 하면 이전 Java 이미지가 실행될 수 있다. 기존 메모리 DB에서 자동 이관되지는 않는다. 이전 테스트 자료가 필요하면 먼저 보존한다.
 3. 브라우저에서 `http://localhost:5173/signup`을 열고 필수 항목을 가상 정보로 채운 뒤, 다른 서비스에 쓰지 않는 8자리 이상 암호를 입력한다. 가입하면 바로 로그인되고 홈에 환영 문구가 나온다. 이어서 `/survey/SurveyFirstPage`에서 이틀 일정을 요청한다. 예제에서는 일자별 Demo 장소가 보여야 한다. 외부 지도와 실제 추천은 5174에서 별도 검증한다.
-4. 계정 유지 확인은 중지와 재개 후 방금 만든 계정으로 다시 로그인한다. 테스트로 만든 임시 계정은 실제 개발 DB에 존재하지 않는다. 재시작 후 이전 토큰이 남아 있으면 로그아웃한 다음 기존 계정으로 로그인한다.
+4. 계정 유지 확인은 중지와 재개 후 방금 만든 계정으로 다시 로그인한다. 테스트로 만든 임시 계정은 실제 개발 DB에 존재하지 않는다. 로그인이 풀려 있으면 기존 계정으로 다시 로그인한다.
 
 ### 직접 일정 만들기
 
@@ -372,12 +372,37 @@ Get-Content -Raw dev/check-preview.mjs | docker compose --env-file NUL exec -T w
 
 ### DB가 남는 조건
 
-API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스키마 정책은 update다. 같은 Docker 엔진, 같은 Compose 프로젝트와 볼륨에서 stop/start, Docker Desktop 재시작, down 후 up, 이미지 재빌드를 해도 커밋한 데이터가 남는다. 로그인 토큰은 API를 다시 시작하면 바뀐 서명 키 때문에 만료될 수 있다. **기존 계정으로 다시 로그인**한다. 저장 버튼이 있는 버전인지는 위의 [직접 일정 만들기](#직접-일정-만들기)에서 확인한다. 저장하지 않은 브라우저 화면과 진행 중인 작업의 복원은 보장하지 않는다.
+API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스키마 정책은 update다. 같은 Docker 엔진, 같은 Compose 프로젝트와 볼륨에서 stop/start, Docker Desktop 재시작, down 후 up, 이미지 재빌드를 해도 커밋한 데이터가 남는다. 로그인 서명 키도 같은 볼륨의 `/data/login.key`에 두므로 API를 다시 시작해도 로그인이 풀리지 않는다. 로그인은 14일 뒤에 끝난다. 저장 버튼이 있는 버전인지는 위의 [직접 일정 만들기](#직접-일정-만들기)에서 확인한다. 저장하지 않은 브라우저 화면과 진행 중인 작업의 복원은 보장하지 않는다.
 
 - 예제 볼륨은 `routepick-dev_database`, 실연동은 `routepick-providers_database`다. 프로젝트 이름을 바꾸면 새 DB가 열린다. 계정이 안 보이면 먼저 Docker context, 프로젝트와 모드를 확인한다.
 - 기존 메모리 DB에서 자동 이관되지 않는다. 이전 컨테이너가 있다면 필요한 자료를 먼저 별도로 보존하고 첫 적용 시 `docker compose --env-file NUL up -d --build --wait`로 새 구성을 반영한다. 중지한 이전 컨테이너를 start만 하면 새 볼륨이 적용되지 않는다.
-- **볼륨 삭제 옵션인 down -v, Docker 초기화, 볼륨 정리 금지.** 볼륨은 백업이 아니다. 중요한 변경 전에 API를 멈추고 Docker Desktop의 Volumes에서 해당 DB 볼륨을 별도 파일로 내보낸다. 복구 시 새 볼륨으로 검증한 후 전환한다. DB 파일, 백업, 키는 Git에 넣지 않는다.
+- **볼륨 삭제 옵션인 down -v, Docker 초기화, 볼륨 정리 금지.** 볼륨은 백업이 아니다. 새 코드를 받기 전에 아래 [DB 백업](#db-백업)을 실행한다. DB 파일, 백업, 키는 Git에 넣지 않는다.
 - 보존 확인은 가상 계정 가입 → 합성 장소를 `POST /api/place`로 먼저 등록 → 테스트 일정 저장 API 사용 → stop/start → 같은 계정으로 로그인 → 저장한 일정 조회 순서로 한다. 자동 검사는 루트에서 `python -B -m unittest discover -s dev -p test_storage.py`, Spring 모듈에서 `.\gradlew.bat test --tests '*DockerStorageTest'`로 실행한다. 각각 두 모드의 볼륨과 임시 H2 재연결을 검사한다.
+
+#### DB 백업
+
+API를 잠시 멈추고 DB 파일을 저장소 옆의 `routepick-backup` 폴더로 복사한다. 저장소 루트에서 실행한다.
+
+```powershell
+New-Item -ItemType Directory -Force ..\routepick-backup | Out-Null
+$backup = "..\routepick-backup\routepick-$(Get-Date -Format yyyyMMdd-HHmmss).mv.db"
+docker compose --env-file NUL stop api
+docker compose --env-file NUL cp api:/data/routepick.mv.db $backup
+docker compose --env-file NUL up -d --wait
+Get-Item $backup
+```
+
+마지막에 파일 이름과 크기가 나오면 끝이다. 백업에는 계정 정보가 들어 있으므로 다른 사람에게 보내지 않는다.
+
+되돌릴 때는 지금 DB를 먼저 같은 방법으로 백업한 뒤, `$backup`에 되돌릴 파일의 경로를 넣고 실행한다. 백업한 뒤에 만든 계정과 일정은 사라진다.
+
+```powershell
+docker compose --env-file NUL stop api
+docker compose --env-file NUL cp $backup api:/data/routepick.mv.db
+docker compose --env-file NUL up -d --wait
+```
+
+#### 자주 겪는 문제
 
 - 포트 충돌이 나면 5173을 쓰는 프로그램을 원래 켠 곳에서 종료한다. 꼭 다른 포트가 필요하면 `ROUTEPICK_PORT`를 쓴다. Compose가 화면 포트와 Spring의 허용 주소를 함께 바꾼다. Docker 없이 켤 때는 `APP_CORS_ALLOWED_ORIGINS`에 실제 브라우저 주소를 적는다. 이 값은 기본 목록에 더하지 않고 전체를 대체하므로 쓸 주소를 쉼표로 모두 적는다. 5174는 실제 연동 전용으로 비워 둔다. 로그인이 풀리면 재로그인한다.
 - 같은 PC에서 두 작업 폴더를 동시에 띄울 때는 포트와 함께 `$env:COMPOSE_PROJECT_NAME = 'routepick-b'`도 바꾼다. 포트는 `ROUTEPICK_PORT`로 지정한다. 이후 ps, logs, down 모두 같은 터미널에서 실행한다.

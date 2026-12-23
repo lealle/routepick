@@ -46,6 +46,8 @@ services:
       ROUTEPICK_API: http://api:8080
       VITE_SALT: routepick-demo
       CHOKIDAR_USEPOLLING: "true"
+      # The default of 100 ms keeps a CPU core busy even when nobody uses the page.
+      CHOKIDAR_INTERVAL: "1000"
     volumes:
       - ./Frontend/trip/src:/app/src:ro
     depends_on:
