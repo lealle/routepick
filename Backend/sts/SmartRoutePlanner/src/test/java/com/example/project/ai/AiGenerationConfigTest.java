@@ -15,16 +15,41 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 class AiGenerationConfigTest {
 
     @Test
-    @DisplayName("기본값: 연결 2초, 응답 90초, 5분 뒤 시간 초과, 동시 2~4개, 대기 20개")
+    @DisplayName("기본값: 연결 2초, 응답 90초, 5분 뒤 시간 초과, 동시 4개, 대기 20개")
     void defaults() {
         AiGenerationProperties p = AiGenerationProperties.defaults();
         assertThat(p.connectTimeout()).isEqualTo(Duration.ofSeconds(2));
         assertThat(p.readTimeout()).isEqualTo(Duration.ofSeconds(90));
         assertThat(p.staleAfter()).isEqualTo(Duration.ofMinutes(5));
         assertThat(p.staleAfter()).isGreaterThan(p.readTimeout());
-        assertThat(p.corePoolSize()).isEqualTo(2);
+        assertThat(p.corePoolSize()).isEqualTo(4);
         assertThat(p.maxPoolSize()).isEqualTo(4);
         assertThat(p.queueCapacity()).isEqualTo(20);
+    }
+
+    @Test
+    @DisplayName("기본 설정에서 요청 4건은 대기열에서 기다리지 않고 바로 시작한다")
+    void runsUpToMaxWithoutWaiting() throws InterruptedException {
+        ThreadPoolTaskExecutor executor = new AiGenerationConfig().aiGenerationExecutor(AiGenerationProperties.defaults());
+        executor.initialize();
+        CountDownLatch started = new CountDownLatch(4);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            for (int i = 0; i < 4; i++) {
+                executor.execute(() -> {
+                    started.countDown();
+                    try {
+                        release.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
+            assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            release.countDown();
+            executor.shutdown();
+        }
     }
 
     @Test

@@ -7,7 +7,6 @@ import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -25,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class AuthenticationController {
 
   private final AuthenticationService service;
+  private final LoginAttemptLimiter attempts;
 
   @PostMapping("/register")
   public ResponseEntity<AuthenticationResponse> register(
@@ -43,7 +43,10 @@ public class AuthenticationController {
   public ResponseEntity<AuthenticationResponse> authenticate(
       @RequestBody AuthenticationRequest request
   ) {
-    return ResponseEntity.ok(service.authenticate(request));
+    attempts.beforeCheck(request.getEmail());
+    AuthenticationResponse login = service.authenticate(request);
+    attempts.succeeded(request.getEmail());
+    return ResponseEntity.ok(login);
   }
 
   @PostMapping("/refresh-token")
@@ -51,11 +54,6 @@ public class AuthenticationController {
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
   ) {
     return ResponseEntity.ok(service.refreshToken(authHeader));
-  }
-
-  @GetMapping("/demo-controller")
-  public ResponseEntity<String> sayHello() {
-    return ResponseEntity.ok("인증 성공! 이 메시지는 보안 토큰이 있어야만 보입니다.");
   }
 
 }
