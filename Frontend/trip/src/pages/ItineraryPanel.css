@@ -262,6 +262,7 @@
   font-size: 14px;
 }
 
+.mappage-container:has(.rp-planner) .searchbox-input:focus-visible,
 .rp-planner button:focus-visible,
 .sidebar-toggle-btn.rp-fold:focus-visible {
   outline: 3px solid #103967;
@@ -296,10 +297,6 @@
   .mappage-container:has(.rp-planner) .searchbox-container {
     width: 100%;
     top: 0;
-  }
-  .mappage-container:has(.rp-planner) .searchbox-input:focus-visible {
-    outline: 3px solid #103967;
-    outline-offset: 2px;
   }
   .mappage-container:has(.open .rp-planner .itinerary-tab) .searchbox-overlay {
     visibility: hidden;
