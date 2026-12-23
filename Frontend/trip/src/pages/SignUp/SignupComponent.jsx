@@ -21,7 +21,6 @@ const SignupComponent = () => {
   const [formData, setFormData] = useState({
     email: '',
     nickname: '',
-    birthdate: '',
     gender: '',
     password: '',
     confirmPassword: '',
@@ -156,19 +155,6 @@ const SignupComponent = () => {
             />
           </div>
 
-          {/* 4. 생년월일 */}
-          <div className="input-group">
-            <label htmlFor="birthdate">생년월일 </label>
-            <input
-              id="birthdate"
-              type="date" // 캘린더 대신 date input 사용
-              className="login-input"
-              value={formData.birthdate}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          
           {/* 5. 성별 */}
           <div className="input-group">
             <label htmlFor="gender">성별</label>
