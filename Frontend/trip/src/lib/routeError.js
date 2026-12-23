@@ -12,6 +12,24 @@ export function isResponseLost(error) {
   return response ? response.status >= 500 && !response.data?.code : LOST_CODES.includes(code);
 }
 
+/** 이미 일정을 만든 저장 키로 다른 내용을 보내 거절됐는지. 앞서 응답을 받지 못한 저장이 사실은 성공했다는 뜻입니다. */
+export const isSaveKeyReused = (error) => error?.response?.data?.code === 'SAVE_KEY_REUSED';
+
+const CHECK_MY_ROUTES = "새 탭에서 '나의 여행지'(내 일정)를 열어 먼저 확인해주세요.";
+
+/** 새 일정을 저장하지 못한 이유. */
+export function createFailure(error) {
+  if (isSaveKeyReused(error)) {
+    return `앞서 보낸 저장으로 만든 일정이 이미 있을 수 있어 저장하지 않았습니다. 작성한 내용은 이 화면에 그대로 있습니다. ${CHECK_MY_ROUTES} `
+      + "일정이 있으면 그 일정을 열어 고치고, 하나 더 만들려면 '새 일정으로 저장'을 눌러주세요.";
+  }
+  if (isResponseLost(error)) {
+    return '응답을 받지 못해 일정이 저장됐는지 확인하지 못했습니다. 작성한 내용은 이 화면에 그대로 있습니다. '
+      + `이 화면에서 제목과 일정을 바꾸지 않고 다시 저장하면 일정이 두 개가 되지 않습니다. 내용을 바꾸거나 새로고침했다면 ${CHECK_MY_ROUTES}`;
+  }
+  return '저장 실패: 서버 에러가 발생했습니다.';
+}
+
 const MESSAGES = {
   network: '서버에 연결하지 못했습니다. 연결 상태를 확인해주세요.',
   session: '로그인 상태를 확인하지 못했습니다. 잠시 뒤 다시 시도해주세요.',

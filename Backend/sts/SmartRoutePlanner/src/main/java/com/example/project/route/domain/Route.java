@@ -9,6 +9,8 @@ import com.example.project.place.domain.Place;
 
 import org.hibernate.annotations.ColumnDefault;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,11 +22,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.Setter;
 
 @Entity
-@Table(name = "route")
+@Table(name = "route",
+        uniqueConstraints = @UniqueConstraint(name = "uk_route_save_key", columnNames = "save_key"))
 @Getter
 @Setter
 public class Route {
@@ -60,6 +64,19 @@ public class Route {
     @Column(name = "is_public", nullable = false)
     @ColumnDefault("1")
     private boolean isPublic = false;
+
+    /**
+     * 저장 요청을 구분하는 값(사용자 번호와 Idempotency-Key의 해시). 키 없이 만든 일정과 기존 일정은 null입니다.
+     * (Oracle·H2 모두 유니크 열 하나에는 NULL 여러 개를 허용합니다. 사용자 번호와 묶은 복합 유니크는 허용하지 않습니다.)
+     */
+    @JsonIgnore
+    @Column(name = "save_key", length = 64, updatable = false)
+    private String saveKey;
+
+    /** 만들 때 받은 내용의 해시. 같은 키의 재시도가 같은 내용인지 비교하며, 일정을 고쳐도 바꾸지 않습니다. */
+    @JsonIgnore
+    @Column(name = "save_hash", length = 64, updatable = false)
+    private String saveHash;
 
     @OneToMany(mappedBy = "route", cascade = CascadeType.ALL)
     private List<RoutePlace> routePlaces = new ArrayList<>();

@@ -9,12 +9,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.project.global.exception.RouteSaveKeyReusedException;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
@@ -49,9 +51,12 @@ public class RouteService {
      * <p>
      * 장소는 {@link com.example.project.route.service.RouteCommandService}가 트랜잭션 밖에서
      * 미리 조회·저장해서 {@code places}로 넘겨줍니다. 이 메서드 안에서는 외부 API를 부르지 않습니다.
+     *
+     * @param saveKey 재시도를 구분하는 값. 일정과 함께 저장되고 함께 롤백됩니다. 키 없는 요청이면 null
      */
     @Transactional
-    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, Map<String, Place> places) {
+    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, Map<String, Place> places,
+                            RouteSaveKey saveKey) {
 
         TravelUser user = travelUserRepository.findById(loginUserId)
                 .orElseThrow(() ->
@@ -63,6 +68,10 @@ public class RouteService {
         route.setStartDate(dto.getStartDate());
         route.setEndDate(dto.getEndDate());
         route.setTotalDays(dto.getPlaces().size());
+        if (saveKey != null) {
+            route.setSaveKey(saveKey.key());
+            route.setSaveHash(saveKey.hash());
+        }
 
         Route saved = routeRepository.save(route);
 
@@ -91,6 +100,20 @@ public class RouteService {
         }
 
         return saved.getId();
+    }
+
+    /**
+     * 같은 저장 요청으로 이미 만든 일정의 ID.
+     *
+     * @throws RouteSaveKeyReusedException 키는 같은데 내용이 다를 때
+     */
+    public Optional<Long> findSaved(RouteSaveKey saveKey) {
+        return routeRepository.findBySaveKey(saveKey.key()).map(route -> {
+            if (!saveKey.hash().equals(route.getSaveHash())) {
+                throw new RouteSaveKeyReusedException();
+            }
+            return route.getId();
+        });
     }
 
     /**

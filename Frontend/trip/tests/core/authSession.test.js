@@ -225,3 +225,11 @@ for (const status of [200, 401, 403]) {
     assert.deepEqual(used, [old]);
   });
 }
+
+test('저장과 수정은 보내는 일정 내용을 콘솔에 남기지 않는다', async () => {
+  const tab = openTab();
+  await tab.route.handleCreateRoute(DRAFT);
+  await tab.route.handleUpdateRoute('hash-55', DRAFT);
+  assert.equal(tab.saved.length, 2);
+  assert.doesNotMatch(JSON.stringify(tab.logs), /합성 일정|test-place-01/);
+});
