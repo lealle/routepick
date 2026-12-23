@@ -324,24 +324,23 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
       });
   };
 
-  // 5. [Share] 공유하기: 일정을 공개로 바꾼 뒤에만 링크를 보여줍니다.
-  //    hashedRouteId: encodeId 로 변환된 ID. 성공하면 true, 실패하면 안내 후 false.
-  const handleShareRoute = (hashedRouteId) => {
-    if (!hashedRouteId) {
-      alert("공유할 일정을 찾을 수 없습니다.");
-      return Promise.resolve(false);
-    }
-    return api.changeVisibility(hashedRouteId, true)
+  // 5. [Share] 목록 응답에는 공개 여부가 없어 상세에서 확인합니다. 확인하지 못하면 false라 공개 전에 다시 묻게 됩니다.
+  const isRoutePublic = (hashedRouteId) =>
+    api.getRouteDetail(hashedRouteId)
       .then((data) => data?.isPublic === true)
       .catch((err) => {
-        console.error("공개 전환 실패", err?.response?.status, err?.code);
+        console.error("공개 여부 확인 실패", err?.response?.status, err?.code);
         return false;
-      })
-      .then((ok) => {
-        if (!ok) alert("공유 링크를 만들지 못했습니다. 잠시 후 다시 시도해주세요.");
-        return ok;
       });
-  };
+
+  //    공개 여부를 바꿉니다. 서버가 바꿨다고 답한 때만 true이고, 실패 안내는 화면이 합니다.
+  const handleShareRoute = (hashedRouteId, isPublic) =>
+    api.changeVisibility(hashedRouteId, isPublic)
+      .then((data) => data?.isPublic === isPublic)
+      .catch((err) => {
+        console.error("공개 여부 변경 실패", err?.response?.status, err?.code);
+        return false;
+      });
 
 
   // 3. [Read - List] 내 여행 목록 조회
@@ -410,7 +409,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     handleGetRouteDetail, // 2. [Read - Detail] 상세 조회 및 데이터 복원 ★ 중요
     handleGetMyRoutes,  // 3. [Read - List] 내 여행 목록 조회
     handleDeleteRoute, // 4. [Delete] 일정 삭제
-    handleShareRoute,  // 5. [Share] 공개 전환 후 공유
+    isRoutePublic,     // 5. [Share] 공개 여부 확인
+    handleShareRoute,  // 5. [Share] 공개 여부 변경
     handleUpdateRoute    // 🔥 [Update] 추가됨!
   };
 };

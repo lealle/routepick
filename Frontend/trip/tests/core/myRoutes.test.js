@@ -117,16 +117,129 @@ test('다시 조회하는 동안 기존 카드를 유지하고, 늦게 온 이�
   assert.deepEqual(titles(ui), ['합성 일정 2']);
 });
 
-test('공유하기는 공개로 바꾼 일정의 링크를 보여 준다', async () => {
+/** 일정 1, 2가 있는 목록을 엽니다. visible은 서버에 저장된 공개 여부, patched는 보낸 공개 변경 요청입니다. */
+async function openShare({ visible = {}, detail, patch, copy = () => true } = {}) {
   const patched = [];
   const ui = await openScreen(PATH, {
-    api: { get: () => [route(1), route(2)], patch: (url, body) => { patched.push([url, body]); return { isPublic: true }; } },
+    api: {
+      get: (url) => {
+        if (url.startsWith('/member/')) return [route(1), route(2)];
+        return detail ? detail(url) : { isPublic: visible[url] === true };
+      },
+      patch: (url, body) => {
+        patched.push([url, body]);
+        if (patch) return patch(url, body);
+        visible[url.replace('/visibility', '')] = body.isPublic;
+        return { isPublic: body.isPublic };
+      },
+    },
     window: { location: { origin: 'http://localhost' } },
+    document: { execCommand: copy },
   });
   await ui.settle();
-  await ui.press(ui.find('btn-share')[1]);
+  const share = (n) => ui.press(ui.find('btn-share')[n - 1]);
+  const link = () => ui.find('input')[0]?.props.value;
+  return { ui, patched, share, link };
+}
+const PUBLISH = '공개하고 링크 만들기';
+const UNPUBLISH = '비공개로 되돌리기';
+
+test('공유하기는 누구나 볼 수 있다고 알리고, 취소하면 공개하지 않는다', async () => {
+  const { ui, patched, share, link } = await openShare();
+  await share(2);
+  assert.match(ui.text, /링크를 아는 사람은 누구나/);
+  assert.equal(link(), undefined);
+  await ui.press(button(ui, '취소하기'));
+  assert.deepEqual(patched, []);
+  assert.equal(button(ui, PUBLISH), undefined);
+  assert.deepEqual(ui.log.alerts, []);
+});
+
+test('확인하면 그 일정만 공개하고 공개 상태라는 안내와 링크를 보여 준다', async () => {
+  const { ui, patched, share, link } = await openShare();
+  await share(2);
+  const publish = button(ui, PUBLISH);
+  publish.props.onClick(); // 화면이 다시 그려지기 전의 두 번째 누름까지 막아야 한다
+  await ui.press(publish);
   assert.deepEqual(patched, [['/hash-2/visibility', { isPublic: true }]]);
-  assert.equal(ui.find('input')[0].props.value, 'http://localhost/mapdetail/hash-2');
+  assert.equal(link(), 'http://localhost/mapdetail/hash-2');
+  assert.match(ui.text, /공개 상태/);
+});
+
+test('이미 공개한 일정은 다시 묻지 않고 링크를 보여 준다', async () => {
+  const { ui, patched, share, link } = await openShare({ visible: { '/hash-1': true } });
+  await share(1);
+  assert.equal(link(), 'http://localhost/mapdetail/hash-1');
+  await ui.press(button(ui, '닫기'));
+  await share(2);
+  await ui.press(button(ui, PUBLISH));
+  await ui.press(button(ui, '닫기'));
+  await share(2);
+  assert.equal(link(), 'http://localhost/mapdetail/hash-2');
+  assert.equal(patched.length, 1);
+});
+
+test('공유 창에서 비공개로 되돌리면 링크를 숨기고, 다시 공유할 때 또 묻는다', async () => {
+  const { ui, patched, share, link } = await openShare({ visible: { '/hash-1': true } });
+  await share(1);
+  await ui.press(button(ui, UNPUBLISH));
+  assert.deepEqual(patched, [['/hash-1/visibility', { isPublic: false }]]);
+  assert.equal(link(), undefined);
+  assert.match(ui.text, /비공개로 되돌렸습니다/);
+  await ui.press(button(ui, '닫기'));
+  await share(1);
+  assert.ok(button(ui, PUBLISH));
+});
+
+test('공개 여부를 바꾸지 못하면 창 안에서 알리고 상태를 바꾸지 않는다', async () => {
+  for (const patch of [() => { throw httpError(500); }, () => { throw lostConnection(); }, () => '']) {
+    const asked = await openShare({ patch });
+    await asked.share(1);
+    await asked.ui.press(button(asked.ui, PUBLISH));
+    assert.equal(asked.ui.find((node) => node.props.role === 'alert').length, 1);
+    assert.equal(asked.link(), undefined);
+    assert.equal(button(asked.ui, PUBLISH).props.disabled, false);
+
+    const shared = await openShare({ patch, visible: { '/hash-1': true } });
+    await shared.share(1);
+    await shared.ui.press(button(shared.ui, UNPUBLISH));
+    assert.equal(shared.ui.find((node) => node.props.role === 'alert').length, 1);
+    assert.equal(shared.link(), 'http://localhost/mapdetail/hash-1');
+    assert.doesNotMatch(shared.ui.text, /되돌렸습니다/);
+    assert.deepEqual([...asked.ui.log.alerts, ...shared.ui.log.alerts], []);
+  }
+});
+
+test('공개 여부를 확인하지 못하면 공개하지 않고 먼저 묻는다', async () => {
+  const { ui, patched, share } = await openShare({ detail: () => { throw httpError(500); } });
+  await share(1);
+  assert.ok(button(ui, PUBLISH));
+  assert.deepEqual(patched, []);
+});
+
+test('늦게 온 다른 일정의 공개 여부는 버린다', async () => {
+  const waiting = {};
+  const { ui, share, link } = await openShare({ detail: (url) => new Promise((resolve) => { waiting[url] = resolve; }) });
+  await share(1);
+  await ui.press(button(ui, '닫기'));
+  await share(2);
+  waiting['/hash-1']({ isPublic: true });
+  await ui.settle();
+  assert.equal(link(), undefined);
+  waiting['/hash-2']({ isPublic: false });
+  await ui.settle();
+  assert.ok(button(ui, PUBLISH));
+});
+
+test('링크 복사는 성공했을 때만 복사했다고 알린다', async () => {
+  const fail = () => { throw new Error('복사 차단'); };
+  for (const [copy, message] of [[() => true, /링크를 복사했습니다/], [() => false, /복사하지 못했습니다/], [fail, /복사하지 못했습니다/]]) {
+    const { ui, share } = await openShare({ visible: { '/hash-1': true }, copy });
+    await share(1);
+    await ui.press(button(ui, '복사하기'));
+    assert.match(ui.text, message);
+    assert.deepEqual(ui.log.alerts, []);
+  }
 });
 
 test('새 일정 창을 다시 열면 전에 고른 날짜가 남지 않는다', async () => {

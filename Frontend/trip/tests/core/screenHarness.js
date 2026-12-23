@@ -53,6 +53,7 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   const text = [];
   const element = (node, inside) => ({
     node,
+    select() {},
     focus() { if (!node.props.disabled && canFocus(node)) page.activeElement = this; },
     querySelector(selector) {
       const [, name, value] = selector.match(/^\[([\w-]+)="(.*)"\]$/) ?? [];
