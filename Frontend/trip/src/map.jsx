@@ -5,7 +5,7 @@ import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
-import { dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
+import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 
@@ -37,6 +37,16 @@ const App = () => {
 
 // 상태 관리
   const [isLoading, setIsLoading] = useState(false); // 로딩 상태
+  const [generationError, setGenerationError] = useState(null); // AI 일정을 만들지 못한 이유
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  const optimizing = useRef(false); // 화면이 다시 그려지기 전에 온 두 번째 클릭을 막는다
+
+  // 화면을 떠난 뒤 온 응답은 알리지 않는다
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
 
 
@@ -74,7 +84,13 @@ const App = () => {
   }, [scheduleData]);
 
 
-  const [isOptimized, setIsOptimized] = useState(false);
+  const [isOptimized, setIsOptimized] = useState(false); // 지도에 날짜별 경로를 그릴지
+  const [lockedIds, setLockedIds] = useState(() => new Set());
+
+  // 사용자가 결과로 확인하는 일정. { source: 'optimized' | 'manual' | 'saved' | 'ai', itinerary }
+  // 장소나 순서가 바뀌면 itineraryByDay가 새 객체가 되므로, itinerary와 다르면 낡은 결과다.
+  const [review, setReview] = useState(() =>
+    generateRequest && location.state?.aiResult ? { source: 'ai', itinerary: itineraryByDay } : null);
 
   const [mapCenter, setMapCenter] = useState({
     lat: 37.5551,
@@ -177,10 +193,12 @@ const App = () => {
    📍 n일코스 최적화 요청 → Day별로 자동 배분된 결과 생성
 ============================================================ */
 const handleOptimize = async () => {
+  if (optimizing.current) return;
   console.log("🔥 handleOptimize 실행됨 시작");
 
   // 전체 장소 합치기 (동적 처리)
     const rawPlaces = sortedDayKeys(itineraryByDay).flatMap(day => itineraryByDay[day]);
+    if (rawPlaces.length === 0) return;
     const dayCount = dayCountOf(itineraryByDay); // 빈 날을 포함한 현재 일수 (예: 5)
 
     // 🔥 [핵심 수정] 백엔드로 보내기 전에 '함수'를 '문자열'로 변환 (Pre-processing)
@@ -203,7 +221,8 @@ const handleOptimize = async () => {
   });
 
 
-
+  optimizing.current = true;
+  setIsOptimizing(true);
   try {
     // Spring(/sts/api/ai/optimize) 경유. 본문은 기존과 동일
     const data = await aiClient.optimize({
@@ -211,6 +230,7 @@ const handleOptimize = async () => {
       days: dayCount
     });
 
+    if (!mounted.current) return;
     if (latestItinerary.current !== itineraryByDay) {
       alert("최적화하는 동안 일정이 바뀌어 결과를 적용하지 않았습니다. 다시 최적화해주세요.");
       return;
@@ -220,15 +240,23 @@ const handleOptimize = async () => {
     const optimizedDays = fitDays(mergeOptimized(totalPlaces, data?.optimized_places), dayCount);
     if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
-    setItineraryByDay(fromDays(optimizedDays));
+    const optimized = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
+    // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
+    const before = {
+      itinerary: itineraryByDay, lockedIds, isOptimized,
+      source: review?.itinerary === itineraryByDay ? review.source : null,
+    };
+    setItineraryByDay(optimized);
+    setReview({ source: 'optimized', itinerary: optimized, before });
     setIsOptimized(true);
-    alert(DEMO
-      ? `예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`
-      : `${dayCount}일 코스로 최적화 완료!`);
+    if (DEMO) alert(`예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`);
 
   } catch (err) {
     console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
-    alert(aiErrorMessage(err, "백엔드 오류"));
+    if (mounted.current) alert(aiErrorMessage(err, "백엔드 오류"));
+  } finally {
+    optimizing.current = false;
+    setIsOptimizing(false);
   }
 
   console.log("🔥 handleOptimize 끝까지 실행됨");
@@ -300,10 +328,17 @@ const handleNearby = async () => {
      📍 일정 삭제 (Day 안에서 삭제)
   ============================================================ */
   const removeFromItinerary = (id) => {
+    setLockedIds(prev => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     const updated = {};
     Object.keys(itineraryByDay).forEach(dayKey => {
        updated[dayKey] = itineraryByDay[dayKey].filter(item => item.id !== id);
     });
+    if (!updated.day0?.length) delete updated.day0;
     setItineraryByDay(updated);
     // setIsOptimized(false);
   };
@@ -324,6 +359,7 @@ const handleNearby = async () => {
 
   const fetchGeneratedCourse = async () => {
     setIsLoading(true); // 로딩 시작
+    setGenerationError(null);
     try {
       // SurveyFourPage가 넘긴 aiResult가 있으면 재요청 없이 사용.
       // 없을 때만 Spring(/sts/api/ai/generations)으로 1회 생성 + 폴링
@@ -333,13 +369,24 @@ const handleNearby = async () => {
         client: aiClient,
       });
 
+      if (!mounted.current) return;
+      const drafted = Object.values(latestItinerary.current).some((places) => places.length > 0);
+      if (drafted && latestItinerary.current !== itineraryByDay) {
+        alert("AI 일정을 만드는 동안 직접 담은 장소가 있어 결과를 적용하지 않았습니다.");
+        return;
+      }
+
       setItineraryByDay(newItinerary);
+      setReview({ source: 'ai', itinerary: newItinerary });
       setIsOptimized(true);
       setActiveTab('itinerary'); 
       
     } catch (err) {
       console.error("❌ 에러 발생:", err?.status, err?.code);
-      alert(aiErrorMessage(err, "AI 코스 생성 중 오류가 발생했습니다.")); 
+      if (!mounted.current) return;
+      const reason = aiErrorMessage(err, "AI 코스 생성 중 오류가 발생했습니다.");
+      setGenerationError(reason);
+      alert(reason);
     } finally {
       setIsLoading(false); // 로딩 끝
     }
@@ -392,6 +439,12 @@ const handleNearby = async () => {
       API_KEY={API_KEY}
       demo={DEMO}
       isLoading={isLoading}
+      generationError={generationError}
+      isOptimizing={isOptimizing}
+      review={review}
+      setReview={setReview}
+      lockedIds={lockedIds}
+      setLockedIds={setLockedIds}
     />
   );
 };

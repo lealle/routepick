@@ -40,7 +40,8 @@ const App = () => {
     schedules: hookSchedule, 
     title: hookTitle,
     startDate: hookStartDate,
-    endDate: hookEndDate
+    endDate: hookEndDate,
+    detailError
   } = useRouteLogic();
 
   // 🔍 [로그] 훅에서 가져온 초기 상태 확인
@@ -82,8 +83,11 @@ const App = () => {
     return (
       <div className="container py-5 text-center" role="alert">
         <h2 className="h4">여행 일정을 불러오지 못했습니다.</h2>
-        <p>연결 상태를 확인한 뒤 다시 시도해주세요.</p>
-        <button type="button" className="btn btn-primary me-2" onClick={retry}>다시 시도</button>
+        <p>{detailError?.message}</p>
+        {detailError?.kind === 'login' && <Link to="/login" className="btn btn-primary me-2">로그인</Link>}
+        {detailError?.canRetry !== false && (
+          <button type="button" className="btn btn-primary me-2" onClick={retry}>다시 시도</button>
+        )}
         <Link to="/history" className="btn btn-outline-secondary">내 일정 목록</Link>
       </div>
     );

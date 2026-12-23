@@ -1,0 +1,80 @@
+// 상세 화면: 장소를 눌러도 오류가 나지 않고, 열지 못한 이유를 구분해 알려 줍니다.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openEditor, savedRoute, searched } from './editorHarness.js';
+import { httpError, lostConnection, openScreen } from './screenHarness.js';
+
+const LIST = 'components/ItineraryListOptimized.jsx';
+const nested = { ItineraryListOptimized: LIST, MapDetailPage: 'pages/MapDetailPage.jsx' };
+const openDetail = (get) => openScreen('mapdetail.jsx', { params: { id: 'hash-55' }, api: { get }, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' } });
+const button = (ui, label) => ui.find((node) => node.type === 'button' && [node.props.children].flat().join('').trim() === label)[0];
+
+test('상세에서 장소를 눌러도 오류가 없고 날짜·순서·수정하기가 그대로다', async () => {
+  const ui = await openDetail(() => savedRoute([[2, 1], [], [3]]));
+  await ui.settle();
+  const names = () => ui.find('place-card').map((node) => node.props.place.name);
+  assert.deepEqual(names(), ['장소 2', '장소 1', '장소 3']);
+  assert.equal(ui.find('day-box').length, 3);
+  for (const place of ui.find('place-item')) await assert.doesNotReject(ui.press(place));
+  assert.deepEqual(names(), ['장소 2', '장소 1', '장소 3']);
+  assert.deepEqual(ui.log.alerts, []);
+  await ui.press(button(ui, '수정하기'));
+  assert.deepEqual(ui.log.navigate, ['/map/hash-55']);
+});
+
+test('편집 화면이 넘긴 장소 선택 처리기는 장소·날짜·순서를 받아 한 번 불린다', async () => {
+  const picked = [];
+  const [a, b] = [searched(1), searched(2)];
+  const ui = await openScreen(LIST, { props: { itineraryByDay: { day1: [], day2: [a, b] }, onSelectPlace: (...args) => picked.push(args) } });
+  await ui.press(ui.find('place-item')[1]);
+  assert.deepEqual(picked, [[b, 'day2', 1]]);
+});
+
+const FAILURES = [
+  ['비로그인(401)', () => httpError(401, ''), /로그인/, false, 1],
+  ['다른 회원(403)', () => httpError(403, ''), /작성자만/, false, 1],
+  ['없는 일정(404)', () => httpError(404), /찾을 수 없/, false, 0],
+  ['없는 일정(현재 서버는 400)', () => httpError(400), /찾을 수 없/, false, 0],
+  ['연결 끊김', () => lostConnection(), /연결/, true, 0],
+  ['서버 오류(500)', () => httpError(500), /서버/, true, 0],
+];
+for (const [name, error, message, retry, alerts] of FAILURES) {
+  test(`상세를 열지 못한 이유를 구분한다: ${name}`, async () => {
+    let respond = () => { throw error(); };
+    const ui = await openDetail(() => respond());
+    await ui.settle();
+    assert.equal(ui.find((node) => node.props.role === 'alert').length, 1);
+    assert.match(ui.text, message);
+    if (!/연결/.test(String(message))) assert.doesNotMatch(ui.text, /연결 상태/);
+    assert.equal(ui.log.alerts.length, alerts);
+    assert.equal(Boolean(button(ui, '다시 시도')), retry);
+    assert.ok(ui.find((node) => node.props.to === '/history').length > 0);
+    if (!retry) return;
+    respond = () => savedRoute([[1]]);
+    await ui.press(button(ui, '다시 시도'));
+    assert.equal(ui.find('place-item').length, 1);
+  });
+}
+
+test('완전하지 않은 상세 응답을 연결 문제로 안내하지 않는다', async () => {
+  const ui = await openDetail(() => ({ title: '합성' }));
+  await ui.settle();
+  assert.equal(ui.find((node) => node.props.role === 'alert').length, 1);
+  assert.doesNotMatch(ui.text, /연결 상태/);
+});
+
+for (const [name, error, message] of [FAILURES[1], FAILURES[2], FAILURES[4]]) {
+  test(`저장된 일정을 열지 못한 편집 화면은 고치지 못하게 막고 이유를 알린다: ${name}`, async () => {
+    const ui = await openEditor({ routeId: 'hash-55', api: { get: () => { throw error(); } } });
+    await ui.settle();
+    ui.log.alerts.length = 0;
+    await ui.act(() => ui.add(searched(1)));
+    await ui.act(() => ui.update());
+    assert.equal(ui.log.put.length, 0);
+    assert.equal(ui.log.alerts.length, 2);
+    for (const text of ui.log.alerts) {
+      assert.match(text, /수정할 수 없습니다/);
+      assert.match(text, message);
+    }
+  });
+}

@@ -1,0 +1,781 @@
+/* 일정 편집기 안에서만 쓰는 색과 간격 */
+.sidebar.rp-planner {
+  --rp-blue: #1565c0;
+  --rp-ink: #172a40;
+  --rp-muted: #566579;
+  --rp-line: #dfe6ef;
+  --rp-tint: #eff6ff;
+  --rp-pad: clamp(14px, 4vw, 20px);
+  width: min(400px, calc(100vw - 36px));
+  min-width: 0;
+  color-scheme: light;
+  color: var(--rp-ink);
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.025em;
+  word-break: keep-all;
+  border-right: 1px solid var(--rp-line);
+  box-shadow: none;
+}
+
+.rp-planner .sidebar-tabs {
+  padding: 0 var(--rp-pad);
+  gap: 12px;
+  border-color: var(--rp-line);
+}
+
+.rp-planner .sidebar-tabs button {
+  flex: 1;
+  padding: 0;
+  min-height: 56px;
+  background: white;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--rp-muted);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rp-planner .sidebar-tabs :is(.active, [aria-pressed="true"]) {
+  border-bottom-color: var(--rp-blue);
+  color: var(--rp-blue);
+  font-weight: 700;
+}
+
+.rp-planner .rp-days {
+  margin: 0;
+  padding: 18px var(--rp-pad) 16px;
+  border: 0;
+  border-bottom: 1px solid var(--rp-line);
+  min-width: 0;
+}
+
+.rp-planner .rp-days-label {
+  display: block;
+  float: none;
+  margin: 0 0 10px;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.rp-planner .rp-reset-day {
+  margin-left: 9px;
+  padding: 3px 0;
+  color: var(--rp-muted);
+  font: inherit;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.rp-planner .rp-reset-day[aria-pressed=true] { color: var(--rp-blue); }
+.rp-planner .rp-reset-day:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rp-planner .rp-unassigned {
+  gap: 0;
+  border-bottom: 1px solid var(--rp-line);
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+}
+.rp-planner .rp-unassigned h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 17px;
+  letter-spacing: -.04em;
+  color: var(--rp-ink);
+}
+.rp-planner .rp-unassigned h3 .rp-count {
+  display: inline;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rp-muted);
+}
+.rp-planner .rp-key-tip {
+  margin-left: auto;
+  color: var(--rp-muted);
+  font-size: 12px;
+  font-weight: 500;
+  visibility: hidden;
+}
+.rp-planner .rp-unassigned:has(.place-item:focus-visible) .rp-key-tip { visibility: visible; }
+.rp-planner .day-places[data-drop-target] { background: var(--rp-tint); }
+.rp-planner .rp-day[data-drop-target] .rp-calendar-number {
+  background: var(--rp-blue);
+  color: white;
+  box-shadow: 0 0 0 4px var(--rp-tint);
+}
+
+.rp-planner .rp-day-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.rp-planner .rp-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 1px;
+  background: white;
+  border: 1px solid var(--rp-line);
+  border-radius: 9px;
+  font-weight: 700;
+  color: var(--rp-ink);
+  font-size: 15px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-planner .rp-day small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rp-muted);
+  letter-spacing: -.035em;
+}
+
+.rp-planner .rp-day[aria-pressed="true"] {
+  color: var(--rp-blue);
+  border-color: var(--rp-blue);
+  box-shadow: inset 0 0 0 1px var(--rp-blue);
+  background: var(--rp-tint);
+}
+
+.rp-planner .rp-day[aria-pressed="true"] small {
+  color: inherit;
+}
+
+.rp-planner .itinerary-tab {
+  min-height: 0;
+  padding: 0;
+}
+
+.rp-planner .itinerary-scroll {
+  padding: 16px var(--rp-pad);
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.rp-planner .rp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 90%;
+  text-align: center;
+  padding: 18px 0;
+}
+
+/* 두 지점을 잇는 경로. 외부 지도나 이미지 요청 없이 표시한다. */
+.rp-planner .rp-empty::before {
+  content: "";
+  width: 84px;
+  height: 54px;
+  margin-bottom: 18px;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 54'%3E%3Cpath fill='%23edf5ff' d='m3 14 22-8 30 8 23-8v34l-23 8-30-8-22 8z'/%3E%3Cpath fill='%23dbeafa' d='m25 6 30 8v34l-30-8z'/%3E%3Cpath d='M15 34h21a6 6 0 0 0 0-12h-3a5 5 0 0 1 0-10h8q6 0 9 7l4 8q3 6 11 6' fill='none' stroke='%231565c0' stroke-width='2.2' stroke-dasharray='3 5' stroke-linecap='round'/%3E%3Ccircle cx='15' cy='34' r='4.5' fill='white' stroke='%231565c0' stroke-width='3'/%3E%3Cpath d='M65 32s-11-12-11-19a11 11 0 0 1 22 0c0 7-11 19-11 19Z' fill='%231565c0'/%3E%3Ccircle cx='65' cy='13' r='4' fill='white'/%3E%3C/svg%3E");
+}
+
+.rp-planner .rp-empty strong {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.rp-planner .rp-empty p {
+  margin: 7px 0 18px;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* MapPage.css의 목록 삭제 버튼 규격에서 빈 화면 동작만 분리 */
+.rp-planner .rp-empty button {
+  width: auto !important;
+  height: 44px !important;
+  padding: 0 22px !important;
+  font-size: 15px !important;
+  border-radius: 8px !important;
+  border: 0;
+  background: var(--rp-tint);
+  font-weight: 700;
+  color: var(--rp-blue);
+}
+
+.rp-planner .rp-views {
+  display: flex;
+  margin: 14px var(--rp-pad) 0;
+  padding: 3px;
+  background: #f0f3f8;
+  border-radius: 9px;
+}
+
+.rp-planner .rp-views button {
+  flex: 1;
+  padding: 6px 2px;
+  min-height: 40px;
+  background: transparent;
+  color: var(--rp-muted);
+  font-size: 14px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+
+.rp-planner .rp-views [aria-pressed="true"] {
+  background: white;
+  border-color: var(--rp-line);
+  color: var(--rp-blue);
+  font-weight: 700;
+}
+
+.rp-planner .rp-note {
+  margin: 12px var(--rp-pad) 0;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.rp-planner .rp-actions {
+  padding: 16px var(--rp-pad) max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rp-line);
+}
+
+.rp-planner .rp-actions .save-dropdown-wrapper {
+  margin: 0;
+}
+
+.rp-planner .rp-primary,
+.rp-planner .rp-secondary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  min-height: 50px;
+  color: white;
+  background: var(--rp-blue);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+  border: 0;
+  border-radius: 10px;
+}
+
+.rp-planner .rp-secondary {
+  min-height: 44px;
+  background: transparent;
+  color: var(--rp-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rp-planner .rp-primary:has(+ .btn-save-toggle) {
+  border-radius: 10px 0 0 10px;
+}
+
+.rp-planner .save-dropdown-wrapper .rp-primary {
+  flex: 1;
+}
+
+.rp-planner .rp-actions .btn-save-toggle {
+  flex: 0 0 46px;
+  background: var(--rp-blue);
+  border-left: 1px solid #ffffff66;
+}
+
+.rp-planner .rp-primary:disabled {
+  background: #edf1f6;
+  color: #59697c;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.sidebar-toggle-btn.rp-fold {
+  flex: 0 0 34px;
+  height: 52px;
+  border: 1px solid #dfe6ef;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+  background: white;
+  color: #45576c;
+  box-shadow: 2px 2px 6px #172a4014;
+  transform: none;
+  font-size: 14px;
+}
+
+.mappage-container:has(.rp-planner) .searchbox-input:focus-visible,
+.rp-planner button:focus-visible,
+.sidebar-toggle-btn.rp-fold:focus-visible {
+  outline: 3px solid #103967;
+  outline-offset: 2px;
+}
+
+.rp-planner .sidebar-tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) {
+  .rp-planner .rp-day:enabled:hover,
+  .rp-planner .rp-secondary:enabled:hover,
+  .sidebar-toggle-btn.rp-fold:hover {
+    background: #eff6ff;
+    color: #124e94;
+  }
+  .rp-planner .rp-primary:enabled:hover {
+    background: #104f9c;
+  }
+}
+
+/* 데스크톱에서만 날짜를 한 줄 달력으로, 장소를 연결된 목록으로 표시한다. */
+.rp-planner :is(.rp-photo-switch, .rp-target-label, .rp-brand, .rp-single, .rp-period, .rp-calendar-number, .rp-weekday,
+                .rp-stop-title, .rp-count, .rp-review-label) {
+  display: none;
+}
+
+@media (min-width: 841px) {
+  .sidebar.rp-planner {
+    --rp-blue: #1556cf;
+    --rp-pad: 24px;
+    --rp-ink: #142138;
+    --rp-line: #e2e8ee;
+    font-family: Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }
+
+  .rp-planner .sidebar-tabs { gap: 24px; align-items: center; }
+  .rp-planner .rp-brand {
+    display: block;
+    margin-right: auto;
+    font: italic 900 22px/1 Arial, sans-serif;
+    letter-spacing: -1.5px;
+    color: var(--rp-blue);
+  }
+  .rp-planner .sidebar-tabs button {
+    flex: none;
+    min-height: 62px;
+    font-size: 14px;
+    border-bottom-width: 2px;
+  }
+  .rp-planner .sidebar-tabs button.active { color: var(--rp-ink); }
+
+  .rp-planner .rp-days { padding-block: 15px 13px; }
+  .rp-planner .rp-single { display: block; }
+  .rp-planner .rp-calendar-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .rp-planner .rp-days-label { margin: 0 auto 0 0; font-size: 13px; }
+  .rp-planner .rp-photo-switch {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-block: -6px;
+    min-height: 33px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--rp-muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .rp-planner .rp-photo-switch span {
+    display: flex;
+    width: 32px;
+    padding: 3px;
+    border-radius: 12px;
+    background: #687587;
+  }
+  .rp-planner .rp-photo-switch span::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    background: white;
+    border-radius: 50%;
+  }
+  .rp-planner .rp-photo-switch[aria-checked=true] span {
+    justify-content: flex-end;
+    background: var(--rp-blue);
+  }
+  .rp-planner .rp-period {
+    display: block;
+    font: 600 15px/1.4 Arial, sans-serif;
+    letter-spacing: .03em;
+  }
+  .rp-planner .rp-day-options {
+    display: flex;
+    gap: 6px;
+    justify-content: space-between;
+    overflow-x: auto;
+    padding-top: 8px;
+    scrollbar-width: thin;
+  }
+  .rp-planner .rp-day {
+    min-height: 60px;
+    flex: 0 0 48px;
+    padding: 3px 0;
+    border: none;
+    border-radius: 0;
+    gap: 3px;
+    box-shadow: none;
+    background: transparent;
+  }
+  .rp-planner .rp-day:focus-visible { outline-offset: -3px; }
+  .rp-planner .rp-day:has(.rp-calendar-number) :is(.rp-day-label, small) { display: none; }
+  .rp-planner .rp-calendar-number {
+    display: block;
+    width: 35px;
+    font: 600 18px/35px Arial, sans-serif;
+    border-radius: 50%;
+    letter-spacing: -.04em;
+  }
+  .rp-planner .rp-weekday { display: block; font-size: 12px; font-weight: 500; color: var(--rp-muted); }
+  .rp-planner .rp-day[aria-pressed=true],
+  .rp-planner .rp-day:enabled:hover { background: transparent; box-shadow: none; }
+  .rp-planner .rp-day[aria-pressed=false]:hover .rp-calendar-number { background: var(--rp-tint); }
+  .rp-planner .rp-day[aria-pressed=true] .rp-calendar-number { background: var(--rp-blue); color: white; }
+  .rp-planner .rp-day[aria-pressed=true] .rp-weekday { color: var(--rp-blue); font-weight: 700; }
+
+  .rp-planner .rp-review-row {
+    display: flex;
+    padding: 0 var(--rp-pad);
+    align-items: center;
+    border-bottom: 1px solid var(--rp-line);
+  }
+  .rp-planner .rp-views {
+    padding: 0;
+    margin: 0;
+    align-items: center;
+    gap: 18px;
+    background: transparent;
+    border-radius: 0;
+  }
+  .rp-planner .rp-review-label {
+    display: block;
+    margin-right: auto;
+    font-size: 13px;
+    color: var(--rp-blue);
+    font-weight: 650;
+  }
+  .rp-planner .rp-review-label::before { content: "✓"; padding-right: 6px; }
+  .rp-planner .rp-views button { flex: none; font-size: 13px; min-height: 44px; border: none; }
+  .rp-planner .rp-views [aria-pressed=true] { color: var(--rp-ink); text-decoration: underline; text-underline-offset: 6px; }
+  /* 기본 안내는 스크린 리더에 남기고 변경 경고와 예제 모드 설명은 항상 보인다. */
+  .rp-planner .rp-brief { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rp-planner .rp-note { font-size: 13px; }
+
+  .rp-planner .itinerary-scroll { scrollbar-width: thin; }
+  .rp-planner .itinerary-wrapper .day-box { margin-bottom: 12px; border: 0; border-radius: 0; }
+  .rp-planner .day-box + .day-box { padding-top: 15px; border-top: 1px solid var(--rp-line); }
+  .rp-planner .itinerary-wrapper .day-header {
+    margin: 0 0 5px;
+    padding: 0;
+    background: white;
+    border: 0;
+    min-height: 32px;
+    gap: 10px;
+  }
+  .rp-planner .day-title { border: none; padding: 0; color: var(--rp-ink); }
+  .rp-planner .day-original { display: none; }
+  .rp-planner .rp-stop-title { display: flex; align-items: baseline; gap: 10px; letter-spacing: -.05em; }
+  .rp-planner .rp-stop-date, .rp-planner .rp-count {
+    color: var(--rp-muted);
+    font-size: 12.5px;
+    letter-spacing: 0;
+    font-weight: 500;
+  }
+  .rp-planner .rp-count { display: block; margin-left: auto; }
+  .rp-planner [data-add-target] .rp-stop-title,
+  .rp-planner [data-add-target] .rp-stop-date { color: var(--rp-blue); }
+  .rp-planner .rp-target-label {
+    display: inline;
+    color: var(--rp-blue);
+    font-weight: 600;
+  }
+  .rp-planner .rp-target-label::after { content: "·"; margin-inline: 6px; }
+  .rp-planner [data-add-target] .day-header::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    background: var(--rp-blue);
+    border-radius: 50%;
+  }
+  .rp-planner .itinerary-wrapper .day-places { padding: 0; }
+  .rp-planner .itinerary-wrapper .day-empty { color: var(--rp-muted); text-align: left; padding: 12px 0; }
+  .rp-planner .itinerary-scroll .place-item { position: relative; margin: 0; }
+  .rp-planner .place-item.dragging { background: white; box-shadow: 0 5px 20px #1421381a; }
+  .rp-planner :is(.day-header, .place-item):focus-visible { outline: 2px solid var(--rp-blue); outline-offset: 2px; }
+  .rp-planner .itinerary-scroll .result-card {
+    --stop-size: 12px;
+    --stop-ink: #fff;
+    --stop-gap: 0;
+    --remove-bg: transparent;
+    --remove-ink: var(--rp-muted);
+    padding: 10px 0;
+    min-height: 77px;
+    margin: 0;
+    gap: 12px;
+    box-shadow: none;
+    border-radius: 0;
+    transform: none;
+    background: transparent;
+  }
+  .rp-planner .place-item:not(.dragging)::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 11px;
+    width: 1px;
+    background: #b8ceef;
+  }
+  .rp-planner .place-item:first-child::before { top: 50%; }
+  .rp-planner .place-item:not(:has(+ .place-item))::before { bottom: 50%; }
+  .rp-planner .result-index {
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    flex: none;
+    position: relative;
+    background: var(--rp-blue);
+    border-radius: 50%;
+    font-family: Arial, sans-serif;
+  }
+  .rp-planner .itinerary-scroll .result-photo { width: 80px; }
+  .rp-planner .itinerary-scroll .result-thumb { width: 100%; height: 56px; border-radius: 5px; display: block; }
+  .rp-planner .itinerary-scroll .result-photo:has(img[src="/noimage.svg"]) { display: none; }
+  .rp-planner .itinerary-scroll .result-info { min-width: 0; overflow-wrap: anywhere; }
+  .rp-planner .itinerary-scroll .result-title { color: var(--rp-ink); font-weight: 700; letter-spacing: -.04em; }
+  .rp-planner .place-item:hover .result-title { color: var(--rp-blue); }
+  .rp-planner .itinerary-scroll .result-sub { font-size: 13px; color: var(--rp-muted); margin: 3px 0; line-height: 1.45; }
+  .rp-planner .itinerary-scroll .result-rating { font-size: 12px; color: var(--rp-muted); gap: 4px; }
+  .rp-planner .itinerary-scroll .result-rating span { color: inherit; margin: 0; }
+  .rp-planner .itinerary-scroll .result-rating[data-unrated] { display: none; }
+  /* 사진과 출처는 함께 접는다. 같은 목록을 유지해 전환할 때 사진을 다시 요청하지 않는다. */
+  .rp-planner .rp-compact .result-photo { display: none; }
+  .rp-planner .rp-compact .result-card { min-height: 60px; padding-block: 7px; }
+  .rp-planner .rp-compact .result-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    align-items: center;
+  }
+  .rp-planner .rp-compact .result-sub { grid-column: 1 / -1; margin: 2px 0 0; }
+  .rp-planner .rp-compact .result-rating { grid-area: 1 / 2; }
+  .rp-planner .rp-compact .day-box + .day-box { padding-top: 9px; }
+  .rp-planner .rp-compact .day-header { margin-bottom: 0; }
+  .rp-planner .itinerary-scroll .result-card:has(.result-add-btn)::after {
+    content: "";
+    order: 1;
+    flex: 0 0 10px;
+    height: 15px;
+    background: radial-gradient(circle, #8997aa 1px, transparent 1.3px) 0 0 / 5px 5px;
+    cursor: grab;
+  }
+  .rp-planner .itinerary-scroll .result-add-btn { order: 2; flex: none; font-size: 22px !important; font-weight: 400; }
+  .rp-planner .itinerary-scroll .result-add-btn:hover { --remove-bg: #fff0f0; --remove-ink: #a22020; }
+  .rp-planner .rp-primary { padding-inline: 19px; justify-content: space-between; border-radius: 8px; }
+  .rp-planner .rp-primary:not(:disabled):not(:has(+ .btn-save-toggle))::after { content: "→"; font: 23px/1 Arial; }
+  .rp-planner .rp-secondary { font-size: 13px; }
+  .sidebar-toggle-btn.rp-fold {
+    flex-basis: 28px;
+    margin-right: -28px;
+    height: 46px;
+    font-size: 11px;
+  }
+  .mappage-container:has(.rp-planner) .searchbox-container {
+    width: min(400px, calc(100vw - 480px));
+    border-color: #e2e8ee;
+    box-shadow: 0 2px 12px #1421381c;
+  }
+  .mappage-container:has(.rp-planner) .searchbox-input {
+    padding-left: 47px;
+    color: #142138;
+    font-size: 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23142138' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") no-repeat 17px center;
+  }
+}
+
+@media (max-width: 840px) {
+  .mappage-container:has(.rp-planner) {
+    height: 100dvh;
+  }
+  .mappage-container:has(.rp-planner) .searchbox-overlay {
+    top: 10px;
+    left: 50% !important;
+    width: min(400px, calc(100vw - 28px));
+  }
+  .mappage-container:has(.rp-planner) .searchbox-container {
+    width: 100%;
+    top: 0;
+  }
+  .mappage-container:has(.open .rp-planner .itinerary-tab) .searchbox-overlay {
+    visibility: hidden;
+  }
+  .mappage-container:has(.open .rp-planner .search-tab) .searchbox-overlay {
+    width: min(370px, calc(100vw - 66px));
+    left: min(200px, calc(50% - 18px)) !important;
+  }
+  .rp-planner:has(.search-tab) {
+    padding-top: 74px;
+  }
+}
+
+@media (max-width: 389px) {
+  .rp-planner .rp-day-options { gap: 4px; }
+  .rp-planner .rp-day small { font-size: 11px; }
+}
+
+@media (max-height: 560px) {
+  .rp-planner .sidebar-tabs button { min-height: 44px; }
+  .rp-planner .rp-days, .rp-planner .rp-actions { padding-block: 6px; }
+  .rp-planner .rp-day { min-height: 48px; padding-block: 4px; }
+  .rp-planner .rp-empty::before { display: none; }
+  .sidebar.rp-planner { overflow-y: auto; }
+  .rp-planner .itinerary-tab, .rp-planner .search-tab { min-height: 250px; }
+}
+
+/* 일정의 장소별 날짜 고정과 직전 버전 비교 */
+.rp-planner .rp-pin,
+.rp-planner .rp-compare-link,
+.rp-planner .rp-comparison button {
+  border: 0;
+  background: transparent;
+  color: var(--rp-muted);
+  cursor: pointer;
+  font: inherit;
+}
+.rp-planner .rp-pin {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 34px;
+  padding: 0;
+  margin-inline: -5px;
+}
+.rp-planner .rp-pin svg { transform: rotate(36deg); }
+.rp-planner .rp-pin:hover, .rp-planner .rp-pin[aria-pressed=true] { color: var(--rp-blue); }
+.rp-planner .rp-pin[aria-pressed=true] svg { transform: none; fill: currentColor; }
+.rp-planner .rp-pin-guide {
+  margin: 0 0 10px;
+  color: var(--rp-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.rp-planner .rp-compare-link {
+  padding: 8px 0;
+  margin-right: 22px;
+  color: var(--rp-blue);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rp-planner .rp-compare-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rp-planner .rp-comparison {
+  width: min(770px, calc(100vw - 36px));
+  max-height: min(86vh, 850px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 18px 58px #101e3836;
+  background: white;
+  color: var(--rp-ink);
+  font-size: 14px;
+  text-align: left;
+  line-height: 1.45;
+}
+.rp-planner .rp-comparison[open] { display: flex; flex-direction: column; }
+.rp-planner .rp-comparison::backdrop { background: rgb(18 36 61 / 40%); }
+.rp-planner .rp-compare-head { padding: 26px 32px 21px; position: relative; }
+.rp-planner .rp-compare-period { font-size: 13px; font-weight: 600; color: var(--rp-blue); }
+.rp-planner .rp-compare-head h2 { margin: 5px 0 6px; font-size: 25px; line-height: 1.38; letter-spacing: -.045em; }
+.rp-planner .rp-compare-head p { margin: 0; color: var(--rp-muted); white-space: pre-wrap; }
+.rp-planner .rp-compare-head button {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 40px;
+  height: 40px;
+  font: 27px/1 Arial, sans-serif;
+}
+.rp-planner .rp-compare-body { overflow: auto; padding: 0 32px; scrollbar-width: thin; }
+.rp-planner .rp-comparison table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.rp-planner .rp-comparison :is(th, td) {
+  padding: 13px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--rp-line);
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 1.5;
+  background: white;
+}
+.rp-planner .rp-comparison thead th {
+  position: sticky;
+  top: 0;
+  background: #f3f6fa;
+  color: var(--rp-muted);
+  font-size: 13px;
+  padding-block: 10px;
+}
+.rp-planner .rp-comparison th:first-child { width: 15%; }
+.rp-planner .rp-comparison thead th:last-child { color: var(--rp-blue); background: var(--rp-tint); }
+.rp-planner .rp-comparison small, .rp-planner .rp-no-stops { font-size: 12px; color: var(--rp-muted); font-weight: 500; }
+.rp-planner .rp-comparison th small { display: block; margin-top: 2px; }
+.rp-planner .rp-comparison ol { margin: 0; padding: 0; counter-reset: visits; }
+.rp-planner .rp-comparison li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  padding-left: 19px;
+  counter-increment: visits;
+}
+.rp-planner .rp-comparison li::before {
+  content: counter(visits);
+  color: var(--rp-muted);
+  font: 12px/1 Arial, sans-serif;
+  margin-left: -19px;
+  width: 12px;
+}
+.rp-planner .rp-comparison li + li { margin-top: 7px; }
+.rp-planner .rp-comparison li span { overflow-wrap: anywhere; }
+.rp-planner .rp-comparison li small { color: var(--rp-blue); }
+.rp-planner .rp-comparison .rp-fixed { font-weight: 650; color: #086750; }
+.rp-planner .rp-compare-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 32px;
+  border-top: 1px solid var(--rp-line);
+}
+.rp-planner .rp-compare-footer button { padding: 11px 0; color: var(--rp-ink); font-weight: 600; }
+.rp-planner .rp-compare-footer button:first-child:hover { text-decoration: underline; }
+.rp-planner .rp-compare-footer button:last-child {
+  padding-inline: 28px;
+  border-radius: 7px;
+  color: white;
+  background: var(--rp-blue);
+}
+.rp-planner .rp-compare-footer button:last-child:hover { background: #114e96; }
+@media (max-width: 840px) {
+  .rp-planner .rp-compare-link { margin: 6px var(--rp-pad) 0; }
+  .rp-planner .rp-comparison :is(.rp-compare-head, .rp-compare-body, .rp-compare-footer) { padding-inline: 12px; }
+  .rp-planner .rp-comparison :is(th, td) { padding-inline: 4px; font-size: 13px; }
+  .rp-planner .rp-comparison th:first-child { width: 21%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-container:has(.rp-planner),
+  .rp-planner button,
+  .sidebar-toggle-btn.rp-fold,
+  .mappage-container:has(.rp-planner) .searchbox-overlay {
+    transition: none !important;
+  }
+}

@@ -1,16 +1,15 @@
 // ItineraryListNormal.jsx
 import React from "react";
-import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem"; // 🔥 컴포넌트 import 12.10 추가
 
-const ItineraryListNormal = ({ list, handleOnDragEnd, removeFromItinerary, onSelectPlace, isToggleOptimized }) => {
+const ItineraryListNormal = ({ list, removeFromItinerary, onSelectPlace, isToggleOptimized }) => {
 
   if (isToggleOptimized) {
         return null;
     }
     
   return (
-    <DragDropContext onDragEnd={handleOnDragEnd}>
       <Droppable droppableId="normal-list">
         {(provided) => (
           <div
@@ -46,7 +45,6 @@ const ItineraryListNormal = ({ list, handleOnDragEnd, removeFromItinerary, onSel
           </div>
         )}
       </Droppable>
-    </DragDropContext>
   );
 };
 

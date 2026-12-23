@@ -1,9 +1,7 @@
-import React, { useState } from "react";
-import { Link, useNavigate} from "react-router-dom"; // useNavigate 추가
-// 경로 재수정: ../components/common/Header로 수정
-// CSS 경로 재수정
-import '../../resources/css/SignupPage.css'; 
-import axios from "axios";
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../Login/AuthContext";
+import '../../resources/css/SignupPage.css';
 
 
 // 비밀번호 표시/숨김 아이콘 (Login.jsx에서 재사용)
@@ -18,6 +16,7 @@ const EyeOffIcon = (props) => (
 const SignupComponent = () => {
 
   const navigate = useNavigate();
+  const { startSession } = useAuth();
 
   const [formData, setFormData] = useState({
     email: '',
@@ -29,6 +28,8 @@ const SignupComponent = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const sending = useRef(false); // 버튼이 다시 그려지기 전의 두 번째 누름도 막는다
   
   // 비밀번호 일치 여부와 8자 이상 여부를 동시에 관리
   const [passwordMatch, setPasswordMatch] = useState(true);
@@ -38,15 +39,7 @@ const SignupComponent = () => {
     const { id, value } = e.target;
     setFormData(prev => ({ ...prev, [id]: value }));
 
-    let newPassword = formData.password;
-    let newConfirmPassword = formData.confirmPassword;
-
-    if (id === 'password') { // 비밀번호 8개 이상일 때 가능 
-        newPassword = value;
-        setIsPasswordValid(value.length >= 8); // 비밀번호 길이 검사
-    } else if (id === 'confirmPassword') {
-        newConfirmPassword = value;
-    }
+    if (id === 'password') setIsPasswordValid(value.length >= 8);
 
     // 비밀번호 일치 검사 (현재 입력된 값과 다른 쪽 값 비교)
     if (id === 'password' || id === 'confirmPassword') {
@@ -90,8 +83,16 @@ const SignupComponent = () => {
         });
 
         if (response.ok) {
-            alert("회원가입이 완료되었습니다!");
-            navigate('/login'); // 4. 로그인 페이지로 이동
+            try {
+                if (startSession(await response.json())) {
+                    navigate('/', { replace: true, state: { welcome: formData.nickname } });
+                    return;
+                }
+            } catch {
+                // 가입은 성공했지만 응답을 읽거나 세션을 저장하지 못한 경우
+            }
+            alert("가입은 완료됐어요. 자동 로그인에 실패해 직접 로그인해주세요.");
+            navigate('/login', { replace: true });
         } else {
             // 서버에서 에러 응답이 온 경우
             const errorData = await response.json(); // 백엔드 에러 메시지 확인
@@ -99,6 +100,20 @@ const SignupComponent = () => {
         }
     } catch {
         alert("서버와 통신 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 응답을 기다리는 동안 다시 누르면 가입된 뒤에 중복 이메일 오류가 뜨므로 한 번만 보낸다.
+  const submitOnce = async (e) => {
+    e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    setIsSending(true);
+    try {
+      await handleSignup(e);
+    } finally {
+      sending.current = false;
+      setIsSending(false);
     }
   };
 
@@ -111,7 +126,7 @@ const SignupComponent = () => {
           회원가입 <br />
         </h2>
 
-        <form onSubmit={handleSignup} className="form-style">
+        <form onSubmit={submitOnce} className="form-style">
           
           {/* 1. 이메일 */}
           <div className="input-group">
@@ -231,13 +246,13 @@ const SignupComponent = () => {
           <button 
             type="submit" 
             className="login-button" 
-            disabled={!passwordMatch}
+            disabled={!passwordMatch || isSending}
             style={{ 
-              backgroundColor: passwordMatch ? '#ff8c00' : '#cccccc',
-              cursor: passwordMatch ? 'pointer' : 'not-allowed'
+              backgroundColor: passwordMatch && !isSending ? '#ff8c00' : '#cccccc',
+              cursor: passwordMatch && !isSending ? 'pointer' : 'not-allowed'
             }}
           >
-            회원가입하기
+            {isSending ? '가입하는 중...' : '회원가입하기'}
           </button>
         </form>
       </div>

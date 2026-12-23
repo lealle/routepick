@@ -54,6 +54,7 @@ test('새 5일 일정은 비어 있는 뒤 날짜까지 저장한다', async () 
   const schedule = { startDate: '2026-12-01', endDate: '2026-12-05', diffDays: 4 };
   const ui = await openEditor({ state: { schedule } });
   const { searched } = await import('./editorHarness.js');
+  await ui.act(() => ui.chooseDay('day1'));
   await ui.act(() => ui.add(searched(1)));
   await ui.act(() => ui.save());
   assert.deepEqual(sentIds(ui.log.post[0]), ids([[1], [], [], [], []]));

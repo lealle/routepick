@@ -32,22 +32,27 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await api.post('/sts/api/v1/auth/authenticate', { email, password });
       
-      const { access_token, refresh_token, user_id } = response.data;
-      localStorage.setItem('access_token', access_token);
-      localStorage.setItem('refresh_token', refresh_token);
-      
-      // [수정 2] 사용자 정보 객체 생성 및 저장
-      const userInfo = { memberId: user_id };
-      localStorage.setItem('user', JSON.stringify(userInfo));
-      
-      setUser(userInfo); // 이제 setUser가 정의되어 있어서 에러 안 남
-
-      setIsLoggedIn(true);
-      return true;
+      return startSession(response.data);
     } catch {
       // Axios errors can contain the submitted credentials in config.data.
       return false;
     }
+  };
+
+  // 가입과 로그인은 같은 인증 응답을 받는다. 누락된 값으로 세션을 만들지 않는다.
+  const startSession = (data) => {
+    const { access_token, refresh_token, user_id } = data ?? {};
+    if (typeof access_token !== 'string' || !access_token.trim() ||
+        typeof refresh_token !== 'string' || !refresh_token.trim() ||
+        !Number.isInteger(user_id) || user_id <= 0) return false;
+
+    const userInfo = { memberId: user_id };
+    localStorage.setItem('user', JSON.stringify(userInfo));
+    localStorage.setItem('refresh_token', refresh_token);
+    localStorage.setItem('access_token', access_token);
+    setUser(userInfo);
+    setIsLoggedIn(true);
+    return true;
   };
 
   const logout = () => {
@@ -63,7 +68,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoggedIn, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, isLoggedIn, login, startSession, logout, loading }}>
       {!loading && children}
     </AuthContext.Provider>
   );

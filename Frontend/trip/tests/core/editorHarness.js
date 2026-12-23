@@ -5,7 +5,7 @@ import { setImmediate } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 
 const SRC = new URL('../../src/', import.meta.url);
-const read = (path) => readFileSync(new URL(path, SRC), 'utf8').replace(/\r\n/g, '\n');
+export const read = (path) => readFileSync(new URL(path, SRC), 'utf8').replace(/\r\n/g, '\n');
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -15,7 +15,7 @@ function between(source, start, end) {
 }
 
 // 상대 경로의 .js 모듈은 실제 구현을, 나머지(React, 라우터, axios, 화면 컴포넌트)는 가짜를 씁니다.
-async function resolveImports(source, path, fakes) {
+export async function resolveImports(source, path, fakes) {
   const scope = {};
   for (const [, clause, from] of source.matchAll(/^import\s+([^'"]+?)\s+from\s+['"]([^'"]+)['"]/gm)) {
     let module = fakes[from.split('/').at(-1).replace(/\.jsx?$/, '')];
@@ -34,7 +34,7 @@ async function resolveImports(source, path, fakes) {
   return scope;
 }
 
-const evaluate = (scope, code) => new Function(...Object.keys(scope), code)(...Object.values(scope));
+export const evaluate = (scope, code) => new Function(...Object.keys(scope), code)(...Object.values(scope));
 
 // useState·useEffect·useRef의 순서와 의존성 비교만 구현한 최소 렌더러.
 function createHooks() {
@@ -101,35 +101,35 @@ function createHooks() {
 const OLD_VIEW = '  return (\n    <APIProvider';
 const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 
-async function createStage({ params, state = null, api = {} }) {
+export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {} }) {
   const hooks = createHooks();
-  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [] };
+  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [], navigateOptions: [] };
   const location = { state };
-  const user = { memberId: 7 };
+  const navigate = (to, options) => { log.navigate.push(to); log.navigateOptions.push(options); };
   const send = (method, record) => (url, body) => {
     const copy = body && JSON.parse(JSON.stringify(body));
     if (record) record.push({ url, body: copy });
     return new Promise((resolve) => { resolve(api[method]?.(url, copy)); }).then((data) => ({ data }));
   };
   const client = {
-    get: send('get'), put: send('put', log.put), post: send('post', log.post), delete: send('delete'),
+    get: send('get'), put: send('put', log.put), post: send('post', log.post), delete: send('delete'), patch: send('patch'),
     interceptors: { request: { use() {} }, response: { use() {} } },
   };
   const fakes = {
     react: { ...hooks.api, default: {} },
     'react-router-dom': {
-      useLocation: () => location, useParams: () => params, useNavigate: () => (to) => log.navigate.push(to),
+      useLocation: () => location, useParams: () => params, useNavigate: () => navigate,
     },
     axios: { default: { create: () => client } },
     axiosConfig: { default: { post: send('place', log.place) } }, // 예제 장소 등록에 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
-    AuthContext: { useAuth: () => ({ user }) },
+    AuthContext: { useAuth: () => ({ user, ...session }) },
   };
   const env = {
     console: { log() {}, warn() {}, error() {} },
     alert: (text) => log.alerts.push(text), prompt: () => '새 여행',
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    window: { history: { replaceState() {} }, location: {} }, document: { title: '' },
+    window: { history: { replaceState() {} }, location: { reload() {} }, confirm: () => true }, document: { title: '' },
   };
 
   const hookPath = 'pages/Route/useRouteLogic.jsx';
@@ -190,11 +190,11 @@ export async function openEditor({ routeId, state, api, optimize, generate, near
   };
   const outputs = {
     list: wired(/<ItineraryListNormal\s+list=\{(\w+)\}/),
-    drag: wired(/<ItineraryListNormal[^>]*?handleOnDragEnd=\{(\w+)\}/),
+    drag: wired(/<DragDropContext onDragEnd=\{(\w+)\}/),
     add: wired(/<MapClickHandler onPlaceSelect=\{(\w+)\}/),
-    optimize: wired(/className="btn-optimize"[^>]*?onClick=\{(\w+)\}/),
-    save: wired(/className="btn-save-main" onClick=\{(\w+)\}[^>]*>\s*💾 저장/),
-    update: wired(/className="btn-save-main" onClick=\{(\w+)\}[^>]*>\s*💾 수정/),
+    optimize: wired(/className="rp-primary"[^>]*?firstClick\(!reviewing \? (\w+)/),
+    save: wired(/className="rp-primary"[^>]*?routeId \? \w+ : (\w+)\)/),
+    update: wired(/className="rp-primary"[^>]*?routeId \? (\w+) : \w+\)/),
     remove: 'removeFromItinerary', nearby: 'handleNearby', itinerary: 'itineraryByDay', isOptimized: 'isOptimized', dayCount: 'dayCount',
   };
   if (pageSource.includes('[targetDay, setTargetDay]')) outputs.chooseDay = 'setTargetDay';

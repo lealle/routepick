@@ -6,6 +6,7 @@ import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
 import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
+import { detailFailure, isResponseLost, listFailure, LOGIN_REQUIRED } from '../../lib/routeError';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
 const SALT = import.meta.env.VITE_SALT;
 const MIN_LENGTH = 8;
@@ -87,12 +88,16 @@ const useRouteLogic = () => {
   
   // 목록 조회 시 받아온 리스트 데이터 저장소
   const [myRoutes, setMyRoutes] = useState([]);
+  // 목록 조회 상태. status: loading | ready | failed, failure: 실패했을 때 lib/routeError.js의 안내
+  const [listLoad, setListLoad] = useState({ status: 'loading' });
+  const latestListRequest = useRef(null);
 
   // 상세 조회 시 받아온 현재 보고 있는 여행 데이터 원본
   const [currentRoute, setCurrentRoute] = useState(null);
 
   // 끝까지 불러온 일정의 ID. 조회 중이거나 실패하면 null
   const [loadedRouteId, setLoadedRouteId] = useState(null);
+  const [detailError, setDetailError] = useState(null); // 마지막 상세 조회가 실패한 이유
   const latestDetailRequest = useRef(null);
 
 
@@ -177,7 +182,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
 
   // 저장 요청(토큰 갱신·재시도 포함)과 후처리가 끝나면 성공 여부를 돌려줍니다.
   // 실패해도 예외 없이 안내만 하고 화면을 옮기지 않으므로 편집 내용이 남습니다.
-  const save = async (request, onSaved, failMessage) => {
+  // unclearMessage는 서버가 저장했는지 알 수 없는 연결 오류의 안내입니다.
+  const save = async (request, onSaved, failMessage, unclearMessage = failMessage) => {
     let result;
     try {
       checkAccount();
@@ -185,7 +191,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     } catch (err) {
       const reason = authMessage(err);
       console.error("저장 실패", err?.response?.status, err?.code); // 오류 객체에는 토큰이 들어 있다.
-      alert(reason ? `저장하지 못했습니다. ${reason}` : failMessage);
+      if (reason) alert(`저장하지 못했습니다. ${reason}`);
+      else alert(isResponseLost(err) ? unclearMessage : failMessage);
       return false;
     }
     onSaved(result);
@@ -220,7 +227,9 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     return save(() => api.createRoute(payload), (newRouteId) => {
       alert("일정이 저장되었습니다!");
       navigate(`/mapdetail/${encodeId(newRouteId)}`);
-    }, "저장 실패: 서버 에러가 발생했습니다.");
+    }, "저장 실패: 서버 에러가 발생했습니다.",
+    "응답을 받지 못해 일정이 저장됐는지 확인하지 못했습니다. 작성한 내용은 이 화면에 그대로 있습니다. "
+      + "다시 저장하면 같은 일정이 두 개 생길 수 있으니, 새 탭에서 '나의 여행지'(내 일정)를 열어 먼저 확인해주세요.");
   };
 
   // 5. [Update] 일정 수정. Promise<boolean>
@@ -268,6 +277,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     const request = {};
     latestDetailRequest.current = request;
     setLoadedRouteId(null);
+    setDetailError(null);
     return api.getRouteDetail(routeId)
       .then((data) => {
         if (latestDetailRequest.current !== request) return false; // 다시 조회한 뒤 늦게 온 응답
@@ -307,12 +317,9 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         console.error("상세 조회 실패", err?.response?.status, err?.code);
         if (latestDetailRequest.current !== request) return false;
         // 비공개 일정: 비로그인 401, 다른 회원 403 (서버가 작성자만 보여줌)
-        const status = err?.response?.status;
-        if (status === 401) {
-          alert("비공개 일정입니다. 로그인 후 다시 열어주세요.");
-        } else if (status === 403) {
-          alert("비공개 일정이라 작성자만 볼 수 있습니다.");
-        }
+        const failure = detailFailure(err);
+        setDetailError(failure);
+        if (['login', 'forbidden'].includes(failure.kind)) alert(failure.message);
         return false;
       });
   };
@@ -338,11 +345,27 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
 
 
   // 3. [Read - List] 내 여행 목록 조회
-  const handleGetMyRoutes = () => {
-    const hashedMemberId = encodeId(memberId);
-    api.getMyRoutes(hashedMemberId)
-      .then((list) => setMyRoutes(list)) // 리스트 상태 업데이트
-      .catch((err) => console.error("목록 조회 실패", err?.response?.status, err?.code));
+  const handleGetMyRoutes = async () => {
+    const request = {};
+    latestListRequest.current = request;
+    const finish = (list, load) => {
+      if (latestListRequest.current !== request) return; // 다시 조회한 뒤 늦게 온 응답
+      setMyRoutes(list);
+      setListLoad(load);
+    };
+    if (!memberId) {
+      finish([], { status: 'failed', failure: LOGIN_REQUIRED });
+      return;
+    }
+    setListLoad({ status: 'loading' });
+    try {
+      const list = await api.getMyRoutes(encodeId(memberId));
+      if (!Array.isArray(list)) throw new Error("일정 목록 응답이 올바르지 않습니다.");
+      finish(list, { status: 'ready' });
+    } catch (err) {
+      console.error("목록 조회 실패", err?.response?.status, err?.code);
+      finish([], { status: 'failed', failure: listFailure(err) });
+    }
   };
 
   
@@ -372,8 +395,10 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     endDate, setEndDate,
     schedules,       // 현재 작성/조회 중인 일정 (2차원 배열)
     myRoutes,       // 내 여행 목록 리스트
+    listLoad,       // 목록 조회 상태와 실패 안내
     currentRoute,   // 상세 조회된 원본 데이터
     loadedRouteId,  // 조회에 성공한 일정의 ID
+    detailError,    // 상세 조회 실패 안내
 
     // Helper 함수들 (UI 조작용)
     // addDay,
