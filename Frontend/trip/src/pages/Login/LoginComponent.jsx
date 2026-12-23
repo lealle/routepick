@@ -65,7 +65,7 @@ const LoginComponent = ({ onLogin, error, isSending }) => {
           </div>
         </div>
 
-        {error && <p className="login-error" role="alert">{error}</p>}
+        {error && <p className="error-message" role="alert">{error}</p>}
 
         <button type="submit" className="login-button" disabled={isSending}>
           {isSending ? '로그인하는 중...' : '로그인'}
