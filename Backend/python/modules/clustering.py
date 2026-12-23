@@ -18,11 +18,33 @@ class DaySegmenter:
         # K-Means 실행
         kmeans = KMeans(n_clusters=n_days, random_state=42, n_init=10).fit(coords)
         
-        # 결과 매핑
-        for i, p in enumerate(places):
-            p['day'] = int(kmeans.labels_[i]) + 1
+        # 결과 매핑. KMeans 군집 번호에는 순서가 없으므로 이동 순서로 날짜를 매긴다.
+        labels = kmeans.labels_.tolist()
+        day_of = {label: day for day, label in enumerate(self._travel_order(coords, labels), start=1)}
+        for p, label in zip(places, labels):
+            p['day'] = day_of[label]
             
         return places
+
+    @staticmethod
+    def _travel_order(coords, labels):
+        """군집 번호를 중심 좌표가 더 넓게 퍼진 축을 따라 정렬한다. 진행 방향은 받은 장소 순서에 맞춘다."""
+        members = {}
+        for i, label in enumerate(labels):
+            members.setdefault(label, []).append(i)
+
+        def mean(values):
+            return sum(values) / len(values)
+
+        centers = {label: [mean([coords[i][axis] for i in idx]) for axis in (0, 1)]
+                   for label, idx in members.items()}
+        lat_spread, lng_spread = (max(axis) - min(axis) for axis in zip(*centers.values()))
+        main = 0 if lat_spread > lng_spread else 1
+        order = sorted(centers, key=lambda label: (centers[label][main], centers[label][1 - main]))
+
+        if mean(members[order[0]]) > mean(members[order[-1]]):
+            order.reverse()
+        return order
 
     def segment1(self, places, n_days):
         """
