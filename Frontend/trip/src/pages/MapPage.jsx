@@ -104,6 +104,18 @@ const MapPage = ({
     setIsSidebarOpen(prev => !prev);
   };
 
+  // 빈 화면의 '장소 찾기'는 누르면 사라진다. 그때만 검색 입력으로, 입력에 둘 수 없으면 열린 탭으로 초점을 옮긴다.
+  const searchBox = useRef(null);
+  const sidebarTabs = useRef(null);
+  const focusSearch = useRef(false);
+  useEffect(() => {
+    if (activeTab !== "search" || !focusSearch.current) return;
+    focusSearch.current = false;
+    const input = searchBox.current?.querySelector('input');
+    input?.focus();
+    if (!input || document.activeElement !== input) sidebarTabs.current?.querySelector('[aria-pressed="true"]')?.focus();
+  }, [activeTab]);
+
   const location = useLocation();
 
   // 편집하는 동안에는 로그인이 끊겨도 로그인 화면으로 옮기지 않는다. 옮기면 초안이 사라진다.
@@ -389,7 +401,7 @@ const MapPage = ({
   const firstClick = (run) => (event) => { if (!(event?.detail > 1)) run(); };
 
   // 목록 대신 보여 줄 안내. 장소가 있으면 null
-  const findPlaces = { label: "장소 찾기", run: () => setActiveTab("search") };
+  const findPlaces = { label: "장소 찾기", run: () => { focusSearch.current = true; setActiveTab("search"); } };
   const getNotice = () => {
     if (!isReady) {
       return detailError
@@ -440,7 +452,7 @@ const MapPage = ({
     <Provider {...providerProps}>
       <div className="mappage-container">
         {/* 🔍 검색창 */}
-        <div className="searchbox-overlay" style={{ 
+        <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
           transition: 'left 0.3s ease'
         }}>
@@ -452,7 +464,7 @@ const MapPage = ({
         {/* 사이드바 + 패널 컨테이너 */}
         <div className={`sidebar-container ${isSidebarOpen ? 'open' : 'closed'}`} inert={!isSidebarOpen}>
           <div className="sidebar rp-planner">
-            <div className="sidebar-tabs">
+            <div className="sidebar-tabs" ref={sidebarTabs}>
               <TabButton isActive={activeTab === "search"} onClick={() => setActiveTab("search")}>
                 장소 찾기
               </TabButton>

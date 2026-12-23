@@ -143,6 +143,42 @@ test('빈 일정은 장소 찾기로 안내하고 최적화와 저장을 보여 
   assert.deepEqual([ui.ai, ui.log.alerts], [[], []]);
 });
 
+const pressFindPlaces = (ui) => ui.press(only(ui, 'rp-empty').props.children.at(-1));
+for (const [name, options, label] of [['실제', {}, '장소 검색'], ['예제', { demo: true }, '예제 장소 검색']]) {
+  test(`빈 화면의 장소 찾기는 검색 입력으로 초점을 옮기고 고른 날을 남긴다: ${name} 모드`, async (t) => {
+    const ui = await open(t, { state: FIVE_DAYS, ...options });
+    await showPlan(ui);
+    await ui.press(days(ui)[2]);
+    await pressFindPlaces(ui);
+    assert.equal(ui.focused?.props['aria-label'], label);
+    assert.deepEqual(pressed(days(ui)), [false, false, true, false, false]);
+  });
+
+  test(`검색 입력에 초점을 둘 수 없으면 열린 장소 찾기 탭으로 옮긴다: ${name} 모드`, async (t) => {
+    const ui = await open(t, { state: FIVE_DAYS, ...options, canFocus: (node) => node.type !== 'input' });
+    await showPlan(ui);
+    await pressFindPlaces(ui);
+    assert.ok(ui.focused, '초점이 사라짐');
+    assert.equal(labelOf(ui.focused), '장소 찾기');
+    assert.equal(ui.focused.props['aria-pressed'], true);
+  });
+}
+
+test('탭을 직접 누르거나 장소를 담을 때는 초점을 옮기지 않는다', async (t) => {
+  let moved = 0;
+  const ui = await open(t, { state: FIVE_DAYS, canFocus: () => { moved++; return true; } });
+  await showPlan(ui);
+  await showSearch(ui);
+  assert.equal(moved, 0);
+  await showPlan(ui);
+  await pressFindPlaces(ui);
+  assert.equal(moved, 1);
+  await add(ui, searched(1));
+  await showPlan(ui);
+  await showSearch(ui);
+  assert.equal(moved, 1);
+});
+
 test('장소를 모두 지우면 다시 빈 화면이 된다', async (t) => {
   const ui = await build(t, {}, [[1]]);
   await press(ui, '현재 순서 유지');

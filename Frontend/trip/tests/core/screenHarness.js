@@ -28,19 +28,21 @@ const FAKES = {
   OwnCalendar: host('calendar'), PlacePhoto: host('photo'), GoogleCredit: host('google-credit'), 'RoutePick.png': {},
   dnd: { DragDropContext: ({ onDragEnd, children }) => h('drag-context', { onDragEnd }, children), Droppable: passDrag, Draggable: passDrag },
   SearchResultItem: host('place-card'), Button: host('button'), 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'google-provider' },
-  MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), MapClickHandler: host('map-click'), FoodSidebar: host('food-panel'), DemoPlaces: { DemoMap: 'demo-map', DemoSearchBox: 'demo-search', ApiTargetNotice: 'api-target' },
+  MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), MapClickHandler: host('map-click'), SearchBox: { default: () => h('input', { 'aria-label': '장소 검색' }) }, FoodSidebar: host('food-panel'), DemoPlaces: { DemoMap: 'demo-map', DemoSearchBox: () => h('input', { 'aria-label': '예제 장소 검색' }), ApiTargetNotice: 'api-target' },
 };
 
 /**
  * 화면을 엽니다. nested는 함께 실제로 실행할 하위 컴포넌트({ 이름: 경로 })이고, 나머지는 이름만 있는 가짜입니다.
- * ui.nodes는 그려진 요소, ui.text는 보이는 글자입니다.
+ * ui.nodes는 그려진 요소, ui.text는 보이는 글자입니다. ref에는 querySelector('이름' 또는 '[속성="값"]')와 focus만 있는
+ * 가짜 요소를 넣고, 마지막으로 초점을 받은 요소를 ui.focused에 둡니다. canFocus가 거짓이면 숨겨진 요소처럼 초점을 받지 않습니다.
  */
-export async function openScreen(path, { props = {}, params = {}, state, api, user, viteEnv, nested = {}, window = {}, document = {} } = {}) {
+export async function openScreen(path, { props = {}, params = {}, state, api, user, viteEnv, nested = {}, window = {}, document = {}, canFocus = () => true } = {}) {
   const { hooks, log, fakes, env } = await createStage({ params, state, api, user });
   Object.assign(fakes, FAKES);
   fakes['react-router-dom'].Link = 'a';
   fakes.react.default = { Fragment };
-  Object.assign(env, { document: { ...env.document, ...document }, window: { ...env.window, ...window } });
+  const page = { ...env.document, ...document, activeElement: null };
+  Object.assign(env, { document: page, window: { ...env.window, ...window } });
   for (const [name, file] of Object.entries(nested)) {
     fakes[name] = { default: await loadScreen(file, { fakes, env, viteEnv }) };
   }
@@ -49,6 +51,15 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   const instances = new Map();
   const nodes = [];
   const text = [];
+  const element = (node, inside) => ({
+    node,
+    focus() { if (!node.props.disabled && canFocus(node)) page.activeElement = this; },
+    querySelector(selector) {
+      const [, name, value] = selector.match(/^\[([\w-]+)="(.*)"\]$/) ?? [];
+      const found = inside.find((child) => (name ? String(child.props[name]) === value : child.type === selector));
+      return found ? element(found, []) : null;
+    },
+  });
   const walk = (node, key) => {
     if (node === null || node === undefined || typeof node === 'boolean') return;
     if (Array.isArray(node)) { node.forEach((child, i) => walk(child, `${key}.${child?.props?.key ?? i}`)); return; }
@@ -61,9 +72,11 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
       return;
     }
     if (type !== Fragment) nodes.push(node);
+    const first = nodes.length;
     walk(own.children, `${key}/${String(type)}`);
+    if (own.ref) own.ref.current = element(node, nodes.slice(first));
   };
-  const ui = { log, close: hooks.unmount };
+  const ui = { log, close: hooks.unmount, get focused() { return page.activeElement?.node; } };
   const render = () => {
     nodes.length = 0;
     text.length = 0;
