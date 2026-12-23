@@ -8,6 +8,7 @@ import importlib
 import importlib.util
 import io
 import json
+import logging
 import os
 import sys
 import unittest
@@ -19,7 +20,7 @@ from modules import generator as generator_module
 from modules.enricher import PlaceProcessor
 from modules.generator import CourseGenerator
 from modules.generator_v2 import CourseGeneratorV2
-from modules.places_v1 import PlacesClient
+from modules.places_v1 import PlacesClient, PlacesSearchError
 from modules.recommender import PlaceRecommender
 
 FAKE_KEY = "FAKE-MAPS-KEY-must-not-leak"
@@ -68,9 +69,15 @@ class _FakeHttp:
 
 
 def _quiet(fn, *args, **kwargs):
+    """결과와 출력(print 와 logging 모두)을 돌려준다."""
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        return fn(*args, **kwargs), out.getvalue()
+    handler = logging.StreamHandler(out)
+    logging.getLogger().addHandler(handler)
+    try:
+        with contextlib.redirect_stdout(out):
+            return fn(*args, **kwargs), out.getvalue()
+    finally:
+        logging.getLogger().removeHandler(handler)
 
 
 class TextSearchPagingTest(unittest.TestCase):
@@ -157,13 +164,20 @@ class GenerateCandidateTest(unittest.TestCase):
         self.assertEqual(len(http.requests), 3)
         self.assertEqual(len(pool), 60)
 
+    def _failure_of(self, regions, limit):
+        with self.assertRaises(PlacesSearchError) as raised:
+            self.gen._search_places_by_regions(regions, limit)
+        return raised.exception
+
     def test_error_logs_type_only_and_next_request_searches_again(self):
         secret_message = f"boom key={FAKE_KEY}"
         http = _FakeHttp(urllib.error.URLError(secret_message), _page(range(0, 3)))
         with mock.patch("urllib.request.urlopen", http):
-            failed, logs = _quiet(self.gen._search_places_by_regions, ["서울"], 10)
+            # 결과 없음([])과 구분되도록 예외를 던진다. 예외에도 원문은 없어야 한다.
+            failed, logs = _quiet(self._failure_of, ["서울"], 10)
             again, _ = _quiet(self.gen._search_places_by_regions, ["서울"], 10)
-        self.assertEqual(failed, [])
+        self.assertEqual((str(failed), failed.__cause__, failed.__suppress_context__),
+                         ("PLACES_SEARCH_FAILED", None, True))
         self.assertIn("URLError", logs)
         self.assertNotIn(FAKE_KEY, logs)
         self.assertNotIn("boom", logs)

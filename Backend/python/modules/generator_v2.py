@@ -3,7 +3,7 @@ from geopy.distance import geodesic
 from modules.generator import CourseGenerator
 from modules.recommender import PlaceRecommender
 from modules.enricher import PlaceProcessor
-from modules.places_v1 import photo_credit
+from modules.places_v1 import log_search_failure, photo_credit
 from geopy.distance import geodesic
 # [수정 1] 새로 만든 optimizer_v2에서 클래스 가져오기 (이름이 RouteOptimizer라고 가정)
 from modules.optimizer_v2 import RouteOptimizer 
@@ -33,7 +33,7 @@ class CourseGeneratorV2(CourseGenerator):
                 allocated = avg_days + (1 if i < remainder else 0)
                 region_day_allocations.append(allocated)
             
-        print(f"📅 지역별 날짜 배분: {dict(zip(regions, region_day_allocations))}")
+        print(f"📅 지역별 날짜 배분: {region_day_allocations}")
 
         # ---------------------------------------------------------
         # [수정] 2. 장소 검색 (지역별 쿼터제 적용)
@@ -47,7 +47,7 @@ class CourseGeneratorV2(CourseGenerator):
         limit_per_region = math.ceil((total_needed * 2.0) / num_regions)
         
         for region in regions:
-            print(f"   🔍 [{region}] 장소 검색 시작 (목표: {limit_per_region}개)")
+            print(f"   🔍 장소 검색 시작 (목표: {limit_per_region}개)")
             # [중요] 한 지역씩 따로 검색해서 pool에 합침
             region_pool = self._search_places_by_regions([region], limit_per_region)
             pool.extend(region_pool)
@@ -73,7 +73,7 @@ class CourseGeneratorV2(CourseGenerator):
             )[:target_count]
             
             if not region_places:
-                print(f"⚠️ [{region}] 검색된 장소가 부족하여 일정을 건너뜁니다.")
+                print("⚠️ 검색된 장소가 없는 지역의 날짜를 비워 둡니다.")
                 current_day_offset += allocated_days
                 continue
 
@@ -196,8 +196,8 @@ class CourseGeneratorV2(CourseGenerator):
                     return candidate
             return None
         except Exception as e:
-            # 예외 메시지에 요청 URL(키 포함)이 섞일 수 있어 타입만 남긴다.
-            print(f"   ⚠️ 식당 검색 실패 ({type(e).__name__})")
+            # 식당은 부가 정보라 관광지 일정은 그대로 돌려주고, 이유만 남긴다.
+            log_search_failure(e)
             return None
 
     def _format_restaurant(self, pick, location, meal_type):
