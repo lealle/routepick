@@ -112,7 +112,7 @@ const ItineraryListOptimized = ({
                                     {...placeProvided.dragHandleProps}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      onSelectPlace(place, dayKey, index);
+                                      onSelectPlace?.(place, dayKey, index); // 읽기 전용 상세 화면은 넘기지 않는다
                                     }}
                                     style={{
                                       ...placeProvided.draggableProps.style,

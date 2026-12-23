@@ -70,6 +70,17 @@
     align-items: center; /* 가로 중앙 정렬 */
 } 
 
+/* 불러오는 중·일정 없음·실패 안내 */
+.history-notice {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 180px;
+  text-align: center;
+}
+
 /* 개별 카드 */
 .history-card {
   background: white;

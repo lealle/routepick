@@ -25,7 +25,7 @@ const HistoryComponent = () => {
     startDate, setStartDate,
     endDate, setEndDate,
     schedule, addPlaceToDay,
-    myRoutes, currentRoute,
+    myRoutes, currentRoute, listLoad,
     handleCreateRoute,
     handleGetMyRoutes,
     handleGetRouteDetail,
@@ -35,18 +35,10 @@ const HistoryComponent = () => {
 
   const [detailId, setDetailId] = useState("");
 
-  const mockRoute = {
-    route_id: 999,
-    name: "예시 여행 일정",
-    place_id: 0,
-  };
+  // 하트를 누른 일정의 routeId. 서버에 저장하지 않으므로 새로고침하면 사라진다.
+  const [likedIds, setLikedIds] = useState(new Set());
 
-  const routesForView =
-    myRoutes && myRoutes.length > 0
-      ? myRoutes
-      : [mockRoute];
-
-  const cards = routesForView.map((item, idx) => ({
+  const cards = myRoutes.map((item, idx) => ({
     id: idx + 1,
     title: item.title,
     placeId: item.place_id,
@@ -59,7 +51,7 @@ const HistoryComponent = () => {
     distance: item.place_name,
     region: item.mainPlaceName,
     tags: ["실내여행지", "바다"],
-    liked: idx % 2 === 1,
+    liked: likedIds.has(item.routeId),
     mainPlace: { place_id: item.mainPlaceGoogleId },
   }));
 
@@ -130,6 +122,23 @@ const toggleLike = (id) => {
         <h4>새로운 여행 일정 만들기</h4>
       </div>
 
+      {listLoad.status === "loading" && cards.length === 0 && (
+        <div className="history-notice" role="status">일정을 불러오는 중입니다...</div>
+      )}
+      {listLoad.status === "ready" && cards.length === 0 && (
+        <div className="history-notice" role="status">아직 저장한 일정이 없습니다. 새로운 여행 일정을 만들어보세요.</div>
+      )}
+      {listLoad.status === "failed" && (
+        <div className="history-notice" role="alert">
+          <strong>내 일정을 불러오지 못했습니다.</strong>
+          <p>{listLoad.failure.message}</p>
+          {listLoad.failure.kind === "login" && <Link to="/login" className="btn btn-primary">로그인</Link>}
+          {listLoad.failure.canRetry && (
+            <button type="button" className="btn btn-primary" onClick={handleGetMyRoutes}>다시 시도</button>
+          )}
+        </div>
+      )}
+
       {cards.map((item) => (
         <div key={item.id} className="history-card">
           <div className="history-img-box">
@@ -152,7 +161,7 @@ const toggleLike = (id) => {
             <div className="history-date-line">
               <span className="history-date-title">{item.title}</span>  
               <span 
-    onClick={() => toggleLike(item.id)} 
+    onClick={() => toggleLike(item.routeId)}
     style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
   >
     {item.liked ? (

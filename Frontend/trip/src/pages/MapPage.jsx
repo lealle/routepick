@@ -260,14 +260,15 @@ const MapPage = ({
   }, [location, setActiveTab, setSearchResults]);
   
   // 12/16 저장 로직
-  const { schedules, currentRoute, loadedRouteId, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, title,
+  const { schedules, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, title,
     startDate, endDate } = useRouteLogic();
   const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
 
   // 저장된 일정은 조회에 성공한 뒤에만 고칠 수 있다. 그 전에 저장하면 기존 일정이 지워진다.
   const canEdit = () => {
     if (!routeId || loadedRouteId === routeId) return true;
-    alert("저장된 일정을 불러오지 못해 수정할 수 없습니다. 잠시 뒤 새로고침해주세요.");
+    const reason = detailError?.message ?? "잠시 뒤 새로고침해주세요.";
+    alert(`저장된 일정을 불러오지 못해 수정할 수 없습니다. ${reason}${detailError?.canRetry ? " 새로고침하면 다시 불러옵니다." : ""}`);
     return false;
   };
   const [targetDay, setTargetDay] = useState('day1'); // 장소를 추가할 날
