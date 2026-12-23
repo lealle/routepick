@@ -6,7 +6,8 @@ import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
 import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
-import { detailFailure, isResponseLost, listFailure, LOGIN_REQUIRED } from '../../lib/routeError';
+import { createFailure, detailFailure, isSaveKeyReused, listFailure, LOGIN_REQUIRED } from '../../lib/routeError';
+import { newSaveKey } from '../../lib/saveKey';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
 const SALT = import.meta.env.VITE_SALT;
 const MIN_LENGTH = 8;
@@ -34,7 +35,9 @@ attachAuthInterceptor(simpleAxios);
 // simpleAxios의 baseURL 덕분에 URL 앞부분('/sts/api/route')을 생략할 수 있습니다.
 const api = {
   // [POST] 일정 생성: 데이터(DTO)를 body에 담아 보냄 -> 생성된 ID 반환
-  createRoute: (data) => simpleAxios.post('', data).then(res => res.data),
+  // 같은 saveKey로 다시 보내면 서버가 새로 만들지 않고 처음 ID를 돌려줌
+  createRoute: (data, saveKey) =>
+    simpleAxios.post('', data, { headers: { 'Idempotency-Key': saveKey } }).then(res => res.data),
 
   // data 형태 -> createPayload 임(객체)
 
@@ -99,6 +102,10 @@ const useRouteLogic = () => {
   const [loadedRouteId, setLoadedRouteId] = useState(null);
   const [detailError, setDetailError] = useState(null); // 마지막 상세 조회가 실패한 이유
   const latestDetailRequest = useRef(null);
+
+  // 작성 중인 새 일정의 저장 키. 처음 저장할 때 만들고 성공할 때까지 바꾸지 않습니다. 메모리에만 있어 새로고침하면 사라집니다.
+  const saveKey = useRef(null);
+  const [saveKeyReused, setSaveKeyReused] = useState(false); // 그 키로 만든 일정이 이미 있어 저장이 거절됐는지
 
 
   // -------------------------------------------------------------------
@@ -182,8 +189,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
 
   // 저장 요청(토큰 갱신·재시도 포함)과 후처리가 끝나면 성공 여부를 돌려줍니다.
   // 실패해도 예외 없이 안내만 하고 화면을 옮기지 않으므로 편집 내용이 남습니다.
-  // unclearMessage는 서버가 저장했는지 알 수 없는 연결 오류의 안내입니다.
-  const save = async (request, onSaved, failMessage, unclearMessage = failMessage) => {
+  // explain은 로그인 문제가 아닌 오류를 안내 문장으로 바꿉니다.
+  const save = async (request, onSaved, explain) => {
     let result;
     try {
       checkAccount();
@@ -191,8 +198,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     } catch (err) {
       const reason = authMessage(err);
       console.error("저장 실패", err?.response?.status, err?.code); // 오류 객체에는 토큰이 들어 있다.
-      if (reason) alert(`저장하지 못했습니다. ${reason}`);
-      else alert(isResponseLost(err) ? unclearMessage : failMessage);
+      alert(reason ? `저장하지 못했습니다. ${reason}` : explain(err));
       return false;
     }
     onSaved(result);
@@ -200,7 +206,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
   };
 
   // 1. [Create] 일정 저장. Promise<boolean>
-  const handleCreateRoute = async (customData = null) => {
+  // asNew: 앞서 저장된 일정과 별개로 하나 더 만듭니다. 사용자가 직접 고른 때만 씁니다.
+  const handleCreateRoute = async (customData = null, asNew = false) => {
     let payload;
 
     if (customData) {
@@ -222,14 +229,23 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     }
 
     if (!payload) return false;
-    console.log("🚀 서버로 전송할 데이터:", payload); // 디버깅용 로그
 
-    return save(() => api.createRoute(payload), (newRouteId) => {
+    return save(() => {
+      if (asNew) {
+        saveKey.current = null;
+        setSaveKeyReused(false);
+      }
+      saveKey.current ??= newSaveKey();
+      return api.createRoute(payload, saveKey.current);
+    }, (newRouteId) => {
+      saveKey.current = null;
+      setSaveKeyReused(false);
       alert("일정이 저장되었습니다!");
       navigate(`/mapdetail/${encodeId(newRouteId)}`);
-    }, "저장 실패: 서버 에러가 발생했습니다.",
-    "응답을 받지 못해 일정이 저장됐는지 확인하지 못했습니다. 작성한 내용은 이 화면에 그대로 있습니다. "
-      + "다시 저장하면 같은 일정이 두 개 생길 수 있으니, 새 탭에서 '나의 여행지'(내 일정)를 열어 먼저 확인해주세요.");
+    }, (err) => {
+      if (isSaveKeyReused(err)) setSaveKeyReused(true);
+      return createFailure(err);
+    });
   };
 
   // 5. [Update] 일정 수정. Promise<boolean>
@@ -255,7 +271,6 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     }
 
     if (!payload) return false;
-    console.log("🚀 수정 요청 데이터:", payload);
 
     // (2) API 호출 (PUT)
     return save(() => api.updateRoute(routeId, payload), () => {
@@ -263,7 +278,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
       // 수정 후 상세 페이지로 이동 (경로는 프로젝트 설정에 맞게 수정)
       const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
       navigate(`/mapdetail/${hashedId}`);
-    }, "수정 중 오류가 발생했습니다.");
+    }, () => "수정 중 오류가 발생했습니다.");
   };
 
  // 2. [Read - Detail] 상세 조회 및 복원
@@ -399,6 +414,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     currentRoute,   // 상세 조회된 원본 데이터
     loadedRouteId,  // 조회에 성공한 일정의 ID
     detailError,    // 상세 조회 실패 안내
+    saveKeyReused,  // 앞서 저장한 일정이 있어 새 저장이 거절됐는지
 
     // Helper 함수들 (UI 조작용)
     // addDay,

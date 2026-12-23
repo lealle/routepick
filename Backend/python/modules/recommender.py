@@ -1,4 +1,4 @@
-from modules.places_v1 import PlacesClient, place_summary
+from modules.places_v1 import PlacesClient, PlacesSearchError, log_search_failure, place_summary
 
 # /nearby 식사 검색 1회로 화면이 쓰는 값을 모두 받는다(상세·사진 이름 조회를 따로 하지 않는다).
 # rating·userRatingCount·전화·웹사이트·영업시간은 Text Search Enterprise 필드다.
@@ -59,6 +59,7 @@ class PlaceRecommender:
         print("🍽️ [점심/저녁] 동선 기반 맛집 검색 중...")
 
         flat_dining_list = []
+        failed = False
 
         for day_key, data in itinerary.items():
             places = data['places']
@@ -80,23 +81,25 @@ class PlaceRecommender:
 
                 lat = place.get('lat')
                 lng = place.get('lng')
-                if not lat or not lng: continue
+                if lat is None or lng is None: continue
 
-                query = f"{place['name']} 근처 맛집"
+                name = place.get('name')
+                # 이름이 없어도 위치는 알고 있으므로 좌표만으로 찾는다.
+                query = f"{name} 근처 맛집" if name and name.strip() else "맛집"
                 pages = self.gmaps.iter_text_search(
                     query, limit=PlacesClient.PAGE_SIZE, fields=DINING_FIELDS,
                     included_type="restaurant", location=(lat, lng), radius=NEARBY_RADIUS_M)
                 try:
                     raw = next(pages, [])
                 except Exception as e:
-                    # 예외 메시지에 요청 정보가 섞일 수 있어 타입만 남긴다.
-                    print(f"   🚨 맛집 검색 실패 ({place['name']}): {type(e).__name__}")
+                    log_search_failure(e)
+                    failed = True
                     continue
                 finally:
                     pages.close()
 
                 if not raw:
-                    print(f"   ❌ [{day_key} {meal_label}] '{place['name']}' 근처 맛집 검색 결과 없음")
+                    print(f"   ❌ [{day_key} {meal_label}] 맛집 검색 결과 없음")
                     continue
 
                 valid = []
@@ -130,6 +133,9 @@ class PlaceRecommender:
                     **pick["photo_credit"],
                     "detail_photos": [],
                 })
-                print(f"   ⭐ [{day_key} {meal_label}] '{place['name']}' 근처 -> '{pick['name']}' 선정")
+                print(f"   ⭐ [{day_key} {meal_label}] 맛집 선정")
 
+        # 일부라도 찾았으면 돌려준다. 하나도 없는데 실패한 검색이 있으면 '결과 없음'이라고 할 수 없다.
+        if failed and not flat_dining_list:
+            raise PlacesSearchError()
         return flat_dining_list

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import axios from './fakeAxios.js';
 import * as itinerary from '../../src/lib/itinerary.js';
 import * as routeError from '../../src/lib/routeError.js';
+import * as saveKey from '../../src/lib/saveKey.js';
 import { createAiClient } from '../../src/lib/aiClient.js';
 
 const auth = await import('../../src/lib/authSession.js').catch(() => ({}));
@@ -33,7 +34,7 @@ export function openTab({ access = jwt(-60), memberId = 7, editing = true } = {}
   release = editing ? policy.protectDraft() : () => {};
   const store = new Map();
   const tab = {
-    store, sent: [], saved: [], refreshes: 0, alerts: [], logs: [], navigate: [], state: [],
+    store, sent: [], keys: [], saved: [], refreshes: 0, alerts: [], logs: [], navigate: [], state: [],
     location: { href: '/map', assign(path) { this.href = path; } }, valid: new Set(), detail: () => ({}),
     login(token, id = 7) {
       tab.valid.add(token);
@@ -60,6 +61,7 @@ export function openTab({ access = jwt(-60), memberId = 7, editing = true } = {}
     const token = new Headers(headers).get('Authorization')?.replace('Bearer ', '');
     if (url === '/sts/api/v1/auth/refresh-token') { tab.refreshes++; return tab.refresh(token); }
     tab.sent.push(`${method} ${url}`);
+    if (url.startsWith('/sts/api/route')) tab.keys.push(new Headers(headers).get('Idempotency-Key'));
     if (url.includes('/api/v1/auth/')) return Response.json({ code: 'RUNTIME_EXCEPTION' }, { status: tab.deny ?? 400 });
     if (method === 'GET' && url.startsWith('/sts/api/route/')) {
       const found = await tab.detail(url, tab.valid.has(token));
@@ -77,7 +79,7 @@ export function openTab({ access = jwt(-60), memberId = 7, editing = true } = {}
     console: { log, warn: log, error: log }, alert: (text) => tab.alerts.push(text),
   };
   const openRoute = load('pages/Route/useRouteLogic.jsx', {
-    ...env, ...itinerary, ...routeError, useNavigate: () => (to) => tab.navigate.push(to), useAuth: () => ({ user: { memberId } }),
+    ...env, ...itinerary, ...routeError, ...saveKey, useNavigate: () => (to) => tab.navigate.push(to), useAuth: () => ({ user: { memberId } }),
     useState: (value) => [value, (next) => tab.state.push(next)], useRef: (value) => ({ current: value }), useMemo: (create) => create(),
     Hashids: class { encode(id) { return `hash-${id}`; } },
   }, 'useRouteLogic');

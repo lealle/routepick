@@ -4,7 +4,27 @@ Text Search (New): https://developers.google.com/maps/documentation/places/web-s
 The API key travels only in the X-Goog-Api-Key header, never in a URL.
 """
 import json
+import logging
 import urllib.request
+
+logger = logging.getLogger("places")
+
+
+class PlacesSearchError(Exception):
+    """Places could not be searched. Not the same as a search that found nothing.
+
+    server.py answers it with 502 and CODE. It carries no provider text, URL, key or query.
+    Raise it with `from None` so that a traceback does not print the original error either.
+    """
+    CODE = "PLACES_SEARCH_FAILED"
+
+    def __init__(self):
+        super().__init__(self.CODE)
+
+
+def log_search_failure(error):
+    """Log the error type and HTTP status only. providers_entry.py discards stdout, so print() is not enough."""
+    logger.warning("Places search failed: %s status=%s", type(error).__name__, getattr(error, "code", None))
 
 
 class PlacesClient:

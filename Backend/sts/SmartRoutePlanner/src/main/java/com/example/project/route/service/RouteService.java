@@ -9,12 +9,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.project.global.exception.RouteSaveKeyReusedException;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
@@ -49,9 +51,12 @@ public class RouteService {
      * <p>
      * 장소는 {@link com.example.project.route.service.RouteCommandService}가 트랜잭션 밖에서
      * 미리 조회·저장해서 {@code places}로 넘겨줍니다. 이 메서드 안에서는 외부 API를 부르지 않습니다.
+     *
+     * @param saveKey 재시도를 구분하는 값. 일정과 함께 저장되고 함께 롤백됩니다. 키 없는 요청이면 null
      */
     @Transactional
-    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, Map<String, Place> places) {
+    public Long createRoute(RouteCreateRequestDto dto, Integer loginUserId, Map<String, Place> places,
+                            RouteSaveKey saveKey) {
 
         TravelUser user = travelUserRepository.findById(loginUserId)
                 .orElseThrow(() ->
@@ -63,6 +68,10 @@ public class RouteService {
         route.setStartDate(dto.getStartDate());
         route.setEndDate(dto.getEndDate());
         route.setTotalDays(dto.getPlaces().size());
+        if (saveKey != null) {
+            route.setSaveKey(saveKey.key());
+            route.setSaveHash(saveKey.hash());
+        }
 
         Route saved = routeRepository.save(route);
 
@@ -94,6 +103,20 @@ public class RouteService {
     }
 
     /**
+     * 같은 저장 요청으로 이미 만든 일정의 ID.
+     *
+     * @throws RouteSaveKeyReusedException 키는 같은데 내용이 다를 때
+     */
+    public Optional<Long> findSaved(RouteSaveKey saveKey) {
+        return routeRepository.findBySaveKey(saveKey.key()).map(route -> {
+            if (!saveKey.hash().equals(route.getSaveHash())) {
+                throw new RouteSaveKeyReusedException();
+            }
+            return route.getId();
+        });
+    }
+
+    /**
      * 일정 상세 조회 (최종 수정본) // 수정 3번함... 
      * <p>
      * 공개 일정은 누구나, 비공개 일정은 작성자만 볼 수 있습니다.
@@ -106,7 +129,7 @@ public class RouteService {
         // 1. Route(일정) 본체 조회
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
-        checkReadable(route, viewerId);
+        RouteReadPolicy.checkReadable(route, viewerId);
 
         // 2. RoutePlace(연결정보) 조회 
         // ★ 핵심 1: DB에서 가져올 때 이미 dayIndex, orderIndex 순으로 정렬되어 옴
@@ -258,30 +281,11 @@ public class RouteService {
     public boolean changeVisibility(Long routeId, Integer loginUserId, boolean isPublic) {
         Route route = routeRepository.findById(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
-        if (!isOwner(route, loginUserId)) {
+        if (!RouteReadPolicy.isOwner(route, loginUserId)) {
             throw new RouteAccessDeniedException(Reason.NOT_OWNER);
         }
         route.setPublic(isPublic);
         return route.isPublic();
-    }
-
-    /** 공개 일정은 누구나, 비공개 일정은 작성자만 읽을 수 있습니다. */
-    private void checkReadable(Route route, Integer viewerId) {
-        if (route.isPublic()) {
-            return;
-        }
-        if (viewerId == null) {
-            throw new RouteAccessDeniedException(Reason.LOGIN_REQUIRED);
-        }
-        if (!isOwner(route, viewerId)) {
-            throw new RouteAccessDeniedException(Reason.NOT_OWNER);
-        }
-    }
-
-    /** 작성자 ID 는 지연 로딩 프록시에서도 추가 조회 없이 읽힙니다. */
-    private boolean isOwner(Route route, Integer userId) {
-        Integer ownerId = route.getUser() != null ? route.getUser().getId() : null;
-        return ownerId != null && Objects.equals(ownerId, userId);
     }
 
     /**

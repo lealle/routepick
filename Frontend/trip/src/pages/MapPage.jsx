@@ -374,7 +374,7 @@ const MapPage = ({
   }, [location, setActiveTab, setSearchResults]);
   
   // 12/16 저장 로직
-  const { schedules, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, title,
+  const { schedules, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, title,
     startDate, endDate } = useRouteLogic();
   const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
 
@@ -453,20 +453,23 @@ const MapPage = ({
     }
   };
 
-  const onSaveClick = () => {
+  // 다시 저장할 때 보여 줄 제목. 제목이 달라지면 서버는 앞서 저장한 일정과 다른 내용으로 본다.
+  const draftTitle = useRef("나의 멋진 여행");
+  const onSaveClick = (asNew = false) => {
     if (saving.current) return;
     if (totalItineraryCount === 0) {
       alert("장소를 한 곳 이상 추가한 뒤 저장해주세요.");
       return;
     }
-    const tripTitle = prompt("여행 제목을 입력해주세요!", "나의 멋진 여행");
+    const tripTitle = prompt("여행 제목을 입력해주세요!", draftTitle.current);
     if (!tripTitle) return;
+    draftTitle.current = tripTitle;
     submitRoute(() => handleCreateRoute({
       title: tripTitle,
       startDate: schedule.startDate,
       endDate: schedule.endDate,
       schedule: toDays(itineraryByDay, dayCount)
-    }));
+    }, asNew));
   };
   // 1. 페이지 들어오면 기존 데이터 불러와서 채워넣기
   useEffect(() => {
@@ -541,6 +544,9 @@ const MapPage = ({
     }
     if (!reviewing) {
       return demo ? "예제 규칙으로 날짜만 나눕니다. 실제 경로 계산이 아닙니다." : "최적화하거나 현재 순서를 유지한 뒤 저장할 수 있습니다.";
+    }
+    if (saveKeyReused) {
+      return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
     }
     return {
       optimized: demo
@@ -688,7 +694,8 @@ const MapPage = ({
                   <PlanComparison before={before} after={itineraryByDay} calendar={calendar} period={period}
                     demo={demo} onClose={() => setComparing(false)} onRestore={restore} />
                 )}
-                {!notice && <p className={pending || demo || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}</p>}
+                {!notice && <p className={pending || demo || saveKeyReused || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
+                  {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}</p>}
                 <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
                     <div className="rp-empty" role={notice.role}>
@@ -748,6 +755,10 @@ const MapPage = ({
                         </div>
                       )}
                     </div>
+                    {reviewing && saveKeyReused && (
+                      <button type="button" className="rp-secondary" disabled={isBusy}
+                        onClick={firstClick(() => onSaveClick(true))}>새 일정으로 저장</button>
+                    )}
                     {!pending && (
                       <button type="button" className="rp-secondary" disabled={isBusy}
                         onClick={firstClick(reviewing ? handleOptimize : onKeepOrder)}>

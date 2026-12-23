@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.service.MemberLikeRouteService;
+import com.example.project.route.exception.RouteAccessDeniedException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,6 +51,12 @@ public class MemberLikeRouteController {
         checkSelf(userId, loginUser);
         // 엔티티 대신 DTO로 응답합니다 (비밀번호 해시·순환참조 노출 방지).
         return ResponseEntity.ok(likeService.getLikedRoutesDto(userId));
+    }
+
+    /** 비공개 일정은 상세 조회와 같이 본문 없이 비로그인 401, 다른 회원 403 으로 응답합니다. */
+    @ExceptionHandler(RouteAccessDeniedException.class)
+    ResponseEntity<Void> handleRouteAccessDenied(RouteAccessDeniedException e) {
+        return ResponseEntity.status(e.getStatus()).build();
     }
 
     /** 경로의 userId가 로그인한 본인일 때만 허용합니다. */

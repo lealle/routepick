@@ -40,12 +40,17 @@ public class RouteController {
     private final RouteService routeService;
     private final RouteCommandService routeCommandService;
 
-    /** 일정 생성 */
+    /**
+     * 일정 생성.
+     * 응답을 받지 못해 다시 보낼 때 같은 Idempotency-Key(UUID)를 쓰면 처음 만든 일정의 ID를 돌려줍니다.
+     * 같은 키로 다른 내용을 보내면 409(SAVE_KEY_REUSED)이고, 키가 없으면 매번 새 일정을 만듭니다.
+     */
     @PostMapping
     public Long createRoute(@RequestBody RouteCreateRequestDto dto,
+                            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                             @AuthenticationPrincipal TravelUser loginUser) {
         // 작성자는 요청 body의 memberId가 아니라 로그인한 사용자로 정합니다.
-        return routeCommandService.createRoute(dto, loginUser.getId());
+        return routeCommandService.createRoute(dto, loginUser.getId(), idempotencyKey);
     }
 
     /**
@@ -63,7 +68,7 @@ public class RouteController {
         try {
             return ResponseEntity.ok(routeService.getRouteDetail(routeId, viewerId));
         } catch (RouteAccessDeniedException e) {
-            return ResponseEntity.status(toStatus(e)).build();
+            return ResponseEntity.status(e.getStatus()).build();
         }
     }
 
@@ -88,14 +93,8 @@ public class RouteController {
             boolean isPublic = routeService.changeVisibility(routeId, loginUser.getId(), body.getIsPublic());
             return ResponseEntity.ok(new RouteVisibilityResponse(isPublic));
         } catch (RouteAccessDeniedException e) {
-            return ResponseEntity.status(toStatus(e)).build();
+            return ResponseEntity.status(e.getStatus()).build();
         }
-    }
-
-    private static HttpStatus toStatus(RouteAccessDeniedException e) {
-        return e.getReason() == RouteAccessDeniedException.Reason.LOGIN_REQUIRED
-                ? HttpStatus.UNAUTHORIZED
-                : HttpStatus.FORBIDDEN;
     }
 
     /**
