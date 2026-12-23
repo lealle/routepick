@@ -10,6 +10,8 @@
 
 5173의 정상 실행은 실제 지도나 AI까지 검증했다는 의미가 아니다. 5173과 5174는 컨테이너, 내부 키 볼륨과 H2 계정이 분리된다. 개발자마다 따로 실행한다. Compose 구성을 변경한 뒤에는 다시 빌드해야 한다. 아래의 명령은 각자 실행 시점을 결정해서 사용한다.
 
+**키 없는 5173과 5183에서는 랭킹 메뉴(`/ranking`)를 열지 않는다.** 현재 랭킹 화면은 키가 없어도 Google 지도 스크립트를 요청한다. `RankingComponent.jsx`가 키 유무를 확인하도록 고쳐질 때까지 적용한다.
+
 ### 실제 연동에 필요한 외부 서비스
 
 | 변수 | 발급처와 기능 | 전달 위치 |
@@ -217,16 +219,38 @@ if (-not (Test-Path .\compose.yaml)) {
 
 #### 터미널 B: 화면
 
-새 창을 저장소 루트에서 연다. `npm ci`는 기존 `node_modules`를 지우고 다시 설치하므로 폴더가 없을 때만 실행한다.
+새 창을 저장소 루트에서 연다. Vite는 이 창의 환경 변수뿐 아니라 `Frontend/trip`의 `.env`, `.env.local`, `.env.docker` 같은 개인 설정 파일도 읽는다. 거기에 지도 키가 있으면 예제 모드가 꺼지고 실제 Google 요청이 나갈 수 있다. 그래서 아래 블록은 **파일 이름만** 확인하고, 저장소에 포함된 `.env.example` 외의 파일이 있으면 켜지 않는다. 파일 내용은 읽지 않는다.
+
+`npm ci`는 기존 `node_modules`를 지우고 다시 설치하므로 폴더가 없을 때만 실행한다. 설치에 실패하면 화면을 켜지 않는다.
 
 ```powershell
-Set-Location .\Frontend\trip
-if (Test-Path .\node_modules) { '이미 설치됨' } else { npm.cmd ci --no-fund --no-audit }
-$env:ROUTEPICK_API = 'http://127.0.0.1:8190'
-$env:VITE_SALT = 'routepick-demo'
-Remove-Item Env:VITE_GOOGLE_MAPS_API_KEY -ErrorAction SilentlyContinue
-npm.cmd run dev -- --mode docker --host 127.0.0.1 --port 5183 --strictPort
+if (-not (Test-Path .\compose.yaml)) {
+  '중지: 저장소 루트로 이동한 뒤 다시 실행한다'
+} else {
+  $private = @(Get-ChildItem .\Frontend\trip -Force -Name -Filter '.env*' -ErrorAction Stop | Where-Object { $_ -ne '.env.example' })
+  if ($private.Count -gt 0) {
+    '중지: 개인 설정 파일이 있다. 내용을 열거나 공유하지 않는다'
+    $private
+  } else {
+    Set-Location .\Frontend\trip
+    $ready = $true
+    if (-not (Test-Path .\node_modules)) {
+      npm.cmd ci --no-fund --no-audit
+      $ready = $?
+    }
+    if (-not $ready) {
+      '중지: 패키지 설치 실패. 원인을 고치고 이 폴더에서 npm.cmd ci가 성공한 뒤, 저장소 루트에서 이 블록을 다시 실행한다'
+    } else {
+      $env:ROUTEPICK_API = 'http://127.0.0.1:8190'
+      $env:VITE_SALT = 'routepick-demo'
+      Remove-Item Env:VITE_GOOGLE_MAPS_API_KEY -ErrorAction SilentlyContinue
+      npm.cmd run dev -- --mode docker --host 127.0.0.1 --port 5183 --strictPort
+    }
+  }
+}
 ```
+
+개인 설정 파일 때문에 멈췄다면 그 파일을 지우거나 고치지 않는다. 새 폴더에 저장소를 따로 복제해 그곳에서 진행한다. 해결하기 전에는 5183의 어떤 화면도 열지 않는다. 랭킹도 마찬가지다.
 
 `http://127.0.0.1:5183`을 연다. 화면이 `/sts`로 보낸 요청을 Vite가 `ROUTEPICK_API`에 적힌 8190으로 넘긴다. `--mode docker`는 예제 화면을 켜는 Vite 모드 이름이며 Docker와 관계없다. 가입하고 로그인한 뒤 [직접 일정 만들기](#직접-일정-만들기)의 1~5번을 5183에서 진행한다.
 
@@ -261,27 +285,40 @@ if (-not $root -or -not $local) {
   '중지: 8000번 포트를 다른 프로그램이 쓰고 있다'
 } else {
   $python = "$local\venv\Scripts\python.exe"
-  if (-not (Test-Path $python)) { python -m venv "$local\venv" }
-  & $python -m pip install -r "$root\Backend\python\requirements.txt"
+  $ready = $true
+  if (-not (Test-Path $python)) {
+    python -m venv "$local\venv"
+    $ready = $? -and (Test-Path $python)
+  }
+  if ($ready) {
+    & $python -m pip install -r "$root\Backend\python\requirements.txt"
+    $ready = $?
+  }
 
-  $bytes = New-Object byte[] 32
-  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-  $rng.GetBytes($bytes)
-  $rng.Dispose()
-  $env:INTERNAL_API_KEY = [Convert]::ToBase64String($bytes)
-  $env:APP_AIGENERATION_INTERNALAPIKEY = $env:INTERNAL_API_KEY
-  $env:APP_AIGENERATION_BASEURL = 'http://127.0.0.1:8000'
+  if (-not $ready) {
+    '중지: Python 가상 환경 준비 또는 패키지 설치 실패. 서버를 켜지 않았다'
+  } else {
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $rng.GetBytes($bytes)
+    $rng.Dispose()
+    $env:INTERNAL_API_KEY = [Convert]::ToBase64String($bytes)
+    $env:APP_AIGENERATION_INTERNALAPIKEY = $env:INTERNAL_API_KEY
+    $env:APP_AIGENERATION_BASEURL = 'http://127.0.0.1:8000'
 
-  # 외부 키와 개인 설정 파일 없이 켠다
-  Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_MAPS_API_KEY, Env:AI_ALLOW_NO_KEY, Env:AI_SERVER_HOST, Env:AI_SERVER_PORT -ErrorAction SilentlyContinue
-  $env:PYTHON_DOTENV_DISABLED = '1'
-  $env:PYTHONUTF8 = '1'
-  Start-Process -FilePath $python -ArgumentList '-B', 'server.py' -WorkingDirectory "$root\Backend\python"
+    # 외부 키와 개인 설정 파일 없이 켠다
+    Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_MAPS_API_KEY, Env:AI_ALLOW_NO_KEY, Env:AI_SERVER_HOST, Env:AI_SERVER_PORT -ErrorAction SilentlyContinue
+    $env:PYTHON_DOTENV_DISABLED = '1'
+    $env:PYTHONUTF8 = '1'
+    Start-Process -FilePath $python -ArgumentList '-B', 'server.py' -WorkingDirectory "$root\Backend\python"
 
-  Set-Location "$root\Backend\sts\SmartRoutePlanner"
-  .\gradlew.bat --no-daemon -PdockerH2 bootRun
+    Set-Location "$root\Backend\sts\SmartRoutePlanner"
+    .\gradlew.bat --no-daemon -PdockerH2 bootRun
+  }
 }
 ```
+
+가상 환경이나 패키지 설치에 실패하면 Python과 Spring을 모두 켜지 않고 멈춘다. 오류를 고친 뒤 같은 블록을 다시 실행한다.
 
 Python은 새 창에서 켜진다. 끌 때는 그 창에서 Ctrl+C를 누른다. 이 상태의 `예제로 나누기`는 실제 최적화 코드를 거치지만, 화면에는 예제라는 문구가 그대로 나온다. 키가 없으므로 설문과 주변 맛집은 시험하지 않는다. `dev/fixture.py`는 컨테이너 안의 경로를 쓰므로 Windows에서 직접 켜지 않는다.
 
@@ -291,7 +328,6 @@ Python은 새 창에서 켜진다. 끌 때는 그 창에서 Ctrl+C를 누른다.
 # 전체 기동과 검증
 docker compose --env-file NUL up -d --build --wait
 python -B dev/smoke.py
-Get-Content -Raw dev/check-preview.mjs | docker compose --env-file NUL exec -T web node --input-type=module
 docker compose --env-file NUL exec -T web npm run build
 # 서버를 두고 UI 회귀 검사 (호스트 Node 22 이상)
 npm --prefix Frontend/trip ci
@@ -312,7 +348,23 @@ docker compose --env-file NUL stop
 docker compose --env-file NUL start
 ```
 
-smoke.py는 매 실행마다 가상 사용자 한 명과 이틀짜리 작업 한 건을 만든다. API와 데이터만 검사한다. check-preview는 브라우저 없이 React 결과를 렌더링한다. 이 검사는 예제에만 실행한다.
+smoke.py는 매 실행마다 가상 사용자 한 명과 이틀짜리 작업 한 건을 만든다. API와 데이터만 검사한다. 이 검사는 예제에만 실행한다.
+
+#### check-preview 실행 보류
+
+**현재 버전의 `dev/check-preview.mjs`는 실행하지 않는다.** 이 스크립트는 켜져 있는 화면 서버와 같은 Vite 캐시(`node_modules/.vite`)를 쓰면서 다른 설정으로 캐시를 다시 만든다. 그러면 켜져 있던 서버가 쓰던 파일이 사라져 화면이 열리지 않을 수 있다. 또 장소 이름 두 개만 확인하므로 날짜가 뒤바뀌거나 저장 버튼이 사라져도 통과한다. 별도 `cacheDir`을 쓰도록 스크립트가 고쳐진 뒤 다시 안내한다.
+
+이미 실행했고 5173 화면이 열리지 않으면 `docker compose --env-file NUL restart web`으로 화면 서버만 다시 켠다. DB는 바뀌지 않는다.
+
+대신 5173에서 직접 확인한다.
+
+1. 가상 계정으로 로그인하고 설문에서 이틀 일정을 만든다.
+2. `RoutePick · 로컬 미리보기` 안내가 보이고 실제 지도가 나오지 않는지 본다.
+3. `나의 일정`에서 Day 1에 `Demo 1`, Day 2에 `Demo 2`가 하나씩 있는지 본다.
+4. `장소를 추가할 날`에 1일차와 2일차가 있고, `예제로 나누기`와 `저장하기` 버튼이 보이는지 본다.
+5. 저장과 수정은 [직접 일정 만들기](#직접-일정-만들기)의 순서로 확인한다.
+
+브라우저에서 확인하지 못했다면 통과로 적지 않고 미실행으로 남긴다.
 
 ### DB가 남는 조건
 
