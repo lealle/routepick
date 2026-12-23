@@ -7,6 +7,7 @@ import OwnCalendar from "./../survey/OwnCalendar";
 import { Link, useNavigate } from "react-router-dom";
 import useRouteLogic from "./../Route/useRouteLogic";
 import PlacePhoto from "../../components/PlacePhoto";
+import { notify } from '../../lib/notify';
 import RoutePick from "./../../../src/resources/img/RoutePick.png";
 
 const HistoryComponent = () => {
@@ -127,7 +128,7 @@ const toggleLike = (id) => {
   const handleMapCheck = (e) => {
     if (!isDateSelected) {
       e.preventDefault();
-      alert("여행 기간을 먼저 선택해 주세요.");
+      notify("여행 기간을 먼저 선택해 주세요.", 'warning');
       return;
     }
 

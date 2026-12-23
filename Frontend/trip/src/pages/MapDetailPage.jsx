@@ -1,6 +1,7 @@
 // MapDetailPage.jsx
 import React from 'react';
-import { Map, Marker, APIProvider } from '@vis.gl/react-google-maps';
+import { Map, APIProvider } from '@vis.gl/react-google-maps';
+import PlacePin from '../components/PlacePin';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import { DemoMap } from '../components/DemoPlaces';
@@ -87,7 +88,7 @@ const MapDetailPage = ({
               itineraryByDay={itineraryByDay}
               setItineraryByDay={() => {}} // 읽기 전용이라 빈 함수 전달
               removeFromItinerary={() => {}} // 삭제 불가
-              DAY_COLORS={DAY_COLORS}
+              dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
             />
           </div>
@@ -126,15 +127,10 @@ const MapDetailPage = ({
                   <React.Fragment key={dayKey}>
                     {/* A. 마커 표시 */}
                     {dayPlaces.map((place, idx) => (
-                      <Marker
+                      <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
-                        position={{ lat: place.lat, lng: place.lng }}
-                        label={{
-                          text: `${dayIndex + 1}-${idx + 1}`, 
-                          color: "#fff",
-                          fontSize: "11px",
-                          fontWeight: "bold",
-                        }}
+                        place={place} day={dayIndex + 1} order={idx + 1}
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]}
                       />
                     ))}
 

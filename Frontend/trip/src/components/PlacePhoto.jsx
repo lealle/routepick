@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { displayedPhotos } from '../lib/displayedPhotos';
 import { livePhotoOf, loadPlacePhoto, photoPlaceIdOf } from '../lib/placePhoto.js';
 import GoogleCredit from './GoogleCredit';
 
@@ -20,9 +21,18 @@ const PlacePhoto = ({ place, alt, fallback, className, overlay }) => {
   }, [placeId]);
 
   const photo = live ?? (placeId && loaded?.placeId === placeId ? loaded.photo : null);
+  const image = useRef(null);
+  useEffect(() => {
+    if (!photo || !place) return;
+    const entry = { image: image.current, credits: photo.credits, source: photo.source };
+    displayedPhotos.set(place, entry);
+    return () => {
+      if (displayedPhotos.get(place) === entry) displayedPhotos.delete(place);
+    };
+  }, [place, photo]);
   return (
     <>
-      <img className={className} src={photo?.url ?? fallback} alt={alt} />
+      <img ref={image} className={className} src={photo?.url ?? fallback} alt={alt} />
       {photo && <GoogleCredit credits={photo.credits} source={photo.source} overlay={overlay} />}
     </>
   );

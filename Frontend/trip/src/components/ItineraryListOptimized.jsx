@@ -4,6 +4,7 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem";
 
 const ItineraryListOptimized = ({
+  dayColors,
   calendar,
   addDay,
   itineraryByDay,
@@ -69,6 +70,7 @@ const ItineraryListOptimized = ({
                 >
                   <SearchResultItem
                     place={place}
+                    indexColor={inEditor ? undefined : 'var(--day-color, #1976d2)'}
                     index={index + 1}
                     onDelete={removeFromItinerary}
                     isToggleOptimized={isToggleOptimized}
@@ -139,6 +141,7 @@ const ItineraryListOptimized = ({
                       {...dayProvided.draggableProps}
                       style={{
                         ...dayProvided.draggableProps.style,
+                        '--day-color': dayColors?.[dayIndex % dayColors.length],
                         // 드래그 중일 때 약간의 스타일 변화 (선택사항)
                         opacity: daySnapshot.isDragging ? 0.9 : 1,
                         background: 'white',

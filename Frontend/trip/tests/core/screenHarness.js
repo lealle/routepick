@@ -33,12 +33,13 @@ const FAKES = {
 
 /**
  * 화면을 엽니다. nested는 함께 실제로 실행할 하위 컴포넌트({ 이름: 경로 })이고, 나머지는 이름만 있는 가짜입니다.
+ * modules는 가짜 대신 넣을 모듈({ 이름: 모듈 })입니다.
  * ui.nodes는 그려진 요소, ui.text는 보이는 글자입니다. ref에는 querySelector('이름' 또는 '[속성="값"]')와 focus만 있는
  * 가짜 요소를 넣고, 마지막으로 초점을 받은 요소를 ui.focused에 둡니다. canFocus가 거짓이면 숨겨진 요소처럼 초점을 받지 않습니다.
  */
-export async function openScreen(path, { props = {}, params = {}, state, api, user, session, viteEnv, nested = {}, window = {}, document = {}, localStorage, canFocus = () => true } = {}) {
+export async function openScreen(path, { props = {}, params = {}, state, api, user, session, viteEnv, nested = {}, modules = {}, window = {}, document = {}, localStorage, canFocus = () => true } = {}) {
   const { hooks, log, fakes, env } = await createStage({ params, state, api, user, session });
-  Object.assign(fakes, FAKES);
+  Object.assign(fakes, FAKES, modules);
   fakes['react-router-dom'].Link = 'a';
   fakes.react.default = { Fragment };
   if (localStorage) env.localStorage = localStorage;
@@ -78,7 +79,7 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
     walk(own.children, `${key}/${String(type)}`);
     if (own.ref) own.ref.current = element(node, nodes.slice(first));
   };
-  const ui = { log, close: hooks.unmount, get focused() { return page.activeElement?.node; } };
+  const ui = { log, page, close: hooks.unmount, get focused() { return page.activeElement?.node; } };
   const render = () => {
     nodes.length = 0;
     text.length = 0;

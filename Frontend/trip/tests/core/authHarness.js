@@ -76,7 +76,7 @@ export function openTab({ access = jwt(-60), memberId = 7, editing = true } = {}
   const log = (...args) => tab.logs.push(...args);
   const env = {
     axios, ...auth, ...policy, localStorage, window: { location: tab.location },
-    console: { log, warn: log, error: log }, alert: (text) => tab.alerts.push(text),
+    console: { log, warn: log, error: log }, notify: (text) => tab.alerts.push(text),
   };
   const openRoute = load('pages/Route/useRouteLogic.jsx', {
     ...env, ...itinerary, ...routeError, ...saveKey, useNavigate: () => (to) => tab.navigate.push(to), useAuth: () => ({ user: { memberId } }),

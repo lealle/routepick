@@ -1,75 +1,61 @@
 // components/DirectionsPolyline.jsx
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useMap } from "@vis.gl/react-google-maps";
-import { getRoutePath } from "../utils/getRoutePath";
+import { notify } from "../lib/notify";
+import { watchRoute } from "../utils/getRoutePath";
 import { resolveEndpoint } from "../utils/resolveEndpoint";
 
-/**
- * DirectionsPolyline (Hybrid A)
- *
- * - "의미상 도보 이동"
- * - "경로 생성은 TRANSIT 사용"
- * - 버스/정류장 튀는 문제 제거
- * - WALKING ZERO_RESULTS 문제 제거
- */
+const NOTICE_GAP_MS = 30_000; // 여러 구간이 함께 실패해도 안내는 한 번만 한다
+let noticedAt = -Infinity;
+
+function noticeFailure() {
+  if (Date.now() - noticedAt < NOTICE_GAP_MS) return;
+  noticedAt = Date.now();
+  notify("일부 이동 경로를 불러오지 못해 지도에 선을 표시하지 않았어요. 잠시 후 화면을 다시 열어 주세요.", "warning");
+}
+
+/** 실제 경로는 흰 테두리를 두른 실선, 경로가 없는 구간은 점선 직선으로 그린다. 지도 클릭은 막지 않는다. */
+function lineOptions({ path, ends }, color) {
+  if (!path) {
+    const icon = { path: "M 0,-1 0,1", strokeColor: color || "#999999", strokeOpacity: 1, scale: 3 };
+    return [{ path: ends, strokeOpacity: 0, icons: [{ icon, offset: "0", repeat: "14px" }], zIndex: 2 }];
+  }
+  return [
+    { path, strokeColor: "#FFFFFF", strokeOpacity: 1, strokeWeight: 9, zIndex: 1 },
+    { path, strokeColor: color || "#FF7A00", strokeOpacity: 1, strokeWeight: 5, zIndex: 2 },
+  ];
+}
+
+/** 두 장소 사이의 이동 경로. 대중교통 경로를 먼저 찾고, 없으면 도보 경로를 찾는다. */
 const DirectionsPolyline = ({ origin, destination, color }) => {
   const map = useMap();
+  const ready = Boolean(map);
+  const [route, setRoute] = useState(null); // { leg, path, ends }. path가 null이면 경로가 없는 구간
+  const [fromLat, fromLng, toLat, toLng] = [origin?.lat, origin?.lng, destination?.lat, destination?.lng];
+  const leg = [fromLat, fromLng, toLat, toLng].join();
 
   useEffect(() => {
-    if (!map || !origin || !destination) return;
+    if (!ready || ![fromLat, fromLng, toLat, toLng].every(Number.isFinite)) return;
+    // 내부 마커 보정
+    const from = resolveEndpoint(origin, destination).point;
+    const to = resolveEndpoint(destination, origin).point;
+    if (from.lat === to.lat && from.lng === to.lng) return;
 
-    let polylineInstance = null;
-    let cancelled = false;
+    return watchRoute(from, to, ({ path, failed }) => {
+      if (failed) noticeFailure();
+      else setRoute({ leg, path, ends: [from, to] });
+    });
+    // 좌표가 같으면 객체가 새로 만들어져도 다시 조회하지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, leg]);
 
-    const drawRoute = async () => {
-      try {
-        // 1️⃣ 내부 마커 보정
-        const o = resolveEndpoint(origin, destination).point;
-        const d = resolveEndpoint(destination, origin).point;
-
-        // 2️⃣ TRANSIT으로 경로 요청 (길 생성용)
-        const result = await getRoutePath(o, d, "TRANSIT");
-
-        if (cancelled) return;
-        if (!result || !result.path || result.path.length === 0) {
-          console.warn("Transit route not found, fallback to straight line");
-
-          // 최후 fallback (거의 안 탐)
-          polylineInstance = new window.google.maps.Polyline({
-            path: [
-              { lat: o.lat, lng: o.lng },
-              { lat: d.lat, lng: d.lng },
-            ],
-            strokeColor: color || "#999999",
-            strokeOpacity: 0.6,
-            strokeWeight: 3,
-            map,
-          });
-          return;
-        }
-
-        // 3️⃣ Polyline (도보 의미)
-        polylineInstance = new window.google.maps.Polyline({
-          path: result.path,
-          strokeColor: color || "#FF7A00", // 주황 추천 (도보 느낌)
-          strokeOpacity: 1.0,
-          strokeWeight: 4,
-          map,
-        });
-
-      } catch (err) {
-        console.error("Hybrid route draw failed:", err);
-      }
-    };
-
-    drawRoute();
-
-    return () => {
-      cancelled = true;
-      if (polylineInstance) polylineInstance.setMap(null);
-    };
-  }, [map, origin?.lat, origin?.lng, destination?.lat, destination?.lng, color]);
+  useEffect(() => {
+    if (!map || route?.leg !== leg) return; // 구간이 바뀌면 새 응답이 올 때까지 이전 선을 그리지 않는다
+    const lines = lineOptions(route, color)
+      .map((options) => new window.google.maps.Polyline({ ...options, clickable: false, map }));
+    return () => lines.forEach((line) => line.setMap(null));
+  }, [map, route, leg, color]);
 
   return null;
 };

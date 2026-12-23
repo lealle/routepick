@@ -7,6 +7,7 @@ import survey3 from './../../resources/img/survey3.png';
 import { useNavigate, Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
 import { aiClient, aiErrorMessage, createSingleFlight } from '../../lib/aiClient.js';
+import { notify } from '../../lib/notify.js';
 
 function SurveyFourPage() {
   const navigate = useNavigate();
@@ -55,7 +56,7 @@ function SurveyFourPage() {
       const schedRaw = localStorage.getItem('survey_schedule');
 
       if (!destRaw || !schedRaw) {
-        alert("이전 단계 정보가 없습니다. 처음부터 다시 진행해주세요.");
+        notify("이전 단계 정보가 없습니다. 처음부터 다시 진행해주세요.", 'warning');
         navigate('/survey/SurveyFirstPage');
         return;
       }
@@ -90,7 +91,7 @@ function SurveyFourPage() {
 
     } catch (error) {
       console.error('AI 일정 생성 실패', error?.status, error?.code);
-      alert(aiErrorMessage(error, "일정 생성 중 오류가 발생했습니다. 다시 시도해주세요."));
+      notify(aiErrorMessage(error, "일정 생성 중 오류가 발생했습니다. 다시 시도해주세요."), 'error');
     } finally {
       setIsLoading(false); // 페이지 이동 후에는 의미 없지만 안전하게
     }

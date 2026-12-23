@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./pages/Login/AuthContext.jsx"; // 경로 맞게 조정
 import useRouteLogic from './pages/Route/useRouteLogic';
+import { notify } from './lib/notify.js';
 
 function TestRouteCreate() {
   const [message, setMessage] = useState("아직 요청 안 함");
@@ -15,14 +16,14 @@ function TestRouteCreate() {
     try {
       // ✅ 로그인 체크
       if (!isLoggedIn) {
-        alert("로그인 후 이용 가능합니다.");
+        notify("로그인 후 이용 가능합니다.", 'warning');
         navigate("/login");
         return;
       }
 
       const token = localStorage.getItem("access_token"); 
       if (!token) {
-        alert("토큰이 없습니다. 다시 로그인 해주세요.");
+        notify("토큰이 없습니다. 다시 로그인 해주세요.", 'warning');
         navigate("/login");
         return;
       }

@@ -1,0 +1,83 @@
+.rp-pin-anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 1;
+}
+.rp-pin-anchor:has(.rp-peek), .rp-pin-anchor:focus-within { z-index: 10; }
+.rp-pin-group {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  transform: translateX(-50%);
+  font: 500 14px/1.4 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  text-align: left;
+}
+.rp-pin-group .rp-stop {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding-inline: 9px;
+  border-radius: 20px;
+  border: 2.5px solid #fff;
+  color: white;
+  background: var(--pin-color);
+  font: 750 15px/1 Arial, sans-serif;
+  letter-spacing: .02em;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px #102d5150);
+}
+.rp-stop::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  width: 9px;
+  height: 9px;
+  background: var(--pin-color);
+  transform: rotate(45deg);
+  border-bottom: 2.5px solid white;
+  border-right: 2.5px solid white;
+}
+.rp-pin-group .rp-stop:has(i) { min-width: 28px; height: 28px; padding: 0; }
+.rp-stop i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.rp-pin-group:has(.rp-peek) .rp-stop, .rp-stop:focus-visible {
+  outline: 3px solid var(--pin-color);
+  outline-offset: 1px;
+}
+.rp-peek {
+  box-sizing: border-box;
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: calc(50% + var(--shift, 0px));
+  transform: translateX(-50%);
+  width: min(228px, 78vw);
+  background: white;
+  color: #142c46;
+  border-radius: 13px;
+  padding: 4px;
+  box-shadow: 0 4px 18px #142c4638, 0 0 0 1px #1d40651f;
+  white-space: normal;
+  cursor: default;
+}
+.rp-peek::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: 100%;
+  height: 14px;
+}
+.rp-pin-anchor[data-below="true"] .rp-peek { top: calc(100% + 16px); bottom: auto; }
+.rp-pin-anchor[data-below="true"] .rp-peek::after { top: auto; bottom: 100%; height: 18px; }
+.rp-peek canvas { display: block; width: 100%; height: 114px; object-fit: cover; border-radius: 10px 10px 3px 3px; }
+.rp-peek-body { padding: 9px 10px 7px; overflow-wrap: anywhere; }
+.rp-peek-body small { font-size: 12px; color: var(--pin-color); font-weight: 700; }
+.rp-peek-body strong { display: block; font-size: 17px; margin: 2px 0; letter-spacing: -.03em; }
+.rp-peek-body .google-credit { margin-top: 4px; }
+

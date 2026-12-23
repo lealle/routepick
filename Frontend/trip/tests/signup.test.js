@@ -14,7 +14,7 @@ test('signup does not log submitted credentials or issued tokens', async () => {
     formData: {email:'demo@example.invalid', password:'sentinel-in', confirmPassword:'sentinel-in', gender:'M', nickname:'demo'},
     console: { log:capture, error:capture },
     fetch: async () => ({ok:true, json:async () => ({access_token:'sentinel-out'})}),
-    alert: () => {},
+    notify: () => {},
     navigate: path => { ctx.next = path; },
   };
   await vm.runInNewContext(source.slice(start, end) + '\n}; handleSignup({preventDefault(){}})', ctx);
@@ -27,7 +27,7 @@ test('signup starts a session from the registration response', async () => {
   const form = readFileSync(new URL('../src/pages/SignUp/SignupComponent.jsx', import.meta.url), 'utf8');
   const values = new Map(), calls = [];
   const ctx = vm.createContext({
-    isFormValid: true, formData: {}, alert() {},
+    isFormValid: true, formData: {}, notify() {},
     localStorage: { setItem: (key, value) => values.set(key, value) },
     setUser: user => { ctx.member = user.memberId; },
     setIsLoggedIn: active => { ctx.active = active; },

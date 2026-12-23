@@ -46,6 +46,14 @@ function createHooks() {
     if (!(i in slots)) slots[i] = init();
     return slots[i];
   };
+  const useEffect = (run, deps) => {
+    const slot = next(() => ({}));
+    if (!slot.deps || !deps || deps.some((d, i) => !Object.is(d, slot.deps[i]))) {
+      slot.deps = deps;
+      mounted.add(slot);
+      effects.push(() => { slot.cleanup?.(); slot.cleanup = run(); });
+    }
+  };
   return {
     api: {
       useState(initial) {
@@ -64,15 +72,12 @@ function createHooks() {
         if (!slot.deps || deps.some((d, i) => !Object.is(d, slot.deps[i]))) Object.assign(slot, { deps, value: create() });
         return slot.value;
       },
-      useRef: (value) => next(() => ({ current: value })),
-      useEffect(run, deps) {
-        const slot = next(() => ({}));
-        if (!slot.deps || !deps || deps.some((d, i) => !Object.is(d, slot.deps[i]))) {
-          slot.deps = deps;
-          mounted.add(slot);
-          effects.push(() => { slot.cleanup?.(); slot.cleanup = run(); });
-        }
+      useSyncExternalStore(subscribe, read) {
+        useEffect(() => subscribe(() => { dirty = true; }), [subscribe]);
+        return read();
       },
+      useRef: (value) => next(() => ({ current: value })),
+      useEffect,
     },
     instance() {
       const own = [];
@@ -104,8 +109,9 @@ const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 
 export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {}, window = fakeWindow() }) {
   const hooks = createHooks();
-  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [], navigateOptions: [],
+  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], notices: [], navigate: [], navigateOptions: [],
     prompts: [], answer: () => '새 여행' }; // prompts: 제목 창의 기본값, answer: 그 창에 사용자가 넣는 값(취소는 null)
+  const notify = (text, tone, options) => { log.alerts.push(text); log.notices.push({ text, tone, ...options }); }; // 앱 알림. 브라우저 alert는 두지 않아 부르면 실패한다
   const location = { state };
   const navigate = (to, options) => { log.navigate.push(to); log.navigateOptions.push(options); };
   const send = (method, record) => (url, body, options) => {
@@ -126,11 +132,12 @@ export async function createStage({ params, state = null, api = {}, user = { mem
     axios: { default: { create: () => client } },
     axiosConfig: { default: { get: send('get'), post: send('place', log.place) } }, // 예제 장소 등록과 마이페이지가 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
+    notify: { notify }, 'react-dom': { createPortal: (children) => children },
     AuthContext: { useAuth: () => ({ user, ...session }) },
   };
   const env = {
     console: { log() {}, warn() {}, error() {} },
-    alert: (text) => log.alerts.push(text), prompt: (_, initial) => { log.prompts.push(initial); return log.answer(initial); },
+    prompt: (_, initial) => { log.prompts.push(initial); return log.answer(initial); },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     window, document: { title: '' },
   };

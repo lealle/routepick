@@ -1,5 +1,6 @@
 // components/MapClickHandler.jsx
 import { getDetails } from '../lib/mapsPlaces';
+import { notify } from '../lib/notify';
 import { useEffect } from 'react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 
@@ -23,16 +24,16 @@ const MapClickHandler = ({ onPlaceSelect }) => {
         try {
           const place = await getDetails(placesLib, event.placeId);
           if (!active || !place) return;
-          onPlaceSelect({
+          const added = onPlaceSelect({
             id: place.place_id, name: place.name,
             lat: place.geometry.location.lat(), lng: place.geometry.location.lng(),
             formatted_address: place.formatted_address, rating: place.rating || 0,
             reviews: place.user_ratings_total || 0, photos: place.photos,
             types: place.types, isPOI: true,
           });
-          alert(`'${place.name}' 장소를 일정에 추가했습니다!`);
+          if (added) notify(`${place.name || '선택한 장소'} · 일정에 추가했어요.`, 'success');
         } catch {
-          if (active) alert('장소 정보를 가져올 수 없습니다.');
+          if (active) notify('장소 정보를 가져올 수 없습니다.', 'error');
         }
       }
       // -------------------------------------------------

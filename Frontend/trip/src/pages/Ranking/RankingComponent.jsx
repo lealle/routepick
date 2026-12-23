@@ -8,6 +8,7 @@ import {
 
 import GoogleCredit from "../../components/GoogleCredit";
 import { creditOf, photoCreditOf } from "../../lib/placePhoto.js";
+import { notify } from '../../lib/notify.js';
 import "../../resources/css/RankingPage.css";
 import { useNavigate } from "react-router-dom";
 
@@ -32,7 +33,7 @@ const RankingComponent = () => {
     const hasLocation = place.lat || (place.geometry && place.geometry.location);
 
     if (!hasLocation) {
-      alert("위치 정보를 불러오지 못해 지도에 추가할 수 없습니다.");
+      notify("위치 정보를 불러오지 못해 지도에 추가할 수 없습니다.", 'error');
       return;
     }
 

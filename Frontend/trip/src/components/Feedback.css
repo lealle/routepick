@@ -1,0 +1,57 @@
+.rp-notices {
+  position: fixed;
+  z-index: 12000;
+  bottom: max(30px, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(460px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+.rp-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px 9px 16px;
+  max-width: 100%;
+  box-sizing: border-box;
+  color: #fff;
+  background: #152b46;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px #10243b26;
+  pointer-events: auto;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: -.02em;
+}
+.rp-notice-text { overflow-wrap: anywhere; word-break: keep-all; white-space: pre-line; }
+.rp-notice-icon, .rp-notice .rp-notice-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #96ccff;
+}
+.rp-notice-icon svg { width: 21px; height: 21px; }
+.rp-notice[data-tone="error"] .rp-notice-icon { color: #ffada3; }
+.rp-notice[data-tone="warning"] .rp-notice-icon { color: #ffcf75; }
+.rp-notice[data-tone="success"] .rp-notice-icon { color: #75e3c3; }
+.rp-notice .rp-notice-close {
+  width: 32px; height: 32px; min-width: 0;
+  margin: 0; padding: 0; border: 0;
+  border-radius: 50%;
+  background: transparent; color: #d9e7f6; cursor: pointer;
+}
+.rp-notice-close svg { width: 17px; height: 17px; }
+.rp-notice-close:hover { background: #ffffff21; color: white; }
+.rp-notice-close:focus-visible { outline: 2px solid white; }
+@media (prefers-reduced-motion: no-preference) {
+  .rp-notice { animation: rp-arrive .16s ease-out; }
+  @keyframes rp-arrive { from { opacity: 0; transform: translateY(5px); } }
+}
+
