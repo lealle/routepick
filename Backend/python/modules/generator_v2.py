@@ -18,11 +18,8 @@ class CourseGeneratorV2(CourseGenerator):
         self.recommender = PlaceRecommender(google_maps_key)
         self.optimizer = RouteOptimizer()
         self.segmenter = DaySegmenter()
-        self.used_restaurant_ids = set()
 
     def generate_full_course(self, regions, days, tags):
-        self.used_restaurant_ids.clear()
-        
         # 1. 지역별 날짜 배분
         num_regions = len(regions)
         region_day_allocations = []
@@ -123,6 +120,8 @@ class CourseGeneratorV2(CourseGenerator):
         real_day_sequence = 1  
         
         added_place_ids = set()
+        # 생성기는 서버에 하나뿐이라, 요청마다 다른 값은 self 가 아니라 이 함수 안에 둔다.
+        used_restaurant_ids = set()
 
         for day_key in sorted_raw_keys:
             day_data = optimized_itinerary[day_key]
@@ -134,7 +133,8 @@ class CourseGeneratorV2(CourseGenerator):
             if not places: continue
             
             # 맛집 시뮬레이션
-            mixed_places = self._insert_dining_simulation(places, tags, real_day_sequence, added_place_ids)
+            mixed_places = self._insert_dining_simulation(
+                places, tags, real_day_sequence, added_place_ids, used_restaurant_ids)
             
             # 메타데이터 재계산
             final_day_lists.append(self._recalculate_metadata(mixed_places))
@@ -143,7 +143,7 @@ class CourseGeneratorV2(CourseGenerator):
 
         return {"optimized_places": final_day_lists}
 
-    def _insert_dining_simulation(self, places, tags, day_seq, added_place_ids):
+    def _insert_dining_simulation(self, places, tags, day_seq, added_place_ids, used_restaurant_ids):
         new_schedule = []
         current_time = 540 # 09:00
         
@@ -160,7 +160,7 @@ class CourseGeneratorV2(CourseGenerator):
 
             while meals and current_time >= meals[0][0]:
                 _, meal_type = meals.pop(0)
-                restaurant = self._nearby_meal(place, meal_type, tags)
+                restaurant = self._nearby_meal(place, meal_type, tags, used_restaurant_ids)
                 if restaurant and restaurant['id'] not in added_place_ids:
                     added_place_ids.add(restaurant['id'])
                     restaurant['day'] = day_seq
@@ -168,18 +168,20 @@ class CourseGeneratorV2(CourseGenerator):
                     current_time += restaurant['duration_min']
         return new_schedule
 
-    def _nearby_meal(self, place, meal_type, tags):
+    def _nearby_meal(self, place, meal_type, tags, used_restaurant_ids):
         if not self.recommender.gmaps:
             return None
         generic = f"{meal_type} 맛집"
         tagged = self.recommender._get_keyword_from_tags(tags, generic)
         for keyword in dict.fromkeys((tagged, generic)):
-            match = self._find_restaurant(place, keyword, 3.0)
+            match = self._find_restaurant(place, keyword, 3.0, used_restaurant_ids)
             if match:
+                used_restaurant_ids.add(match.get('place_id'))
                 return self._format_restaurant(match, place, meal_type)
         return None
 
-    def _find_restaurant(self, location, keyword, dist_limit):
+    def _find_restaurant(self, location, keyword, dist_limit, exclude_ids=frozenset()):
+        """거리 안의 첫 식당을 고른다. exclude_ids 는 읽기만 하며, 고른 식당은 부른 쪽이 기록한다."""
         # 반경은 km 숫자여야 한다. 잘못된 인자(예: tags 목록)는 조용히 삼키지 않고 바로 실패시킨다.
         if isinstance(dist_limit, bool) or not isinstance(dist_limit, (int, float)):
             raise TypeError(f"dist_limit must be a number (km), got {type(dist_limit).__name__}")
@@ -194,7 +196,7 @@ class CourseGeneratorV2(CourseGenerator):
             results = response.get('results', [])
             
             for candidate in results:
-                if candidate.get('place_id') in self.used_restaurant_ids:
+                if candidate.get('place_id') in exclude_ids:
                     continue
                 
                 cand_lat = candidate['geometry']['location']['lat']
@@ -206,7 +208,6 @@ class CourseGeneratorV2(CourseGenerator):
                 ).km
                 
                 if dist <= dist_limit:
-                    self.used_restaurant_ids.add(candidate.get('place_id'))
                     return candidate
             return None
         except Exception as e:

@@ -111,7 +111,6 @@ def _build_generator(places):
     recommender.maps_key = FAKE_MAPS_KEY
     recommender.gmaps = _FakeGmaps()
     gen.recommender = recommender
-    gen.used_restaurant_ids = set()
 
     gen._search_places_by_regions = mock.Mock(
         side_effect=lambda regions, limit: [dict(p) for p in places])
