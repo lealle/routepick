@@ -112,6 +112,7 @@ const toggleLike = (id) => {
       <div
         className="history-card2"
         onClick={() => {
+          handleDateSelectComplete(null); // 달력은 열 때마다 비어 있으므로 전에 고른 날짜도 비운다
           setModalType("create");
           setIsOpen(true);
         }}

@@ -129,6 +129,26 @@ test('공유하기는 공개로 바꾼 일정의 링크를 보여 준다', async
   assert.equal(ui.find('input')[0].props.value, 'http://localhost/mapdetail/hash-2');
 });
 
+test('새 일정 창을 다시 열면 전에 고른 날짜가 남지 않는다', async () => {
+  const dates = { startDate: '2026-12-10', endDate: '2026-12-12' };
+  const ui = await open(() => []);
+  await ui.settle();
+  const choose = () => { ui.find('calendar')[0].props.onDateSelectComplete(dates); ui.refresh(); };
+  const usable = () => button(ui, '확인하기').props.style.pointerEvents === 'auto';
+  await ui.press(ui.find('history-card2')[0]);
+  choose();
+  assert.equal(usable(), true);
+  await ui.press(button(ui, '취소하기'));
+  await ui.press(ui.find('history-card2')[0]);
+  assert.equal(usable(), false);
+  await ui.press(button(ui, '확인하기'));
+  assert.deepEqual(ui.log.navigate, []);
+  choose();
+  await ui.press(button(ui, '확인하기'));
+  assert.deepEqual(ui.log.navigate, ['/map']);
+  assert.deepEqual(ui.log.navigateOptions, [{ state: { schedule: dates } }]);
+});
+
 test('하트를 누르면 그 일정만 켜지고 다시 누르면 꺼진다', async () => {
   const ui = await open(() => [route(1), route(2), route(3)]);
   await ui.settle();
