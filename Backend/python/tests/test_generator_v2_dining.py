@@ -111,7 +111,6 @@ def _build_generator(places):
     recommender.maps_key = FAKE_MAPS_KEY
     recommender.gmaps = _FakeGmaps()
     gen.recommender = recommender
-    gen.used_restaurant_ids = set()
 
     gen._search_places_by_regions = mock.Mock(
         side_effect=lambda regions, limit: [dict(p) for p in places])
@@ -130,7 +129,6 @@ def _build_generator(places):
 
     gen.optimizer = mock.Mock()
     gen.optimizer.optimize = mock.Mock(side_effect=optimize)
-    gen.processor = mock.Mock()  # Gemini 호출 없음, duration_min 유지
     return gen
 
 

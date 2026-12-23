@@ -12,6 +12,7 @@ from modules.enricher import PlaceProcessor
 from modules.clustering import DaySegmenter
 from modules.recommender import PlaceRecommender
 from modules.generator_v2 import CourseGeneratorV2
+from modules.places_v1 import PlacesSearchError
 from modules.optimizer_v2 import RouteOptimizer 
 
 # 1. 환경 변수 로드
@@ -79,7 +80,7 @@ class TripRequest(BaseModel):
 # =========================================================
 @app.post("/generate")
 def generate_course(request: TripRequest):
-    print(f"📥 [Generate 요청]: {request.dict()}")
+    print(f"📥 [Generate 요청] {request.days}일")
     
     # 리스트/문자열 처리
     if isinstance(request.destination, str):
@@ -97,9 +98,12 @@ def generate_course(request: TripRequest):
         print("✅ 최종 일정 생성 완료 (V2)")
         return result
 
+    except PlacesSearchError:
+        # 200과 빈 일정으로 답하면 Spring 이 완료된 작업으로 저장합니다.
+        raise HTTPException(status_code=502, detail=PlacesSearchError.CODE)
     except Exception as e:
-        # 오류 내용(키 이름, 외부 API 응답 등)은 서버 로그에만 남기고 응답에는 넣지 않습니다.
-        print(f"❌ Server Error: {e}")
+        # 오류 메시지에는 키 이름이나 외부 API 응답이 섞일 수 있어 종류만 남깁니다.
+        print(f"❌ Server Error: {type(e).__name__}")
         raise HTTPException(status_code=500, detail="GENERATION_FAILED")
 
 
@@ -168,9 +172,11 @@ def nearby(data: dict):
             final_recommendations.append(rec)
 
         return {"recommendations": final_recommendations}
+    except PlacesSearchError:
+        raise HTTPException(status_code=502, detail=PlacesSearchError.CODE)
     except Exception as e:
         print(f"❌ Nearby Error: {type(e).__name__}")
-        return {"error": "NEARBY_FAILED"}
+        raise HTTPException(status_code=500, detail="NEARBY_FAILED")
 
 
 if __name__ == "__main__":
