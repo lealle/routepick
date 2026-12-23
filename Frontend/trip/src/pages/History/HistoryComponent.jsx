@@ -100,16 +100,10 @@ const toggleLike = (id) => {
     if (changingShare.current) return;
     changingShare.current = true;
     setShare({ ...share, busy: true, error: null });
-    const changed = await handleShareRoute(share.id, isPublic);
+    let error;
+    const changed = await handleShareRoute(share.id, isPublic, (message) => { error = message; });
     changingShare.current = false;
-    if (changed) setShare({ id: share.id, step: isPublic ? "public" : "private" });
-    else setShare({
-      ...share,
-      busy: false,
-      error: isPublic
-        ? "공개하지 못했거나 결과를 확인하지 못했습니다. 잠시 뒤 '공유하기'를 다시 눌러 확인해주세요."
-        : "비공개로 바꾸지 못했습니다. 아직 공개 상태일 수 있으니 다시 시도해주세요.",
-    });
+    setShare(changed ? { id: share.id, step: isPublic ? "public" : "private" } : { ...share, busy: false, error });
   };
 
   // 공개 여부를 바꾸는 동안에는 결과를 놓치지 않도록 창을 닫지 않는다.

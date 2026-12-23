@@ -333,14 +333,25 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         return false;
       });
 
-  //    공개 여부를 바꿉니다. 서버가 바꿨다고 답한 때만 true이고, 실패 안내는 화면이 합니다.
-  const handleShareRoute = (hashedRouteId, isPublic) =>
-    api.changeVisibility(hashedRouteId, isPublic)
+  //    공개 여부를 바꿉니다. 서버가 바꿨다고 답한 때만 true, 실패하면 notify로 안내 후 false.
+  const handleShareRoute = (hashedRouteId, isPublic = true, notify = alert) => {
+    if (!hashedRouteId) {
+      notify("공유할 일정을 찾을 수 없습니다.");
+      return Promise.resolve(false);
+    }
+    return api.changeVisibility(hashedRouteId, isPublic)
       .then((data) => data?.isPublic === isPublic)
       .catch((err) => {
         console.error("공개 여부 변경 실패", err?.response?.status, err?.code);
         return false;
+      })
+      .then((ok) => {
+        if (!ok) notify(isPublic
+          ? "공개하지 못했거나 결과를 확인하지 못했습니다. 잠시 뒤 '공유하기'를 다시 눌러 확인해주세요."
+          : "비공개로 바꾸지 못했습니다. 아직 공개 상태일 수 있으니 다시 시도해주세요.");
+        return ok;
       });
+  };
 
 
   // 3. [Read - List] 내 여행 목록 조회
