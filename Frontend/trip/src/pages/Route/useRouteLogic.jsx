@@ -8,6 +8,7 @@ import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSessi
 import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
 import { createFailure, detailFailure, isSaveKeyReused, listFailure, LOGIN_REQUIRED } from '../../lib/routeError';
 import { newSaveKey } from '../../lib/saveKey';
+import { notify } from '../../lib/notify';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
 const SALT = import.meta.env.VITE_SALT;
 const MIN_LENGTH = 8;
@@ -146,7 +147,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     const unknown = finalSchedule.flat().filter((place) => !googlePlaceIdOf(place));
     if (unknown.length > 0) {
       const names = unknown.map((place) => place.name || place.placeName || "이름 없는 장소").join(", ");
-      alert(`Google 장소 정보가 없어 저장할 수 없습니다: ${names}`);
+      notify(`Google 장소 정보가 없어 저장할 수 없습니다: ${names}`, 'error');
       return null;
     }
 
@@ -198,7 +199,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     } catch (err) {
       const reason = authMessage(err);
       console.error("저장 실패", err?.response?.status, err?.code); // 오류 객체에는 토큰이 들어 있다.
-      alert(reason ? `저장하지 못했습니다. ${reason}` : explain(err));
+      notify(reason ? `저장하지 못했습니다. ${reason}` : explain(err), 'error');
       return false;
     }
     onSaved(result);
@@ -222,7 +223,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
       // 없다면 useRouteLogic 내부 state 사용 (기존 방식)
       // 유효성 검사
       if (!title || !startDate || !endDate) {
-        alert("기본 정보를 입력해주세요.");
+        notify("기본 정보를 입력해주세요.", 'warning');
         return false;
       }
       payload = createPayload();
@@ -240,7 +241,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     }, (newRouteId) => {
       saveKey.current = null;
       setSaveKeyReused(false);
-      alert("일정이 저장되었습니다!");
+      notify("일정이 저장되었습니다!", 'success');
       navigate(`/mapdetail/${encodeId(newRouteId)}`);
     }, (err) => {
       if (isSaveKeyReused(err)) setSaveKeyReused(true);
@@ -264,7 +265,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     } else {
       // 현재 hook의 state(title, schedule 등)를 사용하는 경우
       if (!title || !startDate || !endDate) {
-        alert("기본 정보를 입력해주세요.");
+        notify("기본 정보를 입력해주세요.", 'warning');
         return false;
       }
       payload = createPayload();
@@ -274,7 +275,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
 
     // (2) API 호출 (PUT)
     return save(() => api.updateRoute(routeId, payload), () => {
-      alert("일정이 수정되었습니다!");
+      notify("일정이 수정되었습니다!", 'success');
       // 수정 후 상세 페이지로 이동 (경로는 프로젝트 설정에 맞게 수정)
       const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
       navigate(`/mapdetail/${hashedId}`);
@@ -334,7 +335,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         // 비공개 일정: 비로그인 401, 다른 회원 403 (서버가 작성자만 보여줌)
         const failure = detailFailure(err);
         setDetailError(failure);
-        if (['login', 'forbidden'].includes(failure.kind)) alert(failure.message);
+        if (['login', 'forbidden'].includes(failure.kind)) notify(failure.message, 'error');
         return false;
       });
   };
@@ -348,10 +349,10 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         return false;
       });
 
-  //    공개 여부를 바꿉니다. 서버가 바꿨다고 답한 때만 true, 실패하면 notify로 안내 후 false.
-  const handleShareRoute = (hashedRouteId, isPublic = true, notify = alert) => {
+  //    공개 여부를 바꿉니다. 서버가 바꿨다고 답한 때만 true, 실패하면 tell로 안내 후 false.
+  const handleShareRoute = (hashedRouteId, isPublic = true, tell = (message) => notify(message, 'error')) => {
     if (!hashedRouteId) {
-      notify("공유할 일정을 찾을 수 없습니다.");
+      tell("공유할 일정을 찾을 수 없습니다.");
       return Promise.resolve(false);
     }
     return api.changeVisibility(hashedRouteId, isPublic)
@@ -361,7 +362,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         return false;
       })
       .then((ok) => {
-        if (!ok) notify(isPublic
+        if (!ok) tell(isPublic
           ? "공개하지 못했거나 결과를 확인하지 못했습니다. 잠시 뒤 '공유하기'를 다시 눌러 확인해주세요."
           : "비공개로 바꾸지 못했습니다. 아직 공개 상태일 수 있으니 다시 시도해주세요.");
         return ok;
@@ -402,10 +403,10 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     if(window.confirm("정말 삭제하시겠습니까? 이 일정에 달린 리뷰와 좋아요도 함께 지워지며 복구할 수 없습니다.")) {
       api.deleteRoute(hashedMemberId)
         .then(() => {
-          alert("삭제되었습니다.");
+          notify("삭제되었습니다.", 'success', { carry: true }); // 곧바로 새로고침하므로 이어서 보여 준다
           window.location.reload(); // ✅ F5 느낌 (전체 새로고침)
         })
-        .catch(err => alert(`삭제 실패${authMessage(err) ? `: ${authMessage(err)}` : ""}`));
+        .catch(err => notify(`삭제 실패${authMessage(err) ? `: ${authMessage(err)}` : ""}`, 'error', { carry: true })); // 로그인이 끝났으면 로그인 화면을 새로 연다
     }
   };
 

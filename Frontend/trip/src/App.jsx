@@ -2,18 +2,23 @@ import { BrowserRouter } from "react-router-dom";
 import * as MyLayout from "./lib/MyLayout.jsx";
 import AppRouter from "./AppRouter.jsx";
 import { AuthProvider } from "./pages/Login/AuthContext.jsx";
+import Feedback from "./components/Feedback.jsx";
 
 import "./App.css";
 import "./resources/css/layout.css";
 
 const App = () => (
-  <BrowserRouter>
-    <AuthProvider> 
-      <MyLayout.Layout>
-        <AppRouter />
-      </MyLayout.Layout>
-    </AuthProvider>
-  </BrowserRouter>
+  <>
+    <BrowserRouter>
+      <AuthProvider>
+        <MyLayout.Layout>
+          <AppRouter />
+        </MyLayout.Layout>
+      </AuthProvider>
+    </BrowserRouter>
+    {/* 라우터 밖에 두어 화면을 옮겨도 알림이 남는다 */}
+    <Feedback />
+  </>
 );
 
 export default App;

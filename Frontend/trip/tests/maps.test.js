@@ -23,11 +23,29 @@ test('a transit route with only the current Routes library returns points and mi
   assert.deepEqual(request.fields.sort(), ['durationMillis', 'path']);
 });
 
-test('empty routes and unavailable library preserve straight-line fallback', async () => {
-  sdk({routes: {Route: {computeRoutes: async () => ({routes: []})}}});
-  assert.equal(await getRoutePath(origin, destination), null);
+test('정상 응답에 경로가 없을 때만 null이고, 조회 실패와 깨진 응답은 오류로 알린다', async () => {
+  const reply = answer => sdk({routes: {Route: {computeRoutes: async () => answer}}});
+  for (const answer of [{routes: []}, {}]) {
+    reply(answer);
+    assert.equal(await getRoutePath(origin, destination), null);
+  }
+  for (const answer of [undefined, {routes: [{durationMillis: 60000}]}, {routes: [{path: []}]}, {routes: [{path: [{lat: 37.5}, destination]}]}]) {
+    reply(answer);
+    await assert.rejects(getRoutePath(origin, destination));
+  }
   sdk({});
-  assert.equal(await getRoutePath(origin, destination), null);
+  await assert.rejects(getRoutePath(origin, destination));
+  sdk({routes: {Route: {computeRoutes: async () => { throw new Error('PERMISSION_DENIED'); }}}});
+  await assert.rejects(getRoutePath(origin, destination));
+});
+
+test('시간이 빠진 경로도 좌표는 쓰고, 지원하지 않는 이동 수단은 조회 전에 막는다', async () => {
+  let count = 0;
+  sdk({routes: {Route: {computeRoutes: async () => { count++; return {routes: [{path: [origin, destination]}]}; }}}});
+  assert.deepEqual(await getRoutePath(origin, destination, 'WALKING'), {path: [origin, destination], durationMin: null});
+  assert.equal(count, 1);
+  await assert.rejects(getRoutePath(origin, destination, 'WALK'), RangeError);
+  assert.equal(count, 1);
 });
 
 const place = {id: 'abc', displayName: '서울', location, rating: 4.1, userRatingCount: 88,

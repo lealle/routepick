@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../Login/AuthContext";
+import { notify } from '../../lib/notify';
 import '../../resources/css/SignupPage.css';
 
 
@@ -90,15 +91,15 @@ const SignupComponent = () => {
             } catch {
                 // 가입은 성공했지만 응답을 읽거나 세션을 저장하지 못한 경우
             }
-            alert("가입은 완료됐어요. 자동 로그인에 실패해 직접 로그인해주세요.");
+            notify("가입은 완료됐어요. 자동 로그인에 실패해 직접 로그인해주세요.", 'warning');
             navigate('/login', { replace: true });
         } else {
             // 서버에서 에러 응답이 온 경우
             const errorData = await response.json(); // 백엔드 에러 메시지 확인
-            alert(`회원가입 실패: ${errorData.message || '알 수 없는 오류'}`);
+            notify(`회원가입 실패: ${errorData.message || '알 수 없는 오류'}`, 'error');
         }
     } catch {
-        alert("서버와 통신 중 오류가 발생했습니다.");
+        notify("서버와 통신 중 오류가 발생했습니다.", 'error');
     }
   };
 

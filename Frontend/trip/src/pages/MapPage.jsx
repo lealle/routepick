@@ -10,13 +10,15 @@ import { calendarDay, dayCountOf, daySpan, fromDays, googlePlaceIdOf, hasPlace, 
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { warnBeforeLeave } from '../lib/leaveGuard';
+import { notify } from '../lib/notify';
 import api from './Login/axiosConfig';
 import { protectDraft } from './Login/authInterceptor';
 import SearchBox from '../components/SearchBox';
 import { DemoMap, DemoSearchBox } from '../components/DemoPlaces';
 import MapRecenter from '../components/MapRecenter';
 import HandleMapIdle from '../components/HandleMapIdle';
-import SearchPlaceButton from '../components/SearchPlaceButton';
+import NearbySearch from '../components/SearchPlaceButton';
+import PlacePin from '../components/PlacePin';
 import TabButton from '../components/TabButton';
 import SearchResultItem from '../components/SearchResultItem';
 
@@ -282,7 +284,7 @@ const MapPage = ({
   const commitMove = next => {
     if (lockedIds.size && DAY_KEYS.some(day => itineraryByDay[day]?.some(
       p => lockedIds.has(p.id) && !next[day]?.includes(p)))) {
-      alert('날짜가 고정된 장소가 있어요. 날짜별 목록에서 핀을 해제한 뒤 옮겨주세요.');
+      notify('날짜가 고정된 장소가 있어요. 날짜별 목록에서 핀을 해제한 뒤 옮겨주세요.', 'warning');
       return;
     }
     setItineraryByDay(next);
@@ -384,19 +386,19 @@ const MapPage = ({
   const canEdit = () => {
     if (!routeId || loadedRouteId === routeId) return true;
     const reason = detailError?.message ?? "잠시 뒤 새로고침해주세요.";
-    alert(`저장된 일정을 불러오지 못해 수정할 수 없습니다. ${reason}${detailError?.canRetry ? " 새로고침하면 다시 불러옵니다." : ""}`);
+    notify(`저장된 일정을 불러오지 못해 수정할 수 없습니다. ${reason}${detailError?.canRetry ? " 새로고침하면 다시 불러옵니다." : ""}`, 'error');
     return false;
   };
   // day0은 편집 중에만 쓰는 미지정 목록이다. 날짜와 저장 대상에서는 제외한다.
   const [targetDay, setTargetDay] = useState('day0');
   const [showPhotos, setShowPhotos] = useState(true);
   const onAddPlace = (place) => {
-    if (!canEdit()) return;
+    if (!canEdit()) return false;
     if (demo && !isDemoPlace(place)) {
-      alert("예제 모드에서는 예제 장소만 추가할 수 있습니다.");
-      return;
+      notify("예제 모드에서는 예제 장소만 추가할 수 있습니다.", 'warning');
+      return false;
     }
-    addToItinerary(place, addDay);
+    return addToItinerary(place, addDay);
   };
 
   // 화면에 있는 날은 모두 포함하고, 선택하거나 조회한 기간이 더 길면 그 기간에 맞춘다.
@@ -438,7 +440,7 @@ const MapPage = ({
     if (saving.current || pending) return;
     const demoPlaces = mergedBeforeOptimize.filter(isDemoPlace);
     if (demoPlaces.length > 0 && !demo) {
-      alert("예제 장소는 실제 일정으로 저장할 수 없습니다. 예제 장소를 빼고 다시 시도해주세요.");
+      notify("예제 장소는 실제 일정으로 저장할 수 없습니다. 예제 장소를 빼고 다시 시도해주세요.", 'warning');
       return;
     }
     saving.current = true;
@@ -448,7 +450,7 @@ const MapPage = ({
         await registerDemoPlaces(api, demoPlaces, storedPlaces.current, checkAccount);
         checkAccount(); // 여기서 멈추면 저장 확인이 남아, 돌아왔을 때 장소를 다시 등록하지 않는다
       } catch (err) {
-        alert(authMessage(err) ?? "예제 장소를 등록하지 못해 일정을 저장하지 않았습니다. 다시 시도해주세요.");
+        notify(authMessage(err) ?? "예제 장소를 등록하지 못해 일정을 저장하지 않았습니다. 다시 시도해주세요.", 'error');
         return;
       }
       // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
@@ -465,7 +467,7 @@ const MapPage = ({
   const onSaveClick = (asNew = false) => {
     if (saving.current) return;
     if (totalItineraryCount === 0) {
-      alert("장소를 한 곳 이상 추가한 뒤 저장해주세요.");
+      notify("장소를 한 곳 이상 추가한 뒤 저장해주세요.", 'warning');
       return;
     }
     const tripTitle = prompt("여행 제목을 입력해주세요!", draftTitle.current);
@@ -508,6 +510,8 @@ const MapPage = ({
   // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
   const reviewing = isReady && !pending && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
   const isBusy = isOptimizing || isSaving;
+  // 경로 조회는 구간마다 Google 요청을 쓰므로, 직접 정한 순서는 누를 때만 지도에 잇는다.
+  const canShowRoutes = reviewing && !isOptimized && !demo && DAY_KEYS.some((key) => itineraryByDay[key]?.length > 1);
   const [comparing, setComparing] = useState(false);
   const before = reviewing && review.before;
   const restore = () => {
@@ -562,7 +566,7 @@ const MapPage = ({
       optimized: demo
         ? "예제 규칙으로 나눈 결과입니다. 실제 이동 경로는 계산하지 않았습니다."
         : `${dayCount}일 코스로 최적화한 결과입니다. 확인한 뒤 저장해주세요.`,
-      manual: "직접 정한 순서입니다. 이동 경로는 계산하지 않았습니다.",
+      manual: isOptimized ? "직접 정한 순서입니다. 지도에 이동 경로를 표시했습니다." : "직접 정한 순서입니다. 이동 경로는 계산하지 않았습니다.",
       saved: "저장된 일정입니다. 지금 순서로 수정할 수 있습니다.",
       ai: "AI가 만든 일정입니다. 확인한 뒤 저장해주세요.",
     }[review.source];
@@ -662,11 +666,8 @@ const MapPage = ({
             {/* 검색 탭 */}
             {activeTab === "search" && (
               <div className="search-tab">
-                <p className="search-tip">{demo ? "상단에서 예제 장소를 검색해 추가하세요." : "상단 검색창 또는 아래 버튼으로 주변을 찾아보세요."}</p>
-                {!demo && <div className="search-buttons">
-                  <SearchPlaceButton type="restaurant" onSearchResults={setSearchResults} setShowButton={setShowButton} setActiveTab={setActiveTab} />
-                  <SearchPlaceButton type="tourist_attraction" onSearchResults={setSearchResults} setShowButton={setShowButton} setActiveTab={setActiveTab} />
-                </div>}
+                {demo ? <p className="search-tip">상단에서 예제 장소를 검색해 추가하세요.</p> :
+                  <NearbySearch results={searchResults} onSearchResults={setSearchResults} setShowButton={setShowButton} />}
                 <div className="search-results-box">
                   {searchResults.length === 0 ? (
                     <p className="search-empty">검색 결과가 여기에 표시됩니다.</p>
@@ -693,6 +694,10 @@ const MapPage = ({
                     {before && (
                       <button type="button" className="rp-compare-link" aria-haspopup="dialog" disabled={isBusy}
                         onClick={() => setComparing(true)}>전후 비교</button>
+                    )}
+                    {canShowRoutes && (
+                      <button type="button" className="rp-compare-link" title="지도에 날짜별 이동 경로를 그립니다"
+                        onClick={() => setIsOptimized(true)}>경로 보기</button>
                     )}
                     <div className="rp-views" role="group" aria-label="일정 보기 방식">
                       <button type="button" aria-pressed={!showMerged} onClick={() => setShowMerged(false)}>날짜별</button>
@@ -721,6 +726,7 @@ const MapPage = ({
                     />
                   ) : (
                     <ItineraryListOptimized
+                      dayColors={isOptimized ? DAY_COLORS : undefined}
                       calendar={calendar}
                       addDay={dayCount > 1 ? addDay : null}
                       itineraryByDay={itineraryByDay}
@@ -813,7 +819,7 @@ const MapPage = ({
                 onClose={() => setShowFoodPanel(false)}
                 onAddRestaurant={(restaurant) => {
                   if (!foodInsertTarget) {
-                    alert("추가할 위치를 정하려면 일정에서 관광지를 먼저 클릭해주세요!");
+                    notify("추가할 위치를 정하려면 일정에서 관광지를 먼저 클릭해주세요!", 'warning');
                     return;
                   }
                   const { dayKey, index } = foodInsertTarget;
@@ -833,7 +839,7 @@ const MapPage = ({
                     type: "restaurant",
                   };
                   if (hasPlace(itineraryByDay, newItem)) {
-                    alert("이미 일정에 추가된 음식점입니다.");
+                    notify("이미 일정에 추가된 음식점입니다.", 'warning');
                     return;
                   }
                   const updatedDay = [...(itineraryByDay[dayKey] || [])];
@@ -872,19 +878,17 @@ const MapPage = ({
             <MapRecenter center={mapCenter} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
-            {showButton && activeTab === "search" && (
-              <div className="reSearch-btn-box" style={{ backgroundColor: '#ffffff', padding: '8px 8px', borderRadius: '6px', display: 'inline-block' }}>
-                <span style={{ fontSize: '12px', color: '#000000ff' }}>Tip. 원하는 장소에 핀트를 찍어서 나의 일정에도 추가할 수 있습니다.</span>
-              </div>
+            {showButton && activeTab === "search" && !searchResults.length && (
+              <div className="reSearch-btn-box rp-map-tip">지도에서 장소를 눌러 일정에 담을 수 있어요.</div>
             )}
 
             {/* 마커 렌더링 */}
             {activeTab === "search" && searchResults.map((place) => (
-                <Marker key={place.id} position={{ lat: place.lat, lng: place.lng }} onClick={() => onAddPlace(place)} />
+                <PlacePin key={place.id} place={place} onClick={() => onAddPlace(place)} action="일정에 추가" />
             ))}
 
             {activeTab === "itinerary" && !isOptimized && mergedBeforeOptimize.map((place, index) => (
-                <Marker key={place.id} position={{ lat: place.lat, lng: place.lng }} label={{ text: String(index + 1), color: "#fff" }} onClick={() => handleSelectPlaceForFood(place)} />
+                <PlacePin key={place.id} place={place} order={index + 1} onClick={() => handleSelectPlaceForFood(place)} action="주변 맛집 보기" />
             ))}
 
             {activeTab === "itinerary" && isOptimized && DAY_KEYS.map((dayKey, dayIndex) => {
@@ -893,7 +897,8 @@ const MapPage = ({
                 return (
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
-                      <Marker key={place.id} position={{ lat: place.lat, lng: place.lng }} label={{ text: `${dayIndex + 1}-${idx + 1}`, color: "#fff", fontSize: "11px", fontWeight: "bold" }} onClick={() => {
+                      <PlacePin key={place.id} place={place} day={dayIndex + 1} order={idx + 1}
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="주변 맛집 보기" onClick={() => {
                           const pos = findPlacePosition(place);
                           if (pos) handleSelectPlaceForFood(place, pos.dayKey, pos.index);
                           else handleSelectPlaceForFood(place);

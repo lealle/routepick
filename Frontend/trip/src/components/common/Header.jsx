@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../pages/Login/AuthContext.jsx";
+import { notify } from '../../lib/notify.js';
 import RoutePick from "../../resources/img/RoutePick.png";
 import "../../resources/css/Header.css";
 
@@ -16,7 +17,7 @@ function Header() {
   const handleClick = (e) => {
         if (!isLoggedIn) {
             e.preventDefault(); // 기본 Link 동작 (이동) 방지 (선택 사항)
-            alert("로그인 후 이용 가능합니다.");
+            notify("로그인 후 이용 가능합니다.", 'warning');
             navigate("/");
             return;
         }

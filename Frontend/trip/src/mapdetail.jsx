@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { DAY_COLORS } from './lib/routePalette.js';
 import MapDetailPage from './pages/MapDetailPage.jsx'; 
 import { Link, useLocation, useParams } from 'react-router-dom';
 import useRouteLogic from './pages/Route/useRouteLogic.jsx'; 
@@ -8,7 +9,6 @@ import { daySpan, fromDays } from './lib/itinerary.js';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const DEMO = isDemoMode(import.meta.env);
-const DAY_COLORS = ["#FF0000", "#2196F3", "#4CAF50"];
 const DEFAULT_CENTER = { lat: 37.5551, lng: 126.9707 };
 
 // 조회한 장소를 읽기 전용 화면의 장소 모양으로 바꾼다.

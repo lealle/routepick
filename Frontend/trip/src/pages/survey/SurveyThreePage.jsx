@@ -5,6 +5,7 @@ import survey2 from './../../resources/img/survey2.png';
 import { Link } from 'react-router-dom';
 import OwnCalendar from './OwnCalendar.jsx';
 import useSurveyGuard from './useSurveyGuard.jsx';
+import { notify } from '../../lib/notify';
 import { useState } from 'react';
 
 function SurveyThreePage() {
@@ -26,7 +27,7 @@ function SurveyThreePage() {
     const handleNextClick = (e) => {
         if (!scheduleData) {
             e.preventDefault(); // 페이지 이동 막기
-            alert("여행 기간을 선택해주세요!");
+            notify("여행 기간을 선택해주세요!", 'warning');
             return;
         }
 

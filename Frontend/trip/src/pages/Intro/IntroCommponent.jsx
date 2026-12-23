@@ -1,6 +1,7 @@
 // 사용한 모듈들
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { notify } from '../../lib/notify';
 
 
 // 모달 + css들
@@ -40,7 +41,7 @@ function IntroCommponent() {
   const handleSearch = (e) => {
     e.preventDefault();
     if (!keyword.trim()) {
-      alert("검색어를 입력해주세요!");
+      notify("검색어를 입력해주세요!", 'warning');
       return;
     }
     navigate('/map', { state: { searchKeyword: keyword } });

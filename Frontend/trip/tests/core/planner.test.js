@@ -68,6 +68,14 @@ const planOf = (ui) => ui.find('drag-context').length === 0 ? [] : ui.find('day-
   return names;
 });
 
+test('지도 선택은 실제로 추가될 때만 성공을 알려 중복 안내와 충돌하지 않는다', async t => {
+  const ui = await open(t);
+  assert.equal(only(ui, 'map-click').props.onPlaceSelect(searched(1)), true);
+  ui.refresh();
+  await ui.settle();
+  assert.equal(only(ui, 'map-click').props.onPlaceSelect(searched(1)), false);
+});
+
 async function add(ui, place) {
   ui.find(ui.find('map-click').length ? 'map-click' : 'place-card')[0].props[ui.find('map-click').length ? 'onPlaceSelect' : 'onAdd'](place);
   ui.refresh();
@@ -315,6 +323,16 @@ test('현재 순서 유지는 요청 없이 확인 단계로만 넘어가고, �
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
   assert.deepEqual([ui.log.post[0].body.startDate, ui.log.post[0].body.endDate], ['2026-12-29', '2027-01-02']);
   assert.deepEqual(ui.ai, []);
+});
+
+test('현재 순서를 유지한 다음 경로 보기를 누른 경우에만 같은 날의 인접 장소를 잇는다', async t => {
+  const ui = await build(t);
+  await press(ui, '현재 순서 유지');
+  assert.equal(ui.find('directions').length, 0);
+  await press(ui, '경로 보기');
+  assert.equal(ui.find('directions').length, 2);
+  assert.deepEqual(ui.ai, []);
+  assert.deepEqual(planOf(ui), PLAN);
 });
 
 test('장소가 하나여도 현재 순서를 유지해 저장할 수 있다', async (t) => {

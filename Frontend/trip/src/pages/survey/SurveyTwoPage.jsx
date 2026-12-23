@@ -6,6 +6,7 @@ import Footer from '../../components/common/Footer.jsx'
 import survey1 from './../../resources/img/survey1.png';
 import { Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
+import { notify } from '../../lib/notify';
 
 function SurveyTwoPage() {
 
@@ -20,7 +21,7 @@ function SurveyTwoPage() {
         // 지역이 하나도 선택되지 않았을 때 방어
         if (selectedTags.length === 0) {
             e.preventDefault(); // 이동 막기
-            alert("여행할 지역을 최소 1곳 선택해주세요!");
+            notify("여행할 지역을 최소 1곳 선택해주세요!", 'warning');
             return;
         }
 
@@ -36,21 +37,12 @@ function SurveyTwoPage() {
     const MAX_SELECTION = 2;
 
     const toggleTag = (tag) => {
-        // 🔥 [수정 포인트] setSelectedRegions -> setSelectedTags 로 변경됨 (위에서 이름을 바꿨으므로 자동 해결)
-        setSelectedTags((prev) => {
-            if (prev.includes(tag)) {
-                return prev.filter((t) => t !== tag);
-            }
-            // 만약 2개 이상이면 선택 XX
-            else {
-                if (prev.length < MAX_SELECTION) {
-                    return [...prev, tag];
-                } else {
-                    alert(`최대 ${MAX_SELECTION}개 까지만 선택 가능해요`);
-                    return prev;
-                }
-            }
-        });
+        // 알림은 다른 컴포넌트를 다시 그리므로 상태 갱신 함수 안에서 부르지 않는다
+        if (!selectedTags.includes(tag) && selectedTags.length >= MAX_SELECTION) {
+            notify(`최대 ${MAX_SELECTION}개 까지만 선택 가능해요`, 'warning');
+            return;
+        }
+        setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
     };
 
     const renderTag = (label) => (

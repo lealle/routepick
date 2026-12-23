@@ -1,12 +1,14 @@
 // App.jsx (수정 완료 버전)
 
 import React, { useState, useRef } from 'react';
+import { DAY_COLORS } from './lib/routePalette.js';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
+import { notify } from './lib/notify.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -99,7 +101,6 @@ const App = () => {
 
   const [showButton, setShowButton] = useState(false);
 
-  const DAY_COLORS = ["#FF0000", "#2196F3", "#4CAF50"];
 
 
   /* ============================================================
@@ -127,7 +128,7 @@ const App = () => {
 
     if (lat === null || lng === null) {
       console.log("지원하지 않는 place 구조:", place);
-      alert("장소 정보를 가져올 수 없습니다.");
+      notify("장소 정보를 가져올 수 없습니다.", 'error');
       return;
     }
     const photoUrl = 
@@ -170,8 +171,8 @@ const App = () => {
   const addToItinerary = (place, day = 'day1') => {
     // 중복 체크 (모든 day에서 검색)
     if (hasPlace(itineraryByDay, place)) {
-      alert("이미 일정에 추가된 장소입니다.");
-      return;
+      notify("이미 일정에 추가된 장소입니다.", 'warning');
+      return false;
     }
 
     // 지도 조회가 늦게 끝난 추가도 최신 일정에 더하도록 함수형으로 갱신
@@ -183,6 +184,7 @@ const App = () => {
     });
 
     setIsOptimized(false);
+    return true;
   };
 
 
@@ -232,7 +234,7 @@ const handleOptimize = async () => {
 
     if (!mounted.current) return;
     if (latestItinerary.current !== itineraryByDay) {
-      alert("최적화하는 동안 일정이 바뀌어 결과를 적용하지 않았습니다. 다시 최적화해주세요.");
+      notify("최적화하는 동안 일정이 바뀌어 결과를 적용하지 않았습니다. 다시 최적화해주세요.", 'warning');
       return;
     }
 
@@ -249,11 +251,11 @@ const handleOptimize = async () => {
     setItineraryByDay(optimized);
     setReview({ source: 'optimized', itinerary: optimized, before });
     setIsOptimized(true);
-    if (DEMO) alert(`예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`);
+    if (DEMO) notify(`예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`, 'success');
 
   } catch (err) {
     console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
-    if (mounted.current) alert(aiErrorMessage(err, "백엔드 오류"));
+    if (mounted.current) notify(aiErrorMessage(err, "백엔드 오류"), 'error');
   } finally {
     optimizing.current = false;
     setIsOptimizing(false);
@@ -268,7 +270,7 @@ const handleNearby = async () => {
 
   // 1. 현재 일정이 있는지 확인
   if (!itineraryByDay || Object.keys(itineraryByDay).length === 0) {
-    alert("최적화된 일정이 없습니다. 먼저 일정을 최적화해주세요.");
+    notify("최적화된 일정이 없습니다. 먼저 일정을 최적화해주세요.", 'warning');
     return;
   }
 
@@ -311,14 +313,14 @@ const handleNearby = async () => {
     setRecommendedRestaurants(recommendations);
     
     if (recommendations.length > 0) {
-      alert(`주변 맛집 ${recommendations.length}곳을 찾았습니다!`);
+      notify(`주변 맛집 ${recommendations.length}곳을 찾았습니다!`, 'success');
     } else {
-      alert("주변에 추천할만한 맛집을 찾지 못했습니다.");
+      notify("주변에 추천할만한 맛집을 찾지 못했습니다.", 'info');
     }
 
   } catch (err) {
     console.error("❌ 맛집 검색 중 오류 발생:", err?.status, err?.code);
-    alert(aiErrorMessage(err, "맛집 추천 기능을 수행하는 중 오류가 발생했습니다."));
+    notify(aiErrorMessage(err, "맛집 추천 기능을 수행하는 중 오류가 발생했습니다."), 'error');
   }
 
   console.log("🍽️ handleNearby 끝까지 실행됨");
@@ -372,7 +374,7 @@ const handleNearby = async () => {
       if (!mounted.current) return;
       const drafted = Object.values(latestItinerary.current).some((places) => places.length > 0);
       if (drafted && latestItinerary.current !== itineraryByDay) {
-        alert("AI 일정을 만드는 동안 직접 담은 장소가 있어 결과를 적용하지 않았습니다.");
+        notify("AI 일정을 만드는 동안 직접 담은 장소가 있어 결과를 적용하지 않았습니다.", 'warning');
         return;
       }
 
@@ -386,7 +388,7 @@ const handleNearby = async () => {
       if (!mounted.current) return;
       const reason = aiErrorMessage(err, "AI 코스 생성 중 오류가 발생했습니다.");
       setGenerationError(reason);
-      alert(reason);
+      notify(reason, 'error');
     } finally {
       setIsLoading(false); // 로딩 끝
     }

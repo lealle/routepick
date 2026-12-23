@@ -543,7 +543,7 @@
     height: 23px;
     flex: none;
     position: relative;
-    background: var(--rp-blue);
+    background: var(--day-color, var(--rp-blue));
     border-radius: 50%;
     font-family: Arial, sans-serif;
   }

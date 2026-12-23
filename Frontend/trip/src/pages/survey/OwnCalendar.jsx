@@ -6,6 +6,7 @@ import {
   StyledDot,
 } from "./CalendarStyle";
 import moment from 'moment';
+import { notify } from '../../lib/notify';
 
 const OwnCalendar = ({onDateSelectComplete}) => {
   // 1. 상태를 기간 선택 [시작일, 종료일] 배열로 변경
@@ -36,7 +37,7 @@ const OwnCalendar = ({onDateSelectComplete}) => {
         localStorage.setItem('total-date', daysDifference+1);
 
         if(daysDifference > MAX_DAY){
-          alert("최대 5일까지만 선택이 가능해요");
+          notify("최대 5일까지만 선택이 가능해요", 'warning');
           onDateSelectComplete(false);
           return;
         }

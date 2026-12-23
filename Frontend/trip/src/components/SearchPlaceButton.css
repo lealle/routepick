@@ -1,24 +1,94 @@
-/* 공통 버튼 스타일 */
-.searchplace-btn {
+.rp-planner .search-tab {
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.rp-planner .search-buttons {
+  display: flex;
+  gap: 10px;
+  padding: 16px var(--rp-pad) 0;
+  margin: 0;
+}
+.rp-planner .searchplace-btn {
   flex: 1;
-  padding: 10px;
-  margin: 0 5px;
-
-  border: none;
-  border-radius: 8px;
-
-  color: white;
-  font-weight: bold;
-
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cbd6e2;
+  background: white;
+  border-radius: 22px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--rp-ink);
   cursor: pointer;
 }
-
-/* 맛집 버튼 (오렌지) */
-.searchplace-btn.restaurant {
-  background: #FF9800;
+.rp-planner .searchplace-btn:hover { background: var(--rp-tint); }
+.rp-planner .searchplace-btn[data-selected="true"] {
+  background: var(--rp-tint);
+  border-color: var(--rp-blue);
+  color: #0c57a9;
 }
-
-/* 관광명소 버튼 (초록) */
-.searchplace-btn.tour {
-  background: #4CAF50;
+.rp-planner .searchplace-btn:disabled { cursor: wait; opacity: .65; }
+.rp-search-status, .rp-planner .search-tab .search-tip {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 17px var(--rp-pad) 11px;
+  color: var(--rp-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rp-search-status strong { font-size: 16px; color: var(--rp-ink); }
+.rp-search-status b { color: var(--rp-blue); }
+.rp-search-status span { font-size: 12px; }
+.rp-planner .search-results-box {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rp-line);
+  scrollbar-width: thin;
+}
+.rp-planner .search-results-list { width: auto; padding: 0; margin: 0; }
+.rp-planner .search-results-list .result-card {
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  gap: 12px;
+  padding: 16px var(--rp-pad);
+  margin: 0;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rp-line);
+  transform: none;
+}
+.rp-planner .search-results-list .result-card:hover { background: #f8faff; }
+.rp-planner .search-results-list .result-photo { width: 86px; }
+.rp-planner .search-results-list .result-thumb { width: 100%; height: 78px; display: block; }
+.rp-planner .search-results-list .google-credit { margin-top: 4px; word-break: normal; }
+.rp-planner .search-results-list .result-info { min-width: 0; overflow-wrap: anywhere; }
+.rp-planner .search-results-list .result-sub { font-size: 13px; color: var(--rp-muted); line-height: 1.45; word-break: normal; }
+.rp-planner .search-results-list .result-title { color: var(--rp-ink); font-weight: 700; }
+.rp-planner .search-results-list .result-rating span { color: var(--rp-muted); margin-left: 5px; }
+.rp-planner .search-results-list .result-add-btn {
+  flex: none;
+  padding: 8px 11px;
+  font-size: 14px;
+  color: #0c57a9;
+  background: var(--rp-tint);
+}
+.rp-planner .search-results-list .result-add-btn:hover { color: white; background: var(--rp-blue); }
+.rp-planner .search-empty { color: var(--rp-muted); font-size: 14px; }
+.reSearch-btn-box.rp-map-tip {
+  background: white;
+  color: #314761;
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: 18px;
+  box-shadow: 0 1px 6px #19395421;
+  pointer-events: none;
 }
