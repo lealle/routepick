@@ -74,6 +74,7 @@ dependencies {
 // DB가 준비된 환경에서는 ./gradlew test -PincludeDbTests 로 함께 돌립니다.
 tasks.named('test') {
     inputs.file('../../../dev/api.sh').withPropertyName('dockerStorageSettings')
+    inputs.file('../../../docs/upgrade/P1-place-photo-cleanup.sql').withPropertyName('placePhotoCleanupSql')
     useJUnitPlatform {
         if (!project.hasProperty('includeDbTests')) {
             excludeTags 'db'
