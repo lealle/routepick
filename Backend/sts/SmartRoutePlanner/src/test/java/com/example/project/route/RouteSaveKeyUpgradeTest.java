@@ -3,6 +3,8 @@ package com.example.project.route;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -31,6 +33,8 @@ import com.example.project.route.repository.RouteRepository;
  * 임시 폴더의 H2 파일만 사용하며 실제 개발 DB는 열지 않습니다.
  */
 class RouteSaveKeyUpgradeTest {
+
+    private static final Path MANUAL_SQL = Path.of("../../../docs/upgrade/S1-route-save-key.sql");
 
     @TempDir Path temp;
 
@@ -75,6 +79,37 @@ class RouteSaveKeyUpgradeTest {
                 db.update("UPDATE route SET save_key = NULL");
             });
         }
+    }
+
+    /** Oracle용 파일의 문장이 엔티티와 맞는지 봅니다. H2의 Oracle 호환 모드이며 실제 Oracle에서는 실행하지 않았습니다. */
+    @Test
+    void 수동_SQL로_추가한_열은_엔티티와_맞고_되돌리기_문장으로_지워진다() throws IOException {
+        List<String> lines = Files.readAllLines(MANUAL_SQL);
+        List<String> apply = lines.stream().filter(line -> line.startsWith("ALTER ")).toList();
+        List<String> undo = lines.stream().filter(line -> line.startsWith("-- ALTER ")).map(line -> line.substring(3)).toList();
+        assertThat(apply).hasSize(2);
+        assertThat(undo).hasSize(2);
+
+        open().run(context -> {
+            JdbcTemplate db = new JdbcTemplate(context.getBean(DataSource.class));
+            undo.forEach(db::execute);
+            assertThat(saveColumns(db)).isEmpty();
+            apply.forEach(db::execute);
+        });
+        open().withPropertyValues("spring.jpa.hibernate.ddl-auto=none").run(context -> {
+            assertThat(context).hasNotFailed();
+            JdbcTemplate db = new JdbcTemplate(context.getBean(DataSource.class));
+            assertThat(saveColumns(db)).containsExactly("SAVE_HASH:YES", "SAVE_KEY:YES");
+            TravelUser user = context.getBean(TravelUserRepository.class).save(TravelUser.builder()
+                    .email("manual@example.invalid").nickname("manual").build());
+            Route route = routeWithoutKey(user);
+            route.setSaveKey("a".repeat(64));
+            route.setSaveHash("b".repeat(64));
+            RouteRepository routes = context.getBean(RouteRepository.class);
+            routes.save(route);
+            assertThat(routes.findAll()).extracting(Route::getSaveKey).containsExactly("a".repeat(64));
+            undo.forEach(db::execute); // 제약 이름이 다르면 여기서 실패한다
+        });
     }
 
     private static Route routeWithoutKey(TravelUser user) {
