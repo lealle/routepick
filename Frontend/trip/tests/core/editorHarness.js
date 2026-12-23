@@ -103,13 +103,15 @@ const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 
 export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {} }) {
   const hooks = createHooks();
-  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [], navigateOptions: [] };
+  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [], navigateOptions: [],
+    prompts: [], answer: () => '새 여행' }; // prompts: 제목 창의 기본값, answer: 그 창에 사용자가 넣는 값(취소는 null)
   const location = { state };
   const navigate = (to, options) => { log.navigate.push(to); log.navigateOptions.push(options); };
-  const send = (method, record) => (url, body) => {
+  const send = (method, record) => (url, body, options) => {
     const copy = body && JSON.parse(JSON.stringify(body));
-    if (record) record.push({ url, body: copy });
-    return new Promise((resolve) => { resolve(api[method]?.(url, copy)); }).then((data) => ({ data }));
+    const headers = options?.headers;
+    if (record) record.push({ url, body: copy, ...(headers && { headers }) });
+    return new Promise((resolve) => { resolve(api[method]?.(url, copy, headers)); }).then((data) => ({ data }));
   };
   const client = {
     get: send('get'), put: send('put', log.put), post: send('post', log.post), delete: send('delete'), patch: send('patch'),
@@ -127,7 +129,7 @@ export async function createStage({ params, state = null, api = {}, user = { mem
   };
   const env = {
     console: { log() {}, warn() {}, error() {} },
-    alert: (text) => log.alerts.push(text), prompt: () => '새 여행',
+    alert: (text) => log.alerts.push(text), prompt: (_, initial) => { log.prompts.push(initial); return log.answer(initial); },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     window: { history: { replaceState() {} }, location: { reload() {} }, confirm: () => true }, document: { title: '' },
   };
@@ -249,4 +251,5 @@ export const searched = (n) => ({
 });
 
 export const ids = (days) => days.map((day) => day.map((n) => `test-place-0${n}`));
+export const keyOf = (request) => request.headers?.['Idempotency-Key'];
 export const sentIds = (request) => request.body.places.map((day) => day.map((place) => place.placeId));
