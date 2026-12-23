@@ -4,9 +4,9 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.member.domain.MemberLikeRoute;
 import com.example.project.member.domain.TravelUser;
@@ -15,6 +15,7 @@ import com.example.project.member.dto.UserInfoResponse;
 import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.route.domain.Route;
+import com.example.project.security.token.TokenRepository;
 import com.example.project.security.user.ChangePasswordRequest;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class TravelUserService {
     private final PasswordEncoder passwordEncoder;
     private final TravelUserRepository repository;
     private final MemberLikeRouteRepository likeRepository;
+    private final TokenRepository tokenRepository;
 
     // ================================
     // ❗ 1) 내 정보 조회
@@ -70,13 +72,15 @@ public class TravelUserService {
     // ================================
     // ❗ 3) 회원 탈퇴 (soft delete)
     // ================================
+    @Transactional
     public void deleteUser(Principal principal) {
-        TravelUser user = repository.findByEmail(principal.getName())
+        TravelUser user = repository.findByEmailForUpdate(principal.getName())
                 .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
 
         user.setDelflag("Y");
         user.setDeletedate(LocalDate.now());
         repository.save(user);
+        tokenRepository.revokeAllByUser(user.getId());
     }
 
     // ================================
@@ -117,9 +121,11 @@ public class TravelUserService {
     // ================================
     // 비번 변경
     
+    @Transactional
     public void changePassword(ChangePasswordRequest request, Principal connectedUser) {
 
-        var user = (TravelUser) ((UsernamePasswordAuthenticationToken) connectedUser).getPrincipal();
+        TravelUser user = repository.findByEmailForUpdate(connectedUser.getName())
+                .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
 
         // check if the current password is correct
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
@@ -135,5 +141,6 @@ public class TravelUserService {
 
         // save the new password
         repository.save(user);
+        tokenRepository.revokeAllByUser(user.getId());
     }
 }

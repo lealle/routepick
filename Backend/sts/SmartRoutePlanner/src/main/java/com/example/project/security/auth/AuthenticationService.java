@@ -1,24 +1,25 @@
 package com.example.project.security.auth;
 
-import java.io.IOException;
 import java.util.Locale;
+import java.util.UUID;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.example.project.global.exception.CustomException;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.security.config.JwtService;
 import com.example.project.security.token.Token;
 import com.example.project.security.token.TokenRepository;
 import com.example.project.security.token.TokenType;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -29,7 +30,9 @@ public class AuthenticationService {
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
   private final AuthenticationManager authenticationManager;
+  private final EntityManager entityManager;
 
+  @Transactional
   public AuthenticationResponse register(RegisterRequest request) {
     if (!repository.findAllByEmailIgnoreCase(request.getEmail()).isEmpty()) {
       throw new IllegalStateException("이미 가입된 이메일입니다.");
@@ -40,17 +43,10 @@ public class AuthenticationService {
         .email(request.getEmail().toLowerCase(Locale.ROOT)) // 동시에 가입해도 유일 제약이 대소문자 차이를 막는다
         .password(passwordEncoder.encode(request.getPassword()))
         .build();
-    var savedUser = repository.save(user);
-    var jwtToken = jwtService.generateToken(user);
-    var refreshToken = jwtService.generateRefreshToken(user);
-    saveUserToken(savedUser, jwtToken);
-    return AuthenticationResponse.builder()
-        .accessToken(jwtToken)
-        .refreshToken(refreshToken)
-        .userId(user.getId()) // ★ 여기 추가: DB에서 조회한 user의 ID를 넣음
-        .build();
+    return startLogin(repository.save(user));
   }
 
+  @Transactional
   public AuthenticationResponse authenticate(AuthenticationRequest request) {
     var email = storedEmail(request.getEmail());
     authenticationManager.authenticate(
@@ -61,13 +57,24 @@ public class AuthenticationService {
     );
     var user = repository.findByEmail(email)
         .orElseThrow();
-    var jwtToken = jwtService.generateToken(user);
-    var refreshToken = jwtService.generateRefreshToken(user);
-    revokeAllUserTokens(user);
-    saveUserToken(user, jwtToken);
+    // 비밀번호를 확인하는 사이 탈퇴하거나 비밀번호를 바꿨으면, 잠근 뒤 다시 읽은 값에서 드러난다.
+    var checkedPassword = user.getPassword();
+    entityManager.refresh(user, LockModeType.PESSIMISTIC_WRITE);
+    if (!user.isEnabled() || !checkedPassword.equals(user.getPassword())) {
+      throw new BadCredentialsException("계정 정보가 바뀌었습니다. 다시 로그인해 주세요.");
+    }
+    revokeAccessTokens(user);
+    return startLogin(user);
+  }
+
+  private AuthenticationResponse startLogin(TravelUser user) {
+    var loginId = UUID.randomUUID().toString();
+    var accessToken = jwtService.generateAccessToken(user, loginId);
+    saveUserToken(user, Token.loginKey(loginId));
+    saveUserToken(user, accessToken);
     return AuthenticationResponse.builder()
-        .accessToken(jwtToken)
-        .refreshToken(refreshToken)
+        .accessToken(accessToken)
+        .refreshToken(jwtService.generateRefreshToken(user, loginId))
         .userId(user.getId()) // ★ 여기 추가: DB에서 조회한 user의 ID를 넣음
         .build();
   }
@@ -95,8 +102,9 @@ public class AuthenticationService {
     tokenRepository.save(token);
   }
 
-  private void revokeAllUserTokens(TravelUser user) {
-    var validUserTokens = tokenRepository.findAllValidTokenByUser(user.getId());
+  /** 다른 기기의 접근 토큰은 끊지만, 그 기기는 자기 갱신 토큰으로 이어 쓸 수 있다. */
+  private void revokeAccessTokens(TravelUser user) {
+    var validUserTokens = tokenRepository.findValidAccessTokensByUser(user.getId());
     if (validUserTokens.isEmpty())
       return;
     validUserTokens.forEach(token -> {
@@ -106,31 +114,32 @@ public class AuthenticationService {
     tokenRepository.saveAll(validUserTokens);
   }
 
-  public void refreshToken(
-          HttpServletRequest request,
-          HttpServletResponse response
-  ) throws IOException {
-    final String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-    final String refreshToken;
-    final String userEmail;
-    if (authHeader == null ||!authHeader.startsWith("Bearer ")) {
-      return;
+  @Transactional
+  public AuthenticationResponse refreshToken(String authHeader) {
+    if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+      throw loginRequired();
     }
-    refreshToken = authHeader.substring(7);
-    userEmail = jwtService.extractUsername(refreshToken);
-    if (userEmail != null) {
-      var user = this.repository.findByEmail(userEmail)
-              .orElseThrow();
-      if (jwtService.isTokenValid(refreshToken, user)) {
-        var accessToken = jwtService.generateToken(user);
-        revokeAllUserTokens(user);
-        saveUserToken(user, accessToken);
-        var authResponse = AuthenticationResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .build();
-        new ObjectMapper().writeValue(response.getOutputStream(), authResponse);
-      }
+    var refreshToken = authHeader.substring(7);
+    var loginId = jwtService.refreshLoginId(refreshToken);
+    if (loginId == null) {
+      throw loginRequired();
     }
+    var user = repository.findByEmailForUpdate(jwtService.extractUsername(refreshToken))
+        .filter(TravelUser::isEnabled)
+        .orElseThrow(AuthenticationService::loginRequired);
+    tokenRepository.findByToken(Token.loginKey(loginId))
+        .filter(login -> !login.isExpired() && !login.isRevoked())
+        .orElseThrow(AuthenticationService::loginRequired);
+    var accessToken = jwtService.generateAccessToken(user, loginId);
+    revokeAccessTokens(user);
+    saveUserToken(user, accessToken);
+    return AuthenticationResponse.builder()
+        .accessToken(accessToken)
+        .refreshToken(refreshToken)
+        .build();
+  }
+
+  private static CustomException loginRequired() {
+    return new CustomException("로그인이 끝났습니다. 다시 로그인해 주세요.", "LOGIN_REQUIRED");
   }
 }

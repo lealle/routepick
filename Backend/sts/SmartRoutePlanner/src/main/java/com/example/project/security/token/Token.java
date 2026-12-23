@@ -24,6 +24,9 @@ import lombok.NoArgsConstructor;
 @Entity
 public class Token {
 
+  /** 갱신 토큰은 원문 대신 이 접두어와 로그인 번호로 한 행을 남긴다. 이 행이 취소되면 갱신할 수 없다. */
+  static final String LOGIN_PREFIX = "login:";
+
   @Id
   @GeneratedValue
   public Integer id;
@@ -41,4 +44,8 @@ public class Token {
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "memberid")
   public TravelUser user;
+
+  public static String loginKey(String loginId) {
+    return LOGIN_PREFIX + loginId;
+  }
 }
