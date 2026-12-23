@@ -202,9 +202,9 @@ class QueryCountTest {
 
     @Test
     void 리뷰_목록은_작성자_수와_관계없이_쿼리_수가_일정하다() {
-        long queries = countQueries(() -> reviewService.getReviews(firstRouteId, 1));
+        long queries = countQueries(() -> reviewService.getReviews(firstRouteId, 1, ownerId));
         System.out.println("[R5] getReviews queries=" + queries + " (reviews=" + ROUTES + ")");
-        assertThat(reviewService.getReviews(firstRouteId, 1)).hasSize(ROUTES)
+        assertThat(reviewService.getReviews(firstRouteId, 1, ownerId)).hasSize(ROUTES)
                 .allSatisfy(dto -> assertThat(dto.getNickname()).startsWith("reviewer"));
         assertThat(queries).isLessThanOrEqualTo(2);
     }

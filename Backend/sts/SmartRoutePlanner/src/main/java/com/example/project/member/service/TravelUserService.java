@@ -15,6 +15,7 @@ import com.example.project.member.dto.UserInfoResponse;
 import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.route.domain.Route;
+import com.example.project.route.service.RouteReadPolicy;
 import com.example.project.security.user.ChangePasswordRequest;
 
 import lombok.RequiredArgsConstructor;
@@ -92,13 +93,15 @@ public class TravelUserService {
     }
 
     // ================================
-    // ❗ 5) 좋아요한 루트 목록 조회
+    // ❗ 5) 좋아요한 루트 목록 조회 (다른 회원의 비공개 일정은 제외)
     // ================================
     public List<MemberLikeRoute> getMyLikedRoutes(Principal principal) {
         TravelUser user = repository.findByEmail(principal.getName())
                 .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
 
-        return likeRepository.findByUser(user);
+        return likeRepository.findByUser(user).stream()
+                .filter(like -> RouteReadPolicy.canRead(like.getRoute(), user.getId()))
+                .toList();
     }
 
     // ================================

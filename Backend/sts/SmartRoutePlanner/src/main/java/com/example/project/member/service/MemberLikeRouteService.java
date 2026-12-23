@@ -16,6 +16,7 @@ import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.route.domain.Route;
 import com.example.project.route.repository.RouteRepository;
+import com.example.project.route.service.RouteReadPolicy;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,6 +39,7 @@ public class MemberLikeRouteService {
 
         Route route = routeRepo.findById(routeId)
                 .orElseThrow(RouteNotFoundException::new);
+        RouteReadPolicy.checkReadable(route, userId);
 
         // 중복 체크
         if (likeRepo.existsByUserIdAndRouteId(userId, routeId)) {
@@ -65,14 +67,16 @@ public class MemberLikeRouteService {
     }
 
     // ============================================================
-    // 좋아요 목록 (엔티티 그대로)
+    // 좋아요 목록 (엔티티 그대로). 다른 회원의 비공개 일정은 뺍니다. 좋아요 자체는 지우지 않습니다.
     // ============================================================
     public List<MemberLikeRoute> getLikedRoutes(Integer userId) {
 
         TravelUser user = userRepo.findById(userId)
                 .orElseThrow(UserNotFoundException::new);
 
-        return likeRepo.findByUser(user);
+        return likeRepo.findByUser(user).stream()
+                .filter(like -> RouteReadPolicy.canRead(like.getRoute(), userId))
+                .toList();
     }
 
     // ============================================================
@@ -80,12 +84,7 @@ public class MemberLikeRouteService {
     // ============================================================
     public List<LikeRouteResponse> getLikedRoutesDto(Integer userId) {
 
-        TravelUser user = userRepo.findById(userId)
-                .orElseThrow(UserNotFoundException::new);
-
-        List<MemberLikeRoute> likes = likeRepo.findByUser(user);
-
-        return likes.stream()
+        return getLikedRoutes(userId).stream()
                 .map(like -> LikeRouteResponse.builder()
                         .likeId(like.getId())
                         .routeId(like.getRoute().getId())
