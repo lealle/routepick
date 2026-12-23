@@ -8,6 +8,7 @@ import com.example.project.review.dto.ReviewResponseDto;
 import com.example.project.review.repository.ReviewRepository;
 import com.example.project.route.domain.Route;
 import com.example.project.route.repository.RouteRepository;
+import com.example.project.route.service.RouteReadPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 리뷰 생성, 조회, 수정, 삭제를 처리하는 서비스.
@@ -35,7 +37,7 @@ public class ReviewService {
      * 리뷰 작성.
      *
      * 1) Principal에서 이메일을 꺼내 회원 조회
-     * 2) routeId로 Route 조회
+     * 2) routeId로 Route 조회. 읽을 수 없는 비공개 일정이면 거절
      * 3) Review 엔티티 생성 후 저장
      */
     @Transactional
@@ -47,6 +49,7 @@ public class ReviewService {
         // 일정(Route) 조회
         Route route = routeRepository.findById(dto.getRouteId())
                 .orElseThrow(() -> new IllegalArgumentException("일정 정보를 찾을 수 없습니다. routeId=" + dto.getRouteId()));
+        RouteReadPolicy.checkReadable(route, user.getId());
 
         // 리뷰 엔티티 생성
         Review review = new Review();
@@ -61,9 +64,17 @@ public class ReviewService {
     }
 
     /**
-     * 특정 일정 + 특정 일차 리뷰 조회
+     * 특정 일정 + 특정 일차 리뷰 조회. 읽을 수 없는 비공개 일정이면 리뷰를 조회하기 전에 거절한다.
+     *
+     * @param viewerId 로그인 사용자 ID, 비로그인이면 null
      */
-    public List<ReviewResponseDto> getReviews(Long routeId, int dayIndex) {
+    public List<ReviewResponseDto> getReviews(Long routeId, int dayIndex, Integer viewerId) {
+        Optional<Route> route = routeRepository.findById(routeId);
+        if (route.isEmpty()) {
+            return List.of();
+        }
+        RouteReadPolicy.checkReadable(route.get(), viewerId);
+
         return reviewRepository
                 .findByRoute_IdAndDayIndexOrderByCreatedAtAsc(routeId, dayIndex)
                 .stream()

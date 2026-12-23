@@ -6,11 +6,13 @@ on:
   pull_request:
     paths:
       - "Frontend/trip/**"
+      - "dev/check-preview.mjs"
       - ".github/workflows/frontend-ci.yml"
   push:
     branches: ["main", "personal/**"]
     paths:
       - "Frontend/trip/**"
+      - "dev/check-preview.mjs"
       - ".github/workflows/frontend-ci.yml"
 
 permissions:
@@ -36,6 +38,11 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: Frontend/trip/package-lock.json
+      - name: CI 경로 검사 (테스트가 읽는 파일이 빠졌는지)
+        working-directory: .
+        run: python3 -m unittest discover -s .github/scripts
+      - name: 미리보기 검사 스크립트 문법 (실행하지 않음)
+        run: node --check ../../dev/check-preview.mjs
       - name: 의존성 설치 (package-lock.json 그대로)
         run: npm ci --no-audit --no-fund
       - name: 테스트

@@ -1,7 +1,7 @@
 import math
 from modules.optimizer import RouteOptimizer
 from modules.clustering import DaySegmenter
-from modules.places_v1 import PlacesClient, place_summary
+from modules.places_v1 import PlacesClient, PlacesSearchError, log_search_failure, place_summary
 
 # Places 콘텐츠(이름·평점·주소 등)는 Google 정책상 요청 사이에 캐시하지 않는다.
 # https://developers.google.com/maps/documentation/places/web-service/policies
@@ -84,7 +84,8 @@ class CourseGenerator:
     def _search_places_by_regions(self, regions, limit=10, keyword_suffix="관광지"):
         """지역별 텍스트 검색 결과를 평점 정렬 전 후보로 모은다(최대 60개, 다 채우면 멈춤).
 
-        오류가 나면 그때까지 모은 후보만 돌려준다. 결과는 저장하지 않으므로 다음 요청은 다시 검색한다.
+        오류가 나면 그때까지 모은 후보만 돌려준다. 하나도 못 모았으면 결과 없음과 구분되게
+        PlacesSearchError 를 던진다. 결과는 저장하지 않으므로 다음 요청은 다시 검색한다.
         """
         pool = []
         if not self.places:
@@ -95,7 +96,7 @@ class CourseGenerator:
         for region in regions:
             query = f"{region} {keyword_suffix}"
             found = 0
-            print(f"   🔍 검색 진행: {query} (목표: {limit}개)")
+            print(f"   🔍 검색 진행 (목표: {limit}개)")
             # 중복·좌표 없음을 걸러 내므로 상한(60)까지 받되, limit 을 채우면 바로 멈춘다.
             pages = self.places.iter_text_search(query)
             try:
@@ -128,8 +129,9 @@ class CourseGenerator:
                     if found >= limit:
                         break
             except Exception as e:
-                # 예외 메시지에 요청 정보가 섞일 수 있어 타입만 남긴다.
-                print(f"   ⚠️ 검색 오류 ({region}): {type(e).__name__}")
+                log_search_failure(e)
+                if not found:
+                    raise PlacesSearchError() from None
             finally:
                 pages.close()
             print(f"      - {found}개 수집 (목표 {limit})")
