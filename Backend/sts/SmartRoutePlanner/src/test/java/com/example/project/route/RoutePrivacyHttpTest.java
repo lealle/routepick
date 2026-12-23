@@ -2,6 +2,7 @@ package com.example.project.route;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.security.SecureRandom;
@@ -23,6 +24,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,13 +48,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE, printOnlyOnFailure = false)
 class RoutePrivacyHttpTest {
 
-    record Member(int id, String email, String nickname, String token) { }
+    record Member(int id, String token) { }
 
     /** 뒤에 다른 내용이 이어지거나 중간에 끊긴 JSON을 거절합니다. */
     final ObjectMapper strictJson = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     @Autowired MockMvc mvc;
     @Autowired Hashids hashids;
+    @Autowired MemberLikeRouteRepository likes;
 
     Member author;
     Member other;
@@ -69,6 +72,59 @@ class RoutePrivacyHttpTest {
     void registerMembers() throws Exception {
         author = register("author");
         other = register("other");
+    }
+
+    // ---------------------------------------------------------------- 비공개 일정의 리뷰와 좋아요
+
+    @Test
+    void 비공개_일정의_리뷰와_좋아요는_다른_회원에게_본문_없는_403이고_저장되지_않는다() throws Exception {
+        long routeId = createRoute(author, "secret-title");
+        ok(send(writeReview(), author, review(routeId, "secret-review")));
+
+        assertDenied(send(readReviews(routeId), other, null), 403);
+        assertDenied(send(writeReview(), other, review(routeId, "intruder")), 403);
+        assertDenied(send(like(other, routeId), other, null), 403);
+        assertDenied(send(readReviews(routeId), null, null), 401);
+
+        assertThat(contents(routeId, author)).containsExactly("secret-review");
+        assertThat(likes.existsByUserIdAndRouteId(other.id(), routeId)).isFalse();
+    }
+
+    @Test
+    void 비공개_일정을_작성자는_그대로_쓴다() throws Exception {
+        long routeId = createRoute(author, "my-private");
+
+        ok(send(get("/api/route/" + hashids.encode(routeId)), author, null));
+        ok(send(writeReview(), author, review(routeId, "my-review")));
+        assertThat(send(like(author, routeId), author, null).getStatus()).isEqualTo(200);
+
+        assertThat(contents(routeId, author)).containsExactly("my-review");
+        assertLikedTitles(author, "my-private");
+    }
+
+    @Test
+    void 공개_일정은_다른_회원도_읽고_쓰며_다시_비공개로_바꾸면_막히고_제목이_빠진다() throws Exception {
+        long routeId = createRoute(author, "shared-title");
+        long alwaysPublic = createRoute(author, "always-public");
+        setPublic(routeId, true);
+        setPublic(alwaysPublic, true);
+
+        ok(send(get("/api/route/" + hashids.encode(routeId)), null, null));
+        ok(send(writeReview(), other, review(routeId, "from-other")));
+        for (long id : List.of(routeId, alwaysPublic)) {
+            assertThat(send(like(other, id), other, null).getStatus()).isEqualTo(200);
+        }
+        assertThat(contents(routeId, other)).containsExactly("from-other");
+        assertLikedTitles(other, "shared-title", "always-public");
+
+        setPublic(routeId, false);
+
+        assertDenied(send(readReviews(routeId), other, null), 403);
+        assertLikedTitles(other, "always-public");
+        assertThat(contents(routeId, author)).containsExactly("from-other");
+
+        setPublic(routeId, true);
+        assertLikedTitles(other, "shared-title", "always-public");
     }
 
     // ---------------------------------------------------------------- 내가 만든 일정 목록
@@ -94,10 +150,48 @@ class RoutePrivacyHttpTest {
 
     private Member register(String name) throws Exception {
         String email = name + "-" + UUID.randomUUID() + "@example.invalid";
-        String nickname = name + "-nick";
         JsonNode account = ok(send(post("/api/v1/auth/register"), null, Map.of("email", email,
-                "password", "synthetic-pass", "nickname", nickname, "age", 25, "gender", "F")));
-        return new Member(account.get("user_id").asInt(), email, nickname, account.get("access_token").asText());
+                "password", "synthetic-pass", "nickname", name + "-nick", "age", 25, "gender", "F")));
+        return new Member(account.get("user_id").asInt(), account.get("access_token").asText());
+    }
+
+    private static MockHttpServletRequestBuilder writeReview() {
+        return post("/api/review");
+    }
+
+    private static Map<String, Object> review(long routeId, String content) {
+        return Map.of("routeId", routeId, "dayIndex", 1, "content", content);
+    }
+
+    private MockHttpServletRequestBuilder readReviews(long routeId) {
+        return get("/api/review/" + hashids.encode(routeId) + "/1");
+    }
+
+    private MockHttpServletRequestBuilder like(Member member, long routeId) {
+        return post("/api/v1/users/" + member.id() + "/routes/" + hashids.encode(routeId) + "/likes");
+    }
+
+    private void setPublic(long routeId, boolean isPublic) throws Exception {
+        ok(send(patch("/api/route/" + hashids.encode(routeId) + "/visibility"), author, Map.of("isPublic", isPublic)));
+    }
+
+    private List<String> contents(long routeId, Member viewer) throws Exception {
+        return ok(send(readReviews(routeId), viewer, null)).findValuesAsText("content");
+    }
+
+    /** 좋아요 목록 두 곳이 모두 이 제목들만, 회원 정보 없이 보내는지 확인합니다. */
+    private void assertLikedTitles(Member member, String... titles) throws Exception {
+        for (String url : List.of("/api/user/likes", "/api/v1/users/" + member.id() + "/likes")) {
+            JsonNode body = ok(send(get(url), member, null));
+            assertThat(body.findValuesAsText("routeName")).as(url).containsExactlyInAnyOrder(titles);
+            assertThat(body).as(url).allSatisfy(item -> assertThat(item.fieldNames()).toIterable()
+                    .containsExactlyInAnyOrder("likeId", "routeId", "routeName", "likeDate"));
+        }
+    }
+
+    private static void assertDenied(MockHttpServletResponse response, int status) throws Exception {
+        assertThat(response.getStatus()).isEqualTo(status);
+        assertThat(response.getContentAsString()).isEmpty();
     }
 
     /** 장소가 두 개인 하루 일정을 만듭니다. 새 일정은 비공개입니다. */

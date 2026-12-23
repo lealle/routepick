@@ -2,6 +2,7 @@ package com.example.project.perf;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.security.Principal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,6 +27,7 @@ import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.member.service.MemberLikeRouteService;
+import com.example.project.member.service.TravelUserService;
 import com.example.project.place.domain.Place;
 import com.example.project.place.repository.PlaceRepository;
 import com.example.project.place.service.PlaceService;
@@ -48,7 +51,8 @@ import jakarta.persistence.EntityManagerFactory;
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.properties.hibernate.generate_statistics=true"
 })
-@Import({ JpaPerformanceConfig.class, RouteService.class, ReviewService.class, MemberLikeRouteService.class })
+@Import({ JpaPerformanceConfig.class, RouteService.class, ReviewService.class, MemberLikeRouteService.class,
+        TravelUserService.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class QueryCountTest {
 
@@ -64,10 +68,12 @@ class QueryCountTest {
     @Autowired RouteService routeService;
     @Autowired ReviewService reviewService;
     @Autowired MemberLikeRouteService likeService;
+    @Autowired TravelUserService userService;
     @Autowired TransactionTemplate tx;
     @Autowired EntityManagerFactory emf;
 
     @MockBean PlaceService placeService;
+    @MockBean PasswordEncoder passwordEncoder;
 
     Integer ownerId;
     Long firstRouteId;
@@ -218,6 +224,20 @@ class QueryCountTest {
                 .allSatisfy(dto -> assertThat(dto.getRouteName()).startsWith("route"));
         assertThat(queries).isLessThanOrEqualTo(3);
     }
+
+    /** 두 주소 모두 이메일로 회원을 먼저 찾습니다. */
+    @Test
+    void 내_정보_아래의_두_목록도_항목_수와_관계없이_쿼리_수가_일정하다() {
+        Principal owner = () -> "owner@test.local";
+        long routes = countQueries(() -> userService.getMyCreatedRoutes(owner));
+        long likes = countQueries(() -> userService.getMyLikedRoutes(owner));
+        System.out.println("[R5] getMyCreatedRoutes queries=" + routes + " getMyLikedRoutes queries=" + likes);
+        assertThat(userService.getMyCreatedRoutes(owner)).hasSize(ROUTES);
+        assertThat(userService.getMyLikedRoutes(owner)).hasSize(ROUTES);
+        assertThat(routes).isLessThanOrEqualTo(3);
+        assertThat(likes).isLessThanOrEqualTo(2);
+    }
+
     /**
      * 상세 조회에 공개 여부 확인이 들어가도 쿼리가 늘지 않는지 봅니다.
      * 수정 전(공개 확인 없음) 같은 조건에서 5회였습니다. 작성자 ID 는 지연 로딩 프록시에서 읽어 추가 조회가 없습니다.
