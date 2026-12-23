@@ -22,6 +22,47 @@ test('signup does not log submitted credentials or issued tokens', async () => {
   assert.equal(JSON.stringify(events).includes('sentinel-'), false, 'credential data logged');
 });
 
+test('signup starts a session from the registration response', async () => {
+  const auth = readFileSync(new URL('../src/pages/Login/AuthContext.jsx', import.meta.url), 'utf8');
+  const form = readFileSync(new URL('../src/pages/SignUp/SignupComponent.jsx', import.meta.url), 'utf8');
+  const values = new Map(), calls = [];
+  const ctx = vm.createContext({
+    isFormValid: true, formData: {}, alert() {},
+    localStorage: { setItem: (key, value) => values.set(key, value) },
+    setUser: user => { ctx.member = user.memberId; },
+    setIsLoggedIn: active => { ctx.active = active; },
+    navigate: path => { ctx.next = path; },
+    fetch: async url => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ access_token: 'fixture', refresh_token: 'fixture-refresh', user_id: 17 }) };
+    },
+  });
+  vm.runInContext(auth.slice(auth.indexOf('const login ='), auth.indexOf('const logout =')), ctx);
+  const start = form.indexOf('const handleSignup =');
+  await vm.runInContext(form.slice(start, form.indexOf('\n  };', start)) + '\n}; handleSignup({preventDefault(){}})', ctx);
+  assert.equal(ctx.next, '/', 'expected home after signup');
+  assert.deepEqual(calls, ['/sts/api/v1/auth/register']);
+  assert.equal(ctx.active, true);
+  assert.equal(ctx.member, 17);
+  assert.equal(JSON.parse(values.get('user')).memberId, 17);
+  assert.equal(values.get('access_token'), 'fixture');
+  assert.equal(values.get('refresh_token'), 'fixture-refresh');
+  values.clear();
+  ctx.next = null;
+  ctx.active = false;
+  ctx.fetch = async () => ({ ok: true, json: async () => ({ access_token: 'fixture' }) });
+  await vm.runInContext('handleSignup({preventDefault(){}})', ctx);
+  assert.equal(ctx.next, '/login');
+  assert.equal(ctx.active, false);
+  assert.equal(values.size, 0);
+  ctx.next = null;
+  ctx.fetch = async () => ({ ok: false, json: async () => ({ message: '가입 불가' }) });
+  await vm.runInContext('handleSignup({preventDefault(){}})', ctx);
+  assert.equal(ctx.next, null);
+  assert.equal(ctx.active, false);
+  assert.equal(values.size, 0);
+});
+
 test('login saves the returned user and does not log failed request data', async () => {
   const source = readFileSync(new URL('../src/pages/Login/AuthContext.jsx', import.meta.url), 'utf8');
   const events = [];

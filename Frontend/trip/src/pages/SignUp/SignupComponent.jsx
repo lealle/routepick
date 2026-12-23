@@ -1,9 +1,7 @@
-import React, { useState } from "react";
-import { Link, useNavigate} from "react-router-dom"; // useNavigate 추가
-// 경로 재수정: ../components/common/Header로 수정
-// CSS 경로 재수정
-import '../../resources/css/SignupPage.css'; 
-import axios from "axios";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../Login/AuthContext";
+import '../../resources/css/SignupPage.css';
 
 
 // 비밀번호 표시/숨김 아이콘 (Login.jsx에서 재사용)
@@ -18,6 +16,7 @@ const EyeOffIcon = (props) => (
 const SignupComponent = () => {
 
   const navigate = useNavigate();
+  const { startSession } = useAuth();
 
   const [formData, setFormData] = useState({
     email: '',
@@ -38,15 +37,7 @@ const SignupComponent = () => {
     const { id, value } = e.target;
     setFormData(prev => ({ ...prev, [id]: value }));
 
-    let newPassword = formData.password;
-    let newConfirmPassword = formData.confirmPassword;
-
-    if (id === 'password') { // 비밀번호 8개 이상일 때 가능 
-        newPassword = value;
-        setIsPasswordValid(value.length >= 8); // 비밀번호 길이 검사
-    } else if (id === 'confirmPassword') {
-        newConfirmPassword = value;
-    }
+    if (id === 'password') setIsPasswordValid(value.length >= 8);
 
     // 비밀번호 일치 검사 (현재 입력된 값과 다른 쪽 값 비교)
     if (id === 'password' || id === 'confirmPassword') {
@@ -90,8 +81,16 @@ const SignupComponent = () => {
         });
 
         if (response.ok) {
-            alert("회원가입이 완료되었습니다!");
-            navigate('/login'); // 4. 로그인 페이지로 이동
+            try {
+                if (startSession(await response.json())) {
+                    navigate('/', { replace: true });
+                    return;
+                }
+            } catch {
+                // 가입은 성공했지만 응답을 읽거나 세션을 저장하지 못한 경우
+            }
+            alert("가입은 완료됐어요. 자동 로그인에 실패해 직접 로그인해주세요.");
+            navigate('/login', { replace: true });
         } else {
             // 서버에서 에러 응답이 온 경우
             const errorData = await response.json(); // 백엔드 에러 메시지 확인
