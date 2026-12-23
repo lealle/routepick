@@ -83,7 +83,9 @@ class PlaceRecommender:
                 lng = place.get('lng')
                 if lat is None or lng is None: continue
 
-                query = f"{place['name']} 근처 맛집"
+                name = place.get('name')
+                # 이름이 없어도 위치는 알고 있으므로 좌표만으로 찾는다.
+                query = f"{name} 근처 맛집" if name and name.strip() else "맛집"
                 pages = self.gmaps.iter_text_search(
                     query, limit=PlacesClient.PAGE_SIZE, fields=DINING_FIELDS,
                     included_type="restaurant", location=(lat, lng), radius=NEARBY_RADIUS_M)
