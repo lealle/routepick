@@ -75,11 +75,16 @@ class FakePlaces:
 
 
 @contextlib.contextmanager
-def server(reply=normal):
-    """Fresh `server` module over fake Places and no Gemini key. Yields (app, fake places, output)."""
+def server(reply=normal, gemini_key=None):
+    """Fresh `server` module over fake Places. Yields (app, fake places, output).
+
+    There is no Gemini key by default. A test passing one must replace GenerativeModel itself.
+    """
     env = {k: v for k, v in os.environ.items()
            if k not in ("GEMINI_API_KEY", "AI_ALLOW_NO_KEY", "CORS_ALLOWED_ORIGINS")}
     env.update(INTERNAL_API_KEY=INTERNAL_KEY, GOOGLE_MAPS_API_KEY=FAKE_KEY)
+    if gemini_key:
+        env["GEMINI_API_KEY"] = gemini_key
     places, output = FakePlaces(reply), io.StringIO()
     handler = logging.StreamHandler(output)
     previous = sys.modules.pop("server", None)

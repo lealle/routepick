@@ -206,7 +206,6 @@ class GenerateCandidateTest(unittest.TestCase):
 
     def test_same_region_twice_in_one_request_searches_once(self):
         gen = _quiet(CourseGeneratorV2, None, FAKE_KEY)[0]
-        gen.processor = mock.Mock()
         gen.recommender.gmaps = None  # 식사 검색은 이 테스트 범위 밖
         http = _FakeHttp(_page(range(0, 20)))
         with mock.patch("urllib.request.urlopen", http):
@@ -326,7 +325,6 @@ class ServerWithoutSerpApiTest(unittest.TestCase):
     def test_generate_returns_places(self):
         http = _FakeHttp(_page(range(0, 20), "t1"))
         request = self.server.TripRequest(destination="서울", days=1, tags=[])
-        self.server.generator.processor = mock.Mock()
         with mock.patch("urllib.request.urlopen", http):
             result, logs = _quiet(self.server.generate_course, request)
         days = result["optimized_places"]

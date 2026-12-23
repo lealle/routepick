@@ -129,7 +129,6 @@ def _build_generator(places):
 
     gen.optimizer = mock.Mock()
     gen.optimizer.optimize = mock.Mock(side_effect=optimize)
-    gen.processor = mock.Mock()  # Gemini 호출 없음, duration_min 유지
     return gen
 
 

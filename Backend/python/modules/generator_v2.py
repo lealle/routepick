@@ -2,7 +2,6 @@ import math
 from geopy.distance import geodesic
 from modules.generator import CourseGenerator
 from modules.recommender import PlaceRecommender
-from modules.enricher import PlaceProcessor
 from modules.places_v1 import log_search_failure, photo_credit
 from geopy.distance import geodesic
 # [수정 1] 새로 만든 optimizer_v2에서 클래스 가져오기 (이름이 RouteOptimizer라고 가정)
@@ -13,7 +12,6 @@ from modules.clustering import DaySegmenter
 class CourseGeneratorV2(CourseGenerator):
     def __init__(self, gemini_key, google_maps_key=None):
         super().__init__(gemini_key, google_maps_key)
-        self.processor = PlaceProcessor(gemini_key)
         self.recommender = PlaceRecommender(google_maps_key)
         self.optimizer = RouteOptimizer()
         self.segmenter = DaySegmenter()
@@ -89,25 +87,6 @@ class CourseGeneratorV2(CourseGenerator):
         # 3. 동선 최적화
         print("🔄 [V2] 전체 동선 최적화 수행...")
         optimized_itinerary = self.optimizer.optimize(all_places)
-
-        # ---------------------------------------------------------
-        # AI 분석 (Batch)
-        # ---------------------------------------------------------
-        print("🤖 [AI] 전체 장소 체류시간/메타데이터 분석 중 (Batch Call)...")
-        
-        all_target_places = []
-        for day_key in optimized_itinerary.keys():
-            day_data = optimized_itinerary[day_key]
-            if isinstance(day_data, dict):
-                p_list = day_data.get('places', [])
-                all_target_places.extend(p_list)
-            else:
-                all_target_places.extend(day_data)
-        
-        if all_target_places:
-            self.processor.process(all_target_places)
-        
-        # ---------------------------------------------------------
 
         # 4. 날짜별 식당 추가. n번째 목록은 항상 n일차다.
         # 장소가 없는 날도 빈 목록으로 남겨, 뒤쪽 지역의 일정이 앞 날짜로 당겨지지 않게 한다.
