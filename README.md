@@ -58,15 +58,29 @@ docker compose --env-file NUL ps
 
 ## 모듈별 직접 실행
 
-설정 파일(DB 접속 정보, JWT 키, 외부 API 키)은 저장소에 넣지 않았습니다. 각자 환경 변수나 로컬 설정 파일로 넣어 주세요.
+처음이라면 [Docker 없이 켜기](docs/LOCAL-PAIR.md#docker-없이-켜기)를 따라 하세요. JDK 17, Node.js와 파일 H2만으로 가입과 직접 일정 만들기를 쓸 수 있고, 필요한 설정이 명령에 들어 있습니다.
+
+설정 파일(DB 접속 정보, JWT 키, 외부 API 키)은 저장소에 넣지 않았습니다. 각자 환경 변수나 로컬 설정 파일로 넣어 주세요. **아래 명령은 설정을 넣은 뒤에만 동작합니다.**
 필요한 키 목록(값 없음): `Backend/sts/SmartRoutePlanner/.env.example`, `Backend/python/.env.example`, `Frontend/trip/.env.example`.
 
+Spring에는 다음 설정이 필요합니다. 로그인, 일정 주소, Google 설정은 코드에 기본값이 없어 하나라도 빠지면 서버가 켜지지 않습니다.
+
+| 설정 | 환경 변수 |
+| --- | --- |
+| DB | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, 필요하면 `SPRING_DATASOURCE_PASSWORD` |
+| 로그인 서명 키(Base64, 원본 32바이트 이상) | `APPLICATION_SECURITY_JWT_SECRETKEY` |
+| 로그인 유지 시간(밀리초) | `APPLICATION_SECURITY_JWT_EXPIRATION`, `APPLICATION_SECURITY_JWT_REFRESHTOKEN_EXPIRATION` |
+| 일정 주소 변환. 화면의 `VITE_SALT`와 같은 값, 길이는 8 | `HASHIDS_SALT`, `HASHIDS_MINLENGTH` |
+| Google 서버 키. 외부 호출을 쓰지 않으면 `offline` 같은 표시값 | `GOOGLE_MAPS_APIKEY`, `GOOGLE_PLACES_APIKEY` |
+
+AI 서버의 `INTERNAL_API_KEY`와 Spring의 `APP_AIGENERATION_INTERNALAPIKEY`에는 **같은 임의 값**을 넣습니다. 외부에서 발급받는 키가 아니라 두 서버가 서로 확인하는 값입니다. AI 서버에 값이 없으면 모든 요청을 503으로, Spring이 보낸 값이 없거나 다르면 401로 거절합니다. 직접 일정 만들기와 저장에는 AI 서버가 필요 없습니다.
+
 ```bash
-# Backend
+# Backend (H2를 쓰면 ./gradlew -PdockerH2 bootRun)
 cd Backend/sts/SmartRoutePlanner
 ./gradlew bootRun
 
-# AI 서버
+# AI 서버 (INTERNAL_API_KEY 필요)
 cd Backend/python
 python -m pip install -r requirements.txt
 uvicorn server:app --reload
@@ -77,7 +91,7 @@ npm install
 npm run dev
 ```
 
-CORS 허용 출처는 `app.cors.allowed-origins`(쉼표 구분)로 바꿀 수 있고, 지정하지 않으면 `http://localhost:5173`, `http://localhost:3000`을 허용합니다.
+CORS 허용 출처는 `app.cors.allowed-origins`(쉼표 구분)로 바꿀 수 있고, 지정하지 않으면 `http://localhost:5173`, `http://localhost:3000`을 허용합니다. 값을 지정하면 기본 주소에 더하지 않고 전체를 대신합니다.
 
 ## 더 보기
 
