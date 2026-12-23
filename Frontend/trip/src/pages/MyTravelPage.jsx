@@ -1,91 +1,187 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
-import { Routes, Route } from 'react-router-dom';
-// 경로 오류 수정
 import '../resources/css/MyTravelPage.css';
 import { useAuth } from './Login/AuthContext';
+import api from './Login/axiosConfig';
+import { authMessage } from '../lib/authSession.js';
 
-// 하위 View 컴포넌트는 주석 처리 유지 (실제 개발 시 활성화)
+const EMPTY = { currentPassword: '', newPassword: '', confirmationPassword: '' };
+const FIELDS = [
+  ['currentPassword', '현재 비밀번호', 'current-password'],
+  ['newPassword', '새 비밀번호 (8자 이상)', 'new-password'],
+  ['confirmationPassword', '새 비밀번호 확인', 'new-password'],
+];
+
+/** 서버(ChangePasswordRequest)와 같은 규칙으로 보내기 전에 확인합니다. 문제가 없으면 null. */
+function passwordProblem({ newPassword, confirmationPassword }) {
+  if (newPassword.length < 8) return '새 비밀번호는 8자 이상이어야 합니다.';
+  if (new TextEncoder().encode(newPassword).length > 72) return '새 비밀번호가 너무 깁니다. 영문은 72자, 한글은 24자까지 쓸 수 있습니다.';
+  if (newPassword !== confirmationPassword) return '새 비밀번호와 확인이 서로 다릅니다.';
+  return null;
+}
+
+function passwordError(error) {
+  if (error.response?.data?.message === 'Wrong password') return '현재 비밀번호가 틀렸습니다.';
+  return authMessage(error) ?? (error.response
+    ? '비밀번호를 바꾸지 못했습니다. 잠시 뒤 다시 시도해주세요.'
+    : '서버의 답을 받지 못했습니다. 비밀번호가 이미 바뀌었을 수도 있으니, 새 비밀번호로 로그인되는지 확인해주세요.');
+}
 
 function MyTravelPage() {
-  const { logout } = useAuth();
-  // 사용자 정보는 실제로는 API 호출 등을 통해 가져와야 합니다.
-  const userData = {
-    nickname: "안녕 나는 여행자라네 <= 닉네임",
-    statusMessage: "AI 여행 옵션을 짜는 중, 나랑 여행 갈 사람 🙋‍♂️🙋‍♂️",
-    hashtags: ["# 🧍 혼자 여행하기 좋아요", "# 😄 힐링하기 좋은", "# 🤸 액티비티", "# 🍽️ 맛집 탐방"],
-    savedPlansCount: 3,
-    likesCount: 7,
-    historyCount: 5,
-    lastVisitedRegion: "제주",
-    travelStyle: "☕ 카페 투어"
+  const { login, logout } = useAuth();
+  const [me, setMe] = useState(null);
+  const [routeCount, setRouteCount] = useState(0);
+  const [loadError, setLoadError] = useState(null);
+  const [panel, setPanel] = useState(null); // 펼친 메뉴: 'password' | 'leave' | null
+  const [passwords, setPasswords] = useState(EMPTY);
+  const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null); // { text, needLogin }
+  const [isSending, setIsSending] = useState(false);
+  const sending = useRef(false); // 버튼이 다시 그려지기 전의 두 번째 누름도 막는다
+
+  const load = async () => {
+    setLoadError(null);
+    try {
+      const [info, routes] = await Promise.all([api.get('/sts/api/user/me'), api.get('/sts/api/user/routes')]);
+      setMe(info.data);
+      setRouteCount(routes.data.length);
+    } catch (reason) {
+      setLoadError(authMessage(reason) ?? '내 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해주세요.');
+    }
   };
+  useEffect(() => { load(); }, []);
+
+  const toggle = (name) => {
+    setPanel(panel === name ? null : name);
+    setPasswords(EMPTY);
+    setAgreed(false);
+    setError(null);
+    setNotice(null);
+  };
+
+  const sendOnce = async (send) => {
+    if (sending.current) return;
+    sending.current = true;
+    setIsSending(true);
+    setError(null);
+    try {
+      await send();
+    } finally {
+      sending.current = false;
+      setIsSending(false);
+    }
+  };
+
+  const changePassword = (event) => {
+    event.preventDefault();
+    const problem = passwordProblem(passwords);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    sendOnce(async () => {
+      try {
+        await api.post('/sts/api/user/change-password', passwords);
+      } catch (reason) {
+        setError(passwordError(reason));
+        return;
+      }
+      // 서버는 비밀번호를 바꾸면 이 기기를 포함한 모든 로그인을 끝낸다.
+      const signedIn = await login(me.email, passwords.newPassword);
+      setPanel(null);
+      setPasswords(EMPTY);
+      setNotice(signedIn
+        ? { text: '비밀번호를 바꿨습니다. 다른 기기에서는 다시 로그인해야 합니다.' }
+        : { text: '비밀번호는 바뀌었습니다. 새 비밀번호로 다시 로그인해주세요.', needLogin: true });
+    });
+  };
+
+  const leave = () => sendOnce(async () => {
+    try {
+      await api.post('/sts/api/user/delete');
+    } catch (reason) {
+      setError(authMessage(reason) ?? '탈퇴하지 못했습니다. 잠시 뒤 다시 시도해주세요.');
+      return;
+    }
+    await logout();
+  });
 
   return (
     <>
       <Header />
-      {/* 중앙 정렬 컨테이너 적용 */}
       <div className="main-content-wrapper mytravel-page">
         <div className="page-centered-container" style={{ padding: '20px 0' }}>
-          {/* <div className="mytravel-header"> (헤더 영역은 주석 처리 또는 제거) */}
-
           <div className="mytravel-content-area">
-
-            {/* 1. 프로필 카드 및 탭 메뉴 영역 */}
             <div className="profile-section">
-
-              {/* 프로필 카드 */}
-              <div className="profile-card">
-                <div className="profile-info">
-                  <p className="nickname">{userData.nickname}</p>
-                  <p className="status-message">"{userData.statusMessage}"</p>
-                  <div className="hashtags">
-                    {userData.hashtags.map((tag, index) => (
-                      <span key={index} className="hashtag">{tag}</span>
-                    ))}
-                  </div>
+              {me && (
+                <>
+                  <p className="nickname">{me.nickname}</p>
+                  <p className="profile-email">{me.email}</p>
+                  <p className="profile-routes">
+                    저장한 일정 <strong>{routeCount}개</strong> · <Link to="/history">나의 여행지에서 보기</Link>
+                  </p>
+                </>
+              )}
+              {loadError && (
+                <div role="alert">
+                  <p>{loadError}</p>
+                  <button type="button" onClick={load}>다시 시도</button>
                 </div>
-              </div>
-
-              {/* 탭 메뉴 (AT, 저장, 히스토리) */}
-              <div className="tab-menu">
-                <div className="tab-item">
-                  <span role="img" aria-label="AT">✈️ 나의 계획</span>
-                  <span className="count">{userData.savedPlansCount}개</span>
-                </div>
-                <div className="tab-item">
-                  <span role="img" aria-label="저장">❤️ 관심 목록</span>
-                  <span className="count">{userData.likesCount}</span>
-                </div>
-                <div className="tab-item">
-                  <span role="img" aria-label="히스토리">📅 히스토리</span>
-                  <span className="count">{userData.historyCount}지역</span>
-                </div>
-              </div>
+              )}
+              {!me && !loadError && <p role="status">내 정보를 불러오는 중입니다...</p>}
             </div>
 
-            {/* 2. 나의 여행 / 활동 요약 */}
-            <div className="summary-section">
-              <h2 className="section-title">나의 여행 / 활동 요약</h2>
-              <ul className="summary-list">
-                <li>내가 가장 많이 간 지역: {userData.lastVisitedRegion}</li>
-                <li>내가 가장 많이 선택한 선호 스타일: {userData.travelStyle}</li>
-                {/* 추가 요약 내용 */}
-              </ul>
-            </div>
-
-            {/* 3. 계정 관리 */}
             <div className="account-section">
               <h2 className="section-title">계정 관리</h2>
+              {notice && (
+                <p className="account-notice" role="status">
+                  {notice.text} {notice.needLogin && <Link to="/login?next=%2Fmytravel">로그인하기</Link>}
+                </p>
+              )}
               <ul className="account-list">
                 <li><button type="button" onClick={() => logout()}>로그아웃</button></li>
-                {/* 추가 계정 관리 메뉴 */}
+                {me && (
+                  <li>
+                    <button type="button" aria-expanded={panel === 'password'} disabled={isSending} onClick={() => toggle('password')}>비밀번호 변경</button>
+                    {panel === 'password' && (
+                      <form className="account-panel" onSubmit={changePassword}>
+                        {FIELDS.map(([id, label, autoComplete]) => (
+                          <label key={id} htmlFor={id}>
+                            {label}
+                            <input id={id} type="password" autoComplete={autoComplete} required value={passwords[id]}
+                              onChange={(e) => setPasswords((prev) => ({ ...prev, [id]: e.target.value }))} />
+                          </label>
+                        ))}
+                        {error && <p className="account-error" role="alert">{error}</p>}
+                        <button type="submit" disabled={isSending}>{isSending ? '바꾸는 중...' : '바꾸기'}</button>
+                      </form>
+                    )}
+                  </li>
+                )}
+                {me && (
+                  <li>
+                    <button type="button" aria-expanded={panel === 'leave'} disabled={isSending} onClick={() => toggle('leave')}>회원 탈퇴</button>
+                    {panel === 'leave' && (
+                      <div className="account-panel">
+                        <p>
+                          탈퇴하면 로그인할 수 없고, 같은 이메일로 다시 가입할 수 없습니다.
+                          저장한 일정은 지워지지 않으며, 공개한 일정은 다른 사람에게 계속 보입니다.
+                          지우고 싶은 일정은 먼저 <Link to="/history">나의 여행지</Link>에서 삭제해주세요.
+                        </p>
+                        <label>
+                          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> 위 내용을 확인했습니다.
+                        </label>
+                        {error && <p className="account-error" role="alert">{error}</p>}
+                        <button type="button" className="danger" disabled={!agreed || isSending} onClick={leave}>탈퇴하기</button>
+                      </div>
+                    )}
+                  </li>
+                )}
               </ul>
             </div>
-            {/* Nested Route 영역은 유지하거나 필요에 따라 제거/조정 */}
-            {/* <Routes> ... </Routes> */}
-
-            {/* <p className="mytravel-placeholder"> ... </p> */}
           </div>
         </div>
         <Footer />

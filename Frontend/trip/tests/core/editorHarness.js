@@ -124,7 +124,7 @@ export async function createStage({ params, state = null, api = {}, user = { mem
       useLocation: () => location, useParams: () => params, useNavigate: () => navigate,
     },
     axios: { default: { create: () => client } },
-    axiosConfig: { default: { post: send('place', log.place) } }, // 예제 장소 등록에 쓰는 인증된 공용 클라이언트
+    axiosConfig: { default: { get: send('get'), post: send('place', log.place) } }, // 예제 장소 등록과 마이페이지가 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
     AuthContext: { useAuth: () => ({ user, ...session }) },
   };

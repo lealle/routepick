@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react';
 import { useAuth } from './AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
+import { returnPath, withReturn } from '../../lib/loginReturn.js';
 
 import Header from "../../components/common/Header.jsx";
 import Footer from "../../components/common/Footer.jsx";
@@ -10,6 +11,7 @@ import LoginComponent from "./LoginComponent.jsx";
 const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const next = returnPath(window.location?.search); // 로그인하기 전에 보던 화면. 없으면 홈
   const [error, setError] = useState('');
   const [isSending, setIsSending] = useState(false);
   const sending = useRef(false); // 버튼이 다시 그려지기 전의 두 번째 누름도 막는다
@@ -27,7 +29,7 @@ const LoginPage = () => {
     setIsSending(false);
 
     if (success) {
-      navigate('/'); // 로그인 성공 시 메인으로 이동
+      navigate(next, { replace: true }); // 뒤로 가기로 로그인 화면이 다시 나오지 않게 한다
     } else {
       setError(rejected
         ? "이메일 또는 비밀번호가 틀렸습니다."
@@ -38,7 +40,7 @@ const LoginPage = () => {
   return (
     <>
       <Header />
-      <LoginComponent onLogin={handleLogin} error={error} isSending={isSending} />
+      <LoginComponent onLogin={handleLogin} error={error} isSending={isSending} signupPath={withReturn('/signup', next)} />
       <Footer />
     </>
   );

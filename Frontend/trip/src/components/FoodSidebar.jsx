@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import "./FoodSidebar.css";
 import GoogleCredit from "./GoogleCredit";
 import { photoCreditOf } from "../lib/placePhoto.js";
+
+const SEARCH_DELAY_MS = 500; // 막대를 멈춘 뒤 검색하기까지. 반경이 바뀔 때마다 유료 주변 검색을 한 번 부른다
 
 const FoodSidebar = ({
   basePlace,
@@ -11,6 +13,14 @@ const FoodSidebar = ({
   onRadiusChange,
   onAddRestaurant,
 }) => {
+  const [picked, setPicked] = useState(radius); // 막대가 가리키는 값. radius는 검색에 쓰는 값
+
+  useEffect(() => {
+    if (picked === radius) return undefined;
+    const timer = setTimeout(() => onRadiusChange(picked), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [picked, radius, onRadiusChange]);
+
   if (!basePlace) return null;
 
   return (
@@ -32,15 +42,15 @@ const FoodSidebar = ({
       {/* 반경 */}
       <div className="food-radius-box">
         <label>
-          검색 반경: <strong>{radius}m</strong>
+          검색 반경: <strong>{picked}m</strong>
         </label>
         <input
           type="range"
           min={300}
           max={2000}
           step={100}
-          value={radius}
-          onChange={(e) => onRadiusChange(Number(e.target.value))}
+          value={picked}
+          onChange={(e) => setPicked(Number(e.target.value))}
         />
       </div>
 
