@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -18,7 +19,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
 import com.example.project.member.domain.TravelUser;
+import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
+import com.example.project.review.repository.ReviewRepository;
 import com.example.project.route.domain.Route;
 import com.example.project.route.dto.RouteCreateRequestDto;
 import com.example.project.route.repository.RoutePlaceRepository;
@@ -30,6 +33,8 @@ class RouteServiceOwnerTest {
     @Mock private RouteRepository routeRepository;
     @Mock private RoutePlaceRepository routePlaceRepository;
     @Mock private TravelUserRepository travelUserRepository;
+    @Mock private ReviewRepository reviewRepository;
+    @Mock private MemberLikeRouteRepository likeRepository;
 
     @InjectMocks private RouteService routeService;
 
@@ -47,6 +52,7 @@ class RouteServiceOwnerTest {
                 .isInstanceOf(AccessDeniedException.class);
         verify(routeRepository, never()).deleteById(any());
         verify(routePlaceRepository, never()).deleteByRouteId(any());
+        verifyNoInteractions(reviewRepository, likeRepository);
     }
 
     @Test

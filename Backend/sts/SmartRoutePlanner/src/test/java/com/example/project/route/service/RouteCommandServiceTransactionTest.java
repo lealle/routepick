@@ -25,9 +25,11 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.project.member.domain.TravelUser;
+import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
 import com.example.project.place.service.PlaceResolver;
+import com.example.project.review.repository.ReviewRepository;
 import com.example.project.route.domain.Route;
 import com.example.project.route.dto.RouteCreateRequestDto;
 import com.example.project.route.repository.RoutePlaceRepository;
@@ -59,7 +61,7 @@ class RouteCommandServiceTransactionTest {
         @Bean TravelUserRepository travelUserRepository() { return mock(TravelUserRepository.class); }
         @Bean PlaceResolver placeResolver() { return mock(PlaceResolver.class); }
         @Bean RouteService routeService(RouteRepository r, RoutePlaceRepository rp, TravelUserRepository u) {
-            return new RouteService(r, rp, u);
+            return new RouteService(r, rp, u, mock(ReviewRepository.class), mock(MemberLikeRouteRepository.class));
         }
         @Bean RouteCommandService routeCommandService(RouteService s, PlaceResolver p) {
             return new RouteCommandService(s, p);

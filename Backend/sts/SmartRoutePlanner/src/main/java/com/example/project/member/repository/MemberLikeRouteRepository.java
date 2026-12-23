@@ -4,6 +4,9 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.example.project.member.domain.MemberLikeRoute;
@@ -19,4 +22,9 @@ public interface MemberLikeRouteRepository extends JpaRepository<MemberLikeRoute
     boolean existsByUserIdAndRouteId(Integer userId, Long routeId);
 
     void deleteByUserIdAndRouteId(Integer userId, Long routeId);
+
+    /** 일정 삭제 시 그 일정의 좋아요를 쿼리 한 번으로 모두 지웁니다. */
+    @Modifying
+    @Query("DELETE FROM MemberLikeRoute l WHERE l.route.id = :routeId")
+    void deleteAllByRouteId(@Param("routeId") Long routeId);
 }
