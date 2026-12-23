@@ -18,8 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.global.exception.RouteSaveKeyReusedException;
 import com.example.project.member.domain.TravelUser;
+import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
+import com.example.project.review.repository.ReviewRepository;
 import com.example.project.route.domain.Route;
 import com.example.project.route.domain.RoutePlace;
 import com.example.project.route.dto.PlaceSummaryDto;
@@ -45,6 +47,8 @@ public class RouteService {
     private final RouteRepository routeRepository;
     private final RoutePlaceRepository routePlaceRepository;
     private final TravelUserRepository travelUserRepository;
+    private final ReviewRepository reviewRepository;
+    private final MemberLikeRouteRepository likeRepository;
 
     /**
      * 일정 생성 (DB 저장만)
@@ -260,7 +264,7 @@ public class RouteService {
     }
 
     /**
-     * 일정 삭제
+     * 일정 삭제. 다른 회원이 남긴 리뷰와 좋아요도 함께 지웁니다. 하나라도 실패하면 모두 되돌립니다.
      */
     @Transactional
     public void deleteRoute(Long routeId, Integer loginUserId) {
@@ -268,6 +272,8 @@ public class RouteService {
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
         checkOwner(route, loginUserId);
 
+        likeRepository.deleteAllByRouteId(routeId);
+        reviewRepository.deleteAllByRouteId(routeId);
         routePlaceRepository.deleteByRouteId(routeId);
         routeRepository.deleteById(routeId);
     }

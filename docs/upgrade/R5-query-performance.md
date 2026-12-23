@@ -46,7 +46,7 @@
   - 목록 API의 쿼리 수 상한 + 응답 내용 확인. 상한은 위 "지금" 숫자와 같거나 조금 큽니다
   - 대표 장소가 저장 순서와 관계없이 1일차 첫 장소, 장소 없는 일정은 "장소 없음"
   - 일정 없는 회원은 빈 목록, 쿼리 1번
-- `RoutePrivacyHttpTest` (4, 보안 필터 + H2): 비공개 일정의 리뷰·좋아요 권한, 두 좋아요 목록과 내가 만든 일정의 응답 필드
+- `RoutePrivacyHttpTest` (5, 보안 필터 + H2): 비공개 일정의 리뷰·좋아요 권한, 두 좋아요 목록과 내가 만든 일정의 응답 필드, 리뷰·좋아요가 있는 일정 삭제
 - `JpaPerformanceConfigTest` (2): 기본값, 설정 파일 값 우선
 
 실행: `cd Backend/sts/SmartRoutePlanner && ./gradlew test --tests '*QueryCountTest'`

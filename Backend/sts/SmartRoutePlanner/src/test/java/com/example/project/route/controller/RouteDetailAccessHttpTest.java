@@ -35,7 +35,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.util.ReflectionUtils;
 
 import com.example.project.member.domain.TravelUser;
+import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
+import com.example.project.review.repository.ReviewRepository;
 import com.example.project.route.domain.Route;
 import com.example.project.route.repository.RoutePlaceRepository;
 import com.example.project.route.repository.RouteRepository;
@@ -76,6 +78,8 @@ class RouteDetailAccessHttpTest {
     @MockBean RouteRepository routeRepository;
     @MockBean RoutePlaceRepository routePlaceRepository;
     @MockBean TravelUserRepository travelUserRepository;
+    @MockBean ReviewRepository reviewRepository;
+    @MockBean MemberLikeRouteRepository likeRepository;
     @MockBean RouteCommandService routeCommandService;
 
     // 보안 설정이 요구하는 협력 객체 (토큰 헤더를 보내지 않으므로 호출되지 않음)

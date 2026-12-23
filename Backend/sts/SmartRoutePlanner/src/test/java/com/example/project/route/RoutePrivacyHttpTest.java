@@ -1,6 +1,7 @@
 package com.example.project.route;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -125,6 +126,24 @@ class RoutePrivacyHttpTest {
 
         setPublic(routeId, true);
         assertLikedTitles(other, "shared-title", "always-public");
+    }
+
+    @Test
+    void 다른_회원의_리뷰와_좋아요가_있어도_작성자만_일정을_지운다() throws Exception {
+        long routeId = createRoute(author, "to-delete");
+        setPublic(routeId, true);
+        ok(send(writeReview(), other, review(routeId, "from-other")));
+        assertThat(send(like(other, routeId), other, null).getStatus()).isEqualTo(200);
+        String url = "/api/route/" + hashids.encode(routeId);
+
+        assertThat(send(delete(url), other, null).getStatus()).isEqualTo(400); // 기존 거절 응답
+        assertThat(contents(routeId, other)).containsExactly("from-other");
+
+        assertThat(send(delete(url), author, null).getStatus()).isEqualTo(200);
+
+        assertThat(send(get(url), author, null).getStatus()).isEqualTo(400);
+        assertThat(contents(routeId, other)).isEmpty();
+        assertLikedTitles(other);
     }
 
     // ---------------------------------------------------------------- 내가 만든 일정 목록

@@ -3,6 +3,9 @@ package com.example.project.review.repository;
 import com.example.project.review.domain.Review;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -22,8 +25,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Review> findByRoute_IdAndDayIndexOrderByCreatedAtAsc(Long routeId, int dayIndex);
 
     /**
-     * 특정 일정(Route)에 속한 리뷰 전체 삭제.
-     * Route 삭제 시 함께 사용할 수 있다.
+     * 특정 일정(Route)에 속한 리뷰 전체 삭제 (Route 삭제 시 사용).
+     * 리뷰를 하나씩 불러오지 않고 쿼리 한 번으로 지운다.
      */
-    void deleteByRoute_Id(Long routeId);
+    @Modifying
+    @Query("DELETE FROM Review r WHERE r.route.id = :routeId")
+    void deleteAllByRouteId(@Param("routeId") Long routeId);
 }

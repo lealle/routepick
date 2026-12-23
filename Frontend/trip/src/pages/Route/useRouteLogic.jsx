@@ -389,7 +389,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
   const handleDeleteRoute = (routeId) => {
     const hashedMemberId = encodeId(routeId);
 
-    if(window.confirm("정말 삭제하시겠습니까? 복구할 수 없습니다.")) {
+    if(window.confirm("정말 삭제하시겠습니까? 이 일정에 달린 리뷰와 좋아요도 함께 지워지며 복구할 수 없습니다.")) {
       api.deleteRoute(hashedMemberId)
         .then(() => {
           alert("삭제되었습니다.");

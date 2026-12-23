@@ -104,7 +104,8 @@ class PrivateRouteAccessTest {
             return review;
         });
 
-        RouteService routeService = new RouteService(routeRepository, routePlaceRepository, userRepository);
+        RouteService routeService = new RouteService(routeRepository, routePlaceRepository, userRepository,
+                reviewRepository, likeRepository);
         mvc = MockMvcBuilders.standaloneSetup(
                         new RouteController(routeService, routeCommandService),
                         new ReviewController(new ReviewService(reviewRepository, routeRepository, userRepository)),
