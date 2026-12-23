@@ -81,7 +81,7 @@ class PlaceRecommender:
 
                 lat = place.get('lat')
                 lng = place.get('lng')
-                if not lat or not lng: continue
+                if lat is None or lng is None: continue
 
                 query = f"{place['name']} 근처 맛집"
                 pages = self.gmaps.iter_text_search(

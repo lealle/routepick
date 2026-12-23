@@ -233,7 +233,7 @@ class CourseGeneratorV2(CourseGenerator):
                 place['dist_from_prev_km'] = 0.0
             else:
                 prev = places[i-1]
-                if prev.get('lat') and place.get('lat'):
+                if prev.get('lat') is not None and place.get('lat') is not None:
                     dist = geodesic(
                         (prev['lat'], prev['lng']),
                         (place['lat'], place['lng'])
