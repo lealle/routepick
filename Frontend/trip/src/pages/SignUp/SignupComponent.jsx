@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../Login/AuthContext";
 import '../../resources/css/SignupPage.css';
@@ -28,6 +28,8 @@ const SignupComponent = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const sending = useRef(false); // 버튼이 다시 그려지기 전의 두 번째 누름도 막는다
   
   // 비밀번호 일치 여부와 8자 이상 여부를 동시에 관리
   const [passwordMatch, setPasswordMatch] = useState(true);
@@ -83,7 +85,7 @@ const SignupComponent = () => {
         if (response.ok) {
             try {
                 if (startSession(await response.json())) {
-                    navigate('/', { replace: true });
+                    navigate('/', { replace: true, state: { welcome: formData.nickname } });
                     return;
                 }
             } catch {
@@ -101,6 +103,20 @@ const SignupComponent = () => {
     }
   };
 
+  // 응답을 기다리는 동안 다시 누르면 가입된 뒤에 중복 이메일 오류가 뜨므로 한 번만 보낸다.
+  const submitOnce = async (e) => {
+    e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    setIsSending(true);
+    try {
+      await handleSignup(e);
+    } finally {
+      sending.current = false;
+      setIsSending(false);
+    }
+  };
+
   return (
     
     <div className="center-style">
@@ -110,7 +126,7 @@ const SignupComponent = () => {
           회원가입 <br />
         </h2>
 
-        <form onSubmit={handleSignup} className="form-style">
+        <form onSubmit={submitOnce} className="form-style">
           
           {/* 1. 이메일 */}
           <div className="input-group">
@@ -230,13 +246,13 @@ const SignupComponent = () => {
           <button 
             type="submit" 
             className="login-button" 
-            disabled={!passwordMatch}
+            disabled={!passwordMatch || isSending}
             style={{ 
-              backgroundColor: passwordMatch ? '#ff8c00' : '#cccccc',
-              cursor: passwordMatch ? 'pointer' : 'not-allowed'
+              backgroundColor: passwordMatch && !isSending ? '#ff8c00' : '#cccccc',
+              cursor: passwordMatch && !isSending ? 'pointer' : 'not-allowed'
             }}
           >
-            회원가입하기
+            {isSending ? '가입하는 중...' : '회원가입하기'}
           </button>
         </form>
       </div>

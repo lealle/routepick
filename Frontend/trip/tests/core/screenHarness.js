@@ -36,8 +36,8 @@ const FAKES = {
  * ui.nodes는 그려진 요소, ui.text는 보이는 글자입니다. ref에는 querySelector('이름' 또는 '[속성="값"]')와 focus만 있는
  * 가짜 요소를 넣고, 마지막으로 초점을 받은 요소를 ui.focused에 둡니다. canFocus가 거짓이면 숨겨진 요소처럼 초점을 받지 않습니다.
  */
-export async function openScreen(path, { props = {}, params = {}, state, api, user, viteEnv, nested = {}, window = {}, document = {}, canFocus = () => true } = {}) {
-  const { hooks, log, fakes, env } = await createStage({ params, state, api, user });
+export async function openScreen(path, { props = {}, params = {}, state, api, user, session, viteEnv, nested = {}, window = {}, document = {}, canFocus = () => true } = {}) {
+  const { hooks, log, fakes, env } = await createStage({ params, state, api, user, session });
   Object.assign(fakes, FAKES);
   fakes['react-router-dom'].Link = 'a';
   fakes.react.default = { Fragment };

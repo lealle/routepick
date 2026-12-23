@@ -101,10 +101,11 @@ function createHooks() {
 const OLD_VIEW = '  return (\n    <APIProvider';
 const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 
-export async function createStage({ params, state = null, api = {}, user = { memberId: 7 } }) {
+export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {} }) {
   const hooks = createHooks();
-  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [] };
+  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [], navigateOptions: [] };
   const location = { state };
+  const navigate = (to, options) => { log.navigate.push(to); log.navigateOptions.push(options); };
   const send = (method, record) => (url, body) => {
     const copy = body && JSON.parse(JSON.stringify(body));
     if (record) record.push({ url, body: copy });
@@ -117,12 +118,12 @@ export async function createStage({ params, state = null, api = {}, user = { mem
   const fakes = {
     react: { ...hooks.api, default: {} },
     'react-router-dom': {
-      useLocation: () => location, useParams: () => params, useNavigate: () => (to) => log.navigate.push(to),
+      useLocation: () => location, useParams: () => params, useNavigate: () => navigate,
     },
     axios: { default: { create: () => client } },
     axiosConfig: { default: { post: send('place', log.place) } }, // 예제 장소 등록에 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
-    AuthContext: { useAuth: () => ({ user }) },
+    AuthContext: { useAuth: () => ({ user, ...session }) },
   };
   const env = {
     console: { log() {}, warn() {}, error() {} },

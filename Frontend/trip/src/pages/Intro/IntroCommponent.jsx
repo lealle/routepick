@@ -1,6 +1,6 @@
 // 사용한 모듈들
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 
 // 모달 + css들
@@ -29,6 +29,13 @@ function IntroCommponent() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+
+  // 가입 직후에만 넘어오는 닉네임. 기록에서 바로 지워 새로고침이나 뒤로 가기에서는 다시 보이지 않는다.
+  const { state } = useLocation();
+  const [welcome, setWelcome] = useState(state?.welcome);
+  useEffect(() => {
+    if (state?.welcome) navigate('/', { replace: true, state: null });
+  }, [state, navigate]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -66,6 +73,15 @@ function IntroCommponent() {
 
       {/* 그림 1들어갈 예정 */}
       <div>
+        {welcome && (
+          <div className="welcome-banner" role="status">
+            <div>
+              <strong>{welcome}님, 환영해요!</strong>
+              <p>첫 여행을 만들어 볼까요? AI에게 맡기거나 직접 짤 수 있어요.</p>
+            </div>
+            <button type="button" aria-label="환영 문구 닫기" onClick={() => setWelcome(null)}>×</button>
+          </div>
+        )}
 
         <div className="intro1">RoutePick과 함께<br />
           여행 일정 고민을 끝내세요</div>

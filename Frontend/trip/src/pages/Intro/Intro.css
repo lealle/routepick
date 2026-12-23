@@ -68,3 +68,50 @@
   letter-spacing: -0.02em;
   margin: 75px 0 50px 0;
 }
+
+/* 가입 직후 환영 문구 */
+.welcome-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: 650px;
+  margin: 32px auto 0;
+  padding: 18px 20px;
+  border: 1px solid #ffcf9e;
+  border-radius: 12px;
+  background: #fff6ec;
+  color: #333;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.welcome-banner strong {
+  font-size: 20px;
+}
+
+.welcome-banner p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.welcome-banner button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #666;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.welcome-banner button:hover {
+  background: #ffe6cc;
+}

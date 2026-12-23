@@ -1,0 +1,71 @@
+// 가입 직후: 알림창 없이 홈으로 가고, 홈은 가입한 사람에게만 환영 문구를 한 번 보여 줍니다.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openScreen } from './screenHarness.js';
+
+const SIGNUP = 'pages/SignUp/SignupComponent.jsx';
+const HOME = 'pages/Intro/IntroCommponent.jsx';
+const issued = { access_token: 'fixture', refresh_token: 'fixture-refresh', user_id: 17 };
+
+/** 가입 화면을 채워 엽니다. respond는 가입 요청에 답하고, sent는 보낸 요청 수입니다. */
+async function openSignup(respond) {
+  const sent = [];
+  globalThis.fetch = async (url) => { sent.push(url); return respond(); };
+  const ui = await openScreen(SIGNUP, { session: { startSession: (data) => Boolean(data.access_token) } });
+  const values = { email: 'demo@example.invalid', nickname: '여행자', birthdate: '2000-01-01', gender: 'M', password: 'fixture-pass', confirmPassword: 'fixture-pass' };
+  for (const [id, value] of Object.entries(values)) {
+    ui.nodes.find((node) => node.props.id === id).props.onChange({ target: { id, value } });
+    ui.refresh();
+  }
+  const submit = () => { ui.find('form')[0].props.onSubmit({ preventDefault() {} }); ui.refresh(); };
+  const button = () => ui.nodes.find((node) => node.props.type === 'submit');
+  return { ui, sent, submit, button };
+}
+
+test('가입에 성공하면 알림창 없이 닉네임을 들고 홈으로 간다', async () => {
+  const { ui, submit } = await openSignup(() => Response.json(issued));
+  submit();
+  await ui.settle();
+  assert.deepEqual(ui.log.alerts, []);
+  assert.deepEqual(ui.log.navigate, ['/']);
+  assert.deepEqual(ui.log.navigateOptions, [{ replace: true, state: { welcome: '여행자' } }]);
+});
+
+test('가입 버튼을 연달아 눌러도 요청은 한 번이고, 실패하면 다시 누를 수 있다', async () => {
+  let answer;
+  const { ui, sent, submit, button } = await openSignup(() => new Promise((resolve) => { answer = resolve; }));
+  const form = ui.find('form')[0]; // 화면이 다시 그려지기 전의 두 번째 누름까지 막아야 한다
+  form.props.onSubmit({ preventDefault() {} });
+  form.props.onSubmit({ preventDefault() {} });
+  ui.refresh();
+  submit();
+  assert.equal(sent.length, 1);
+  assert.equal(button().props.disabled, true);
+  answer(Response.json({ message: '이미 사용 중인 이메일입니다.' }, { status: 409 }));
+  await ui.settle();
+  assert.deepEqual(ui.log.alerts, ['회원가입 실패: 이미 사용 중인 이메일입니다.']);
+  assert.equal(button().props.disabled, false);
+  submit();
+  assert.equal(sent.length, 2);
+});
+
+test('가입하고 온 홈은 환영 문구를 보여 주고 새로고침하면 남지 않게 기록을 비운다', async () => {
+  const ui = await openScreen(HOME, { state: { welcome: '여행자' } });
+  await ui.settle();
+  const banner = ui.nodes.find((node) => node.props.role === 'status');
+  assert.ok(banner, '환영 문구가 없습니다');
+  assert.match(ui.text, /여행자\s*님, 환영해요/);
+  assert.deepEqual(ui.log.navigate, ['/']);
+  assert.deepEqual(ui.log.navigateOptions, [{ replace: true, state: null }]);
+  await ui.press(ui.nodes.find((node) => node.props['aria-label'] === '환영 문구 닫기'));
+  assert.doesNotMatch(ui.text, /환영해요/);
+});
+
+test('그냥 연 홈과 로그인해서 온 홈에는 환영 문구가 없다', async () => {
+  for (const state of [null, {}, { welcome: '' }]) {
+    const ui = await openScreen(HOME, { state });
+    await ui.settle();
+    assert.doesNotMatch(ui.text, /환영해요/);
+    assert.deepEqual(ui.log.navigate, []);
+  }
+});
