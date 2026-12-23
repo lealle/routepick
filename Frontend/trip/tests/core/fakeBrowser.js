@@ -1,5 +1,5 @@
 // 브라우저의 window 중 방문 기록과 이벤트만 흉내 냅니다. 뒤로 가기는 브라우저처럼 주소를 먼저 바꾸고 나중에 popstate를 보냅니다.
-// 같은 대상에서도 capture로 등록한 처리기가 먼저 불립니다(DOM 표준).
+// window에 직접 오는 이벤트는 capture로 등록해도 먼저 불리지 않고 등록한 순서대로 불립니다(Chrome에서 popstate로 확인).
 export function fakeWindow({ entries = [{ url: '/', state: { idx: 0 } }], confirm = () => true } = {}) {
   const stack = entries.map((entry) => ({ ...entry }));
   let at = stack.length - 1;
@@ -11,7 +11,7 @@ export function fakeWindow({ entries = [{ url: '/', state: { idx: 0 } }], confir
       type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; },
       stopImmediatePropagation() { stopped = true; },
     };
-    for (const { run } of listeners.filter((item) => item.type === type).sort((a, b) => b.capture - a.capture)) {
+    for (const { run } of listeners.filter((item) => item.type === type)) {
       if (!stopped) run(event);
     }
     return event;

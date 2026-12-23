@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers';
 import { UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-router';
+import { warnBeforeLeave, watchHistory } from '../../src/lib/leaveGuard.js';
 import { AuthError } from '../../src/lib/authSession.js';
 import { dragInList, openEditor, savedRoute, searched } from './editorHarness.js';
 import { fakeWindow } from './fakeBrowser.js';
@@ -96,8 +97,9 @@ test('저장된 일정을 불러오지 못했으면 되묻지 않는다', async 
 
 test('화면을 떠나면 처리기가 남지 않는다', async () => {
   const ui = await draft();
-  assert.equal(ui.window.listeners.length, 2);
+  assert.equal(warns(ui), true);
   ui.close();
+  assert.equal(warns(ui), false);
   assert.equal(ui.window.listeners.length, 0);
 });
 
@@ -107,6 +109,7 @@ test('편집 화면에서 뒤로 가면 저장하지 않은 변경이 있을 때
   const asked = [];
   let leave = false;
   const window = fakeWindow({ entries: VISITED, confirm: (text) => { asked.push(text); return leave; } });
+  watchHistory(window); // main.jsx처럼 라우터보다 먼저
   const routed = [];
   window.addEventListener('popstate', () => routed.push(window.url()));
   const ui = await draft({ window });
@@ -125,6 +128,7 @@ test('편집 화면에서 뒤로 가면 저장하지 않은 변경이 있을 때
 
 test('바꾼 것이 없으면 뒤로 갈 때 묻지 않는다', async () => {
   const window = fakeWindow({ entries: VISITED, confirm: () => assert.fail('묻지 않아야 한다') });
+  watchHistory(window);
   const ui = await openEditor({ window });
   window.history.go(-1);
   await ui.settle();
@@ -141,9 +145,9 @@ test('랭킹에서 넘겨받은 장소를 비워도 뒤로 가기를 되물을 �
 // 설치된 React Router의 방문 기록 코드에 연결해, 취소한 이동이 라우터에 전달되지 않는지 봅니다.
 for (const [name, delta, from] of [['뒤로', -1, 1], ['두 번 뒤로', -2, 2], ['앞으로', 1, 1]]) {
   test(`React Router는 취소한 이동을 모르고, 허락한 이동만 따른다: ${name}`, async () => {
-    const { warnBeforeLeave } = await import('../../src/lib/leaveGuard.js');
     let leave = false;
     const window = fakeWindow({ confirm: () => leave });
+    watchHistory(window);
     const router = createBrowserHistory({ window, v5Compat: true });
     const moves = [];
     router.listen(({ location }) => moves.push(location.pathname));
@@ -164,6 +168,10 @@ for (const [name, delta, from] of [['뒤로', -1, 1], ['두 번 뒤로', -2, 2],
     assert.deepEqual(moves, [window.url()]);
     assert.notEqual(window.url(), start);
     stop();
-    assert.equal(window.listeners.length, 1); // 라우터 것만 남는다
+    assert.equal(window.listeners.length, 2); // watchHistory와 라우터 것만 남는다
+    window.confirm = () => assert.fail('그만둔 뒤에는 묻지 않아야 한다');
+    window.history.go(-delta);
+    await tick();
+    assert.equal(window.url(), start);
   });
 }
