@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
 import { fileURLToPath } from 'node:url';
+import { fakeWindow } from './fakeBrowser.js';
 
 const SRC = new URL('../../src/', import.meta.url);
 export const read = (path) => readFileSync(new URL(path, SRC), 'utf8').replace(/\r\n/g, '\n');
@@ -101,7 +102,7 @@ function createHooks() {
 const OLD_VIEW = '  return (\n    <APIProvider';
 const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 
-export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {} }) {
+export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {}, window = fakeWindow() }) {
   const hooks = createHooks();
   const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], navigate: [], navigateOptions: [],
     prompts: [], answer: () => '새 여행' }; // prompts: 제목 창의 기본값, answer: 그 창에 사용자가 넣는 값(취소는 null)
@@ -131,7 +132,7 @@ export async function createStage({ params, state = null, api = {}, user = { mem
     console: { log() {}, warn() {}, error() {} },
     alert: (text) => log.alerts.push(text), prompt: (_, initial) => { log.prompts.push(initial); return log.answer(initial); },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    window: { history: { replaceState() {} }, location: { reload() {} }, confirm: () => true }, document: { title: '' },
+    window, document: { title: '' },
   };
 
   const hookPath = 'pages/Route/useRouteLogic.jsx';
@@ -156,9 +157,9 @@ function createUi({ hooks, log, params, render }) {
 }
 
 /** 편집 화면을 엽니다. 반환한 ui는 렌더링할 때마다 최신 핸들러와 상태로 바뀝니다. */
-export async function openEditor({ routeId, state, api, optimize, generate, nearby, demo = false } = {}) {
+export async function openEditor({ routeId, state, api, optimize, generate, nearby, demo = false, window } = {}) {
   const params = { routeId };
-  const { hooks, log, fakes, env } = await createStage({ params, state, api });
+  const { hooks, log, fakes, env } = await createStage({ params, state, api, window });
 
   // MapPage에 넘기는 값과, MapPage가 하위 화면에 넘기는 값은 JSX에 적힌 연결을 그대로 읽습니다.
   const appPath = 'map.jsx';
@@ -206,7 +207,7 @@ export async function openEditor({ routeId, state, api, optimize, generate, near
 
   const app = hooks.instance();
   const page = hooks.instance();
-  return createUi({ hooks, log, params, render: () => page(MapPage, app(App)) });
+  return Object.assign(createUi({ hooks, log, params, render: () => page(MapPage, app(App)) }), { window: env.window });
 }
 
 /** 상세 조회 화면(mapdetail.jsx)을 엽니다. view는 화면이 고른 반환문(loading, failed, ready)입니다. */
