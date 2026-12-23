@@ -2,7 +2,7 @@ import React from 'react';
 import './SearchResultItem.css';
 import PlacePhoto from './PlacePhoto';
 
-const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized }) => {
+const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -13,42 +13,36 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
   // 일정 모드 여부 (onDelete가 있으면 일정 모드)
   const isItineraryMode = !!onDelete;
 
-  let actionButton = null; 
-
-    // isToggleOptimized가 false일 때만 (버튼이 필요할 때만) 할당합니다.
-    if (!isToggleOptimized) { 
-        console.log(`[SearchResultItem] isToggleOptimized: ${isToggleOptimized} (버튼 렌더링)`);
-
-        // 1. onDelete 프롭스가 있으면 => 삭제 버튼 (일정 목록)
-        if (onDelete) {
-            actionButton = (
-                <button 
-                    className="result-add-btn" 
-                    style={{ backgroundColor: '#ffebee', color: '#c62828' }} 
-                    onClick={() => onDelete(place.id || place.place_id)}
-                >
-                    ❌
-                </button>
-            );
-        } 
-        
-        // 2. onAdd 프롭스가 있으면 => 추가 버튼 (검색 목록)
-        else if (onAdd) { 
-        	 actionButton = (
-                <button
-                    className="result-add-btn"
-                    onClick={(e) => {
-                        e.stopPropagation(); 
-                        onAdd(place);
-                    }}
-                >
-                    추가
-                </button>
-            );
-        }
-    } else {
-        console.log(`[SearchResultItem] isToggleOptimized: ${isToggleOptimized} (버튼 숨김)`);
-    }
+  let actionButton = null;
+  if (!isToggleOptimized && onDelete) {
+    actionButton = (
+      <button
+        type="button"
+        className="result-add-btn"
+        aria-label={`${place.name || '장소'} 삭제`}
+        style={{ backgroundColor: 'var(--remove-bg, #ffebee)', color: 'var(--remove-ink, #c62828)' }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(place.id || place.place_id);
+        }}
+      >
+        ×
+      </button>
+    );
+  } else if (!isToggleOptimized && onAdd) {
+    actionButton = (
+      <button
+        type="button"
+        className="result-add-btn"
+        onClick={(e) => {
+          e.stopPropagation();
+          onAdd(place);
+        }}
+      >
+        추가
+      </button>
+    );
+  }
 
   return (
     <li className="result-card">
@@ -56,11 +50,12 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
       {/* 🔥 1. 순서 번호 (일정 모드일 때만 표시) */}
       {index !== undefined && (
         <div
+          className="result-index"
           style={{
             fontWeight: 'bold',
-            fontSize: '1.2rem',
-            marginRight: '10px',
-            color: indexColor || '#1976d2',
+            fontSize: 'var(--stop-size, 1.2rem)',
+            marginRight: 'var(--stop-gap, 10px)',
+            color: indexColor || 'var(--stop-ink, #1976d2)',
           }}
         >
           {index}
@@ -111,8 +106,8 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
         )}
 
         {/* 평점 및 리뷰 (항상 표시) */}
-        <div className="result-rating">
-          ⭐ {place.rating || '-'} <span>({place.reviews || 0})</span>
+        <div className="result-rating" data-unrated={!place.rating && !place.reviews || undefined}>
+          {isItineraryMode ? '★' : '⭐'} {place.rating || '-'} <span>({place.reviews || 0})</span>
         </div>
 
         {/* 🔥 [수정] 연락처/웹사이트: 검색 모드일 때만 표시 */}
@@ -130,6 +125,7 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
         )}
       </div>
       
+      {children}
       {actionButton}
       </li>
 

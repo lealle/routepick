@@ -5,7 +5,7 @@ import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
-import { dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
+import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 
@@ -85,6 +85,7 @@ const App = () => {
 
 
   const [isOptimized, setIsOptimized] = useState(false); // 지도에 날짜별 경로를 그릴지
+  const [lockedIds, setLockedIds] = useState(() => new Set());
 
   // 사용자가 결과로 확인하는 일정. { source: 'optimized' | 'manual' | 'saved' | 'ai', itinerary }
   // 장소나 순서가 바뀌면 itineraryByDay가 새 객체가 되므로, itinerary와 다르면 낡은 결과다.
@@ -239,13 +240,16 @@ const handleOptimize = async () => {
     const optimizedDays = fitDays(mergeOptimized(totalPlaces, data?.optimized_places), dayCount);
     if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
-    const optimized = fromDays(optimizedDays);
+    const optimized = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
+    // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
+    const before = {
+      itinerary: itineraryByDay, lockedIds, isOptimized,
+      source: review?.itinerary === itineraryByDay ? review.source : null,
+    };
     setItineraryByDay(optimized);
-    setReview({ source: 'optimized', itinerary: optimized });
+    setReview({ source: 'optimized', itinerary: optimized, before });
     setIsOptimized(true);
-    alert(DEMO
-      ? `예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`
-      : `${dayCount}일 코스로 최적화 완료!`);
+    if (DEMO) alert(`예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`);
 
   } catch (err) {
     console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
@@ -324,10 +328,17 @@ const handleNearby = async () => {
      📍 일정 삭제 (Day 안에서 삭제)
   ============================================================ */
   const removeFromItinerary = (id) => {
+    setLockedIds(prev => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     const updated = {};
     Object.keys(itineraryByDay).forEach(dayKey => {
        updated[dayKey] = itineraryByDay[dayKey].filter(item => item.id !== id);
     });
+    if (!updated.day0?.length) delete updated.day0;
     setItineraryByDay(updated);
     // setIsOptimized(false);
   };
@@ -432,6 +443,8 @@ const handleNearby = async () => {
       isOptimizing={isOptimizing}
       review={review}
       setReview={setReview}
+      lockedIds={lockedIds}
+      setLockedIds={setLockedIds}
     />
   );
 };

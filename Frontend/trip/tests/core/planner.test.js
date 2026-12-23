@@ -101,16 +101,123 @@ for (const zone of ['Asia/Seoul', 'America/Los_Angeles', 'Pacific/Kiritimati']) 
     t.after(() => { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; });
     const ui = await open(t, { state: FIVE_DAYS });
     assert.equal(ui.find('select').length, 0);
-    assert.deepEqual(days(ui).map((node) => node.props.children.map(labelOf)), [
+    assert.deepEqual(days(ui).map((node) => node.props.children.slice(0, 2).map(labelOf)), [
       ['1일차', '12/29 (화)'], ['2일차', '12/30 (수)'], ['3일차', '12/31 (목)'], ['4일차', '1/1 (금)'], ['5일차', '1/2 (토)'],
     ]);
-    assert.deepEqual(pressed(days(ui)), [true, false, false, false, false]);
+    assert.deepEqual(pressed(days(ui)), [false, false, false, false, false]);
   });
 }
+
+test('loose places before optimization', async (t) => {
+  let request;
+  const ui = await open(t, { state: FIVE_DAYS, ai: { optimize: body => {
+    request = body;
+    return spread(body);
+  } } });
+  for (const n of [1, 2, 3]) await add(ui, searched(n));
+  await showPlan(ui);
+  assert.deepEqual(planOf(ui), [[], [], [], [], []], 'default assignment must be empty');
+  assert.match(ui.text, /미지정/);
+  assert.equal(cards(ui), '123');
+  assert.equal(has(ui, '현재 순서 유지'), false);
+  assertEditing(ui);
+  await drag(ui, { type: 'PLACE', source: { droppableId: 'day0', index: 1 }, destination: { droppableId: 'day3', index: 0 } });
+  assert.deepEqual(planOf(ui), [[], [], [2], [], []]);
+  await drag(ui, { type: 'DAY', source: { droppableId: 'all-days', index: 2 }, destination: { droppableId: 'all-days', index: 0 } });
+  assert.deepEqual(planOf(ui), [[2], [], [], [], []]);
+  assert.equal(cards(ui), '132');
+  await press(ui, '5일 코스로 최적화하기');
+  assert.equal(request.days, 5);
+  assert.equal(request.places.length, 3);
+  assert.deepEqual(planOf(ui), [[1], [3], [2], [], []]);
+  assert.equal(ui.find('rp-unassigned').length, 0);
+  assert.equal(labelOf(primary(ui)), '일정 저장하기');
+});
+
+test('미지정 장소를 모두 직접 배치하면 현재 순서로 저장 가능하다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS });
+  await add(ui, searched(1));
+  await showPlan(ui);
+  await drag(ui, { type: 'PLACE', source: { droppableId: 'day0', index: 0 }, destination: { droppableId: 'day5', index: 0 } });
+  assert.deepEqual(planOf(ui), [[], [], [], [], [1]]);
+  await press(ui, '현재 순서 유지');
+  assert.equal(labelOf(primary(ui)), '일정 저장하기');
+  assert.deepEqual(ui.ai, []);
+});
+
+test('미지정 행에서 번호 키로도 날짜를 지정할 수 있다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS });
+  await add(ui, searched(1));
+  await showPlan(ui);
+  const row = only(ui, 'place-item');
+  const key = value => row.props.onKeyDown?.({ key: value, target: row, currentTarget: row, preventDefault() {} });
+  key('6');
+  ui.refresh();
+  assert.deepEqual(planOf(ui), [[], [], [], [], []]);
+  key('4');
+  ui.refresh();
+  assert.deepEqual(planOf(ui), [[], [], [], [1], []], 'keyboard assignment missing');
+});
+
+test('desktop period and timeline', async (t) => {
+  const ui = await build(t, { state: trip('2026-12-30', '2027-01-03', 4) });
+  assert.equal(ui.find('rp-period').map(labelOf).join(''), '12.30 - 01.03', 'year boundary');
+  assert.deepEqual(ui.find('rp-calendar-number').map(labelOf), ['30', '31', '1', '2', '3']);
+  assert.deepEqual(ui.find('rp-weekday').map(labelOf), ['수', '목', '금', '토', '일']);
+  assert.deepEqual(ui.find('rp-stop-date').map(labelOf), ['12.30 수', '12.31 목', '01.01 금', '01.02 토', '01.03 일']);
+  await ui.press(days(ui)[2]);
+  assert.equal(labelOf(only(ui, 'rp-period')), '12.30 - 01.03');
+  assert.deepEqual(planOf(ui), PLAN);
+  await press(ui, '현재 순서 유지');
+  assert.equal(labelOf(only(ui, 'rp-period')), '12.30 - 01.03');
+  assert.deepEqual(ui.ai, []);
+});
+
+test('desktop photo switch: 사진이 기본이고 간결한 목록을 선택해도 일정과 저장 순서는 그대로다', async (t) => {
+  const ui = await build(t, { api: { post: () => 55 } });
+  const toggle = () => only(ui, 'rp-photo-switch');
+  assert.equal(ui.find('rp-photo-switch').length, 1, 'photo option missing');
+  assert.equal(toggle().props.role, 'switch');
+  assert.equal(toggle().props['aria-checked'], true);
+  assert.equal(ui.find('rp-compact').length, 0);
+  await ui.press(toggle());
+  assert.equal(toggle().props['aria-checked'], false);
+  assert.equal(ui.find('rp-compact').length, 1);
+  assert.deepEqual(planOf(ui), PLAN);
+  await showSearch(ui);
+  assert.equal(ui.find('rp-photo-switch').length, 0);
+  await showPlan(ui);
+  await press(ui, '현재 순서 유지');
+  await press(ui, '전체 순서');
+  assert.equal(ui.find('rp-compact').length, 1);
+  assert.equal(cards(ui), '123456');
+  await ui.press(toggle());
+  assert.equal(toggle().props['aria-checked'], true);
+  assert.equal(ui.find('rp-compact').length, 0);
+  await press(ui, '일정 저장하기');
+  assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
+  assert.deepEqual(ui.ai, []);
+});
+
+test('desktop active day: 새 장소가 들어갈 일차 하나만 표시하고 월 표시를 덧붙이지 않는다', async (t) => {
+  const ui = await build(t, { state: trip('2026-12-30', '2027-01-03', 4) });
+  const selected = () => ui.find('day-box').map(day => day.props['data-add-target'] === true);
+  assert.deepEqual(selected(), [false, false, false, false, true], 'day highlight missing');
+  await ui.press(days(ui)[2]);
+  assert.deepEqual(selected(), [false, false, true, false, false]);
+  assert.equal(ui.find('rp-target-label').length, 1);
+  assert.deepEqual(ui.find('rp-calendar-number').map(labelOf), ['30', '31', '1', '2', '3']);
+  assert.doesNotMatch(labelOf(only(ui, 'rp-day-options')), /월\s*1일/);
+  await ui.press(only(ui, 'rp-photo-switch'));
+  assert.deepEqual(selected(), [false, false, true, false, false]);
+  await add(ui, searched(7));
+  assert.deepEqual(planOf(ui), [[1, 2], [3], [7], [4, 5], [6]]);
+});
 
 test('하루 일정에는 날짜 버튼이 없다', async (t) => {
   const ui = await open(t, { state: trip('2026-12-29', '2026-12-29', 0) });
   assert.equal(days(ui).length + ui.find('select').length, 0);
+  assert.equal(labelOf(only(ui, 'rp-period')), '12.29');
 });
 
 test('고른 날은 탭을 오가도 남고, 새 장소만 그 날에 들어간다', async (t) => {
@@ -245,6 +352,56 @@ test('전체 순서에서 장소를 누르면 그 장소의 날짜와 자리에 
   assert.deepEqual(planOf(ui), [[1, 2], [3], [], [4, 8, 5], [6]]);
 });
 
+test('lock date during optimization', async (t) => {
+  const ui = await build(t, { ai: { optimize: spread }, api: { post: () => 55 } });
+  assert.equal(ui.find('rp-pin').length, 6, 'date lock missing');
+  await ui.press(ui.find('rp-pin')[1]); // 장소 2, 1일차
+  assert.equal(ui.find('rp-pin')[1].props['aria-pressed'], true);
+  await drag(ui, { type: 'PLACE', source: { droppableId: 'day1', index: 1 }, destination: { droppableId: 'calendar-day3', index: 0 } });
+  await drag(ui, { type: 'DAY', source: { droppableId: 'all-days', index: 0 }, destination: { droppableId: 'all-days', index: 2 } });
+  assert.deepEqual(planOf(ui), PLAN);
+  await press(ui, '5일 코스로 최적화하기');
+  const after = planOf(ui);
+  assert.ok(after[0].includes(2));
+  assert.deepEqual(after.flat().sort(), [1, 2, 3, 4, 5, 6]);
+  assert.equal(ui.find('rp-pin').filter(x => x.props['aria-pressed']).length, 1);
+  await press(ui, '전후 비교');
+  await press(ui, '결과 유지');
+  await press(ui, '일정 저장하기');
+  assert.deepEqual(sentIds(ui.log.post[0]), ids(after));
+  assert.deepEqual(ui.ai, ['optimize']);
+});
+
+test('compare and restore draft', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS, ai: { optimize: spread } });
+  for (const n of [1, 2, 3]) await add(ui, searched(n));
+  await showPlan(ui);
+  await drag(ui, { type: 'PLACE', source: { droppableId: 'day0', index: 1 }, destination: { droppableId: 'day4', index: 0 } });
+  assert.equal(has(ui, '전후 비교'), false);
+  await press(ui, '5일 코스로 최적화하기');
+  assert.ok(has(ui, '전후 비교'), 'comparison missing');
+  await press(ui, '전후 비교');
+  assert.match(labelOf(only(ui, 'dialog')), /미지정/);
+  assert.match(labelOf(only(ui, 'dialog')), /장소 2/);
+  await press(ui, '이전 일정으로 복원');
+  assert.equal(cards(ui), '132');
+  assert.deepEqual(planOf(ui), [[], [], [], [2], []]);
+  assertEditing(ui);
+  assert.equal(has(ui, '전후 비교'), false);
+  assert.deepEqual(ui.ai, ['optimize']);
+  assert.equal(ui.log.post.length, 0);
+});
+
+test('고정을 풀면 날짜 이동을 허용하고, 최적화 뒤 편집하면 오래된 복원을 숨긴다', async (t) => {
+  const ui = await build(t, { ai: { optimize: spread } });
+  for (let i = 0; i < 2; i++) await ui.press(ui.find('rp-pin')[1]);
+  await press(ui, '5일 코스로 최적화하기');
+  assert.deepEqual(planOf(ui), SPREAD);
+  await drag(ui, dragInList(0, 1, 'day1'));
+  assert.equal(has(ui, '전후 비교'), false);
+  assertEditing(ui);
+});
+
 test('최적화에 성공하면 결과 확인 단계로 넘어가고 다시 최적화할 수 있다', async (t) => {
   const ui = await build(t, { ai: { optimize: spread }, api: { post: () => 55 } });
   await press(ui, '5일 코스로 최적화하기');
@@ -377,11 +534,13 @@ test('저장된 일정은 불러오는 동안 기다리게 하고, 불러오면 
   await showPlan(ui);
   assert.match(ui.text, /불러오는 중/);
   assert.equal(ui.find('rp-primary').length + days(ui).length, 0);
+  assert.equal(ui.find('rp-period').length, 0);
   assertEditing(ui);
   finish();
   await ui.settle();
   assert.deepEqual(planOf(ui), PLAN);
-  assert.equal(labelOf(days(ui)[0]), '1일차12/1 (화)');
+  assert.equal(labelOf(only(ui, 'rp-period')), '12.01 - 12.05');
+  assert.equal(days(ui)[0].props['aria-label'], '1일차 12/1 (화)');
   assert.match(ui.text, /저장된 일정/);
   assert.equal(labelOf(primary(ui)), '수정하기');
   await press(ui, '수정하기');
@@ -459,7 +618,8 @@ test('AI 일정을 만드는 동안 직접 담은 장소를 늦은 결과로 덮
   finish();
   await ui.settle();
   await showPlan(ui);
-  assert.deepEqual(planOf(ui), [[9], [], [], [], []]);
+  assert.deepEqual(planOf(ui), [[], [], [], [], []]);
+  assert.equal(cards(ui), '9');
   assertEditing(ui);
   assert.match(ui.log.alerts.join(), /적용하지 않았습니다/);
 });

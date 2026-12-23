@@ -1,11 +1,12 @@
 // MapPage.jsx
 import React, { useState, useEffect, useRef } from 'react';
+import { DragDropContext, Droppable } from '@hello-pangea/dnd';
 import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
-import { dayCountOf, dayLabel, daySpan, fromDays, hasPlace, localDate, moveInMergedList, movePlace, toDays } from '../lib/itinerary';
+import { calendarDay, dayCountOf, daySpan, fromDays, hasPlace, localDate, moveInMergedList, movePlace, toDays } from '../lib/itinerary';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import api from './Login/axiosConfig';
@@ -64,6 +65,72 @@ const AutoSearcher = ({ keyword, onPlaceFound }) => {
 /* ============================================================
     📍 MapPage 컴포넌트
 ============================================================ */
+// 직전 편집본과 현재 결과를 읽기 전용으로 비교한다. 지도와 사진은 다시 요청하지 않는다.
+const PlanComparison = ({ before, after, calendar, period, demo, onRestore, onClose }) => {
+  const dialog = useRef(null);
+  useEffect(() => {
+    dialog.current?.showModal?.();
+  }, []);
+  const original = new globalThis.Map();
+  Object.entries(before.itinerary).forEach(([key, places]) =>
+    places.forEach((place, index) => original.set(place.id, { key, index })));
+  const keys = calendar.map((_, i) => `day${i + 1}`);
+  if (before.itinerary.day0?.length) keys.unshift('day0');
+  let assigned = 0, moved = 0, reordered = 0;
+  const rows = keys.map(key => {
+    const n = Number(key.slice(3));
+    const list = (places, result) => !places?.length
+      ? <span className="rp-no-stops">없음</span>
+      : <ol>{places.map((place, i) => {
+          const prev = original.get(place.id);
+          let change = '';
+          if (result && prev.key === 'day0') { assigned++; change = '새 배치'; }
+          else if (result && prev.key !== key) { moved++; change = `${prev.key.slice(3)}일차에서 이동`; }
+          else if (result && prev.index !== i) { reordered++; change = `${prev.index + 1}번째에서 이동`; }
+          return (
+            <li key={place.id}>
+              <span>{place.name || place.placeName || '이름 없는 장소'}</span>
+              {before.lockedIds.has(place.id) && <small className="rp-fixed">고정</small>}
+              {change && <small>{change}</small>}
+            </li>
+          );
+        })}</ol>;
+    return (
+      <tr key={key}>
+        <th scope="row">{n ? `${n}일차` : '미지정'}
+          {n > 0 && <small>{calendar[n - 1]?.stamp} {calendar[n - 1]?.weekday}</small>}
+        </th>
+        <td>{list(before.itinerary[key], false)}</td>
+        <td>{list(after[key], true)}</td>
+      </tr>
+    );
+  });
+  const summary = [assigned && `새 배치 ${assigned}곳`, moved && `날짜 변경 ${moved}곳`,
+    reordered && `순서 변경 ${reordered}곳`, before.lockedIds.size && `날짜 고정 ${before.lockedIds.size}곳`]
+    .filter(Boolean).join('  ·  ');
+  return (
+    <dialog className="rp-comparison" ref={dialog} aria-labelledby="rp-comparison-title" onCancel={onClose}>
+      <div className="rp-compare-head">
+        <div className="rp-compare-period">{period} · {original.size}곳</div>
+        <h2 id="rp-comparison-title">{demo ? '예제 배치' : '최적화'} 전후 비교</h2>
+        <p>{assigned + moved + reordered === 0 ? '날짜와 방문 순서가 그대로예요.' : summary}</p>
+        <button type="button" aria-label="비교 닫기" onClick={onClose}>×</button>
+      </div>
+      <div className="rp-compare-body" tabIndex={0}>
+        <table>
+          <thead><tr><th scope="col">날짜</th><th scope="col">이전 일정</th>
+            <th scope="col">{demo ? '예제 배치 결과' : '최적화 결과'}</th></tr></thead>
+          <tbody>{rows}</tbody>
+        </table>
+      </div>
+      <div className="rp-compare-footer">
+        <button type="button" onClick={onRestore}>이전 일정으로 복원</button>
+        <button type="button" onClick={onClose}>결과 유지</button>
+      </div>
+    </dialog>
+  );
+};
+
 const MapPage = ({
   scheduleData,
   initialSearchKeyword,
@@ -95,6 +162,8 @@ const MapPage = ({
   isOptimizing,
   review, // 결과로 확인하는 일정과 그 출처. 의미는 map.jsx에 있다
   setReview,
+  lockedIds,
+  setLockedIds,
 }) => {
   // 사이드바 열림/닫힘 상태 관리 (기본값: true/열림)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -201,7 +270,28 @@ const MapPage = ({
   /* ============================================================
      드래그 앤 드롭 핸들러 (Day 순서 변경 + 장소 이동)
   ============================================================ */
+  // 한 장소 행이 달력 전체보다 넓어도 포인터 아래 날짜 한 곳만 드롭을 받는다.
+  const [dropDay, setDropDay] = useState(null);
+  const toggleLock = id => setLockedIds(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  const commitMove = next => {
+    if (lockedIds.size && DAY_KEYS.some(day => itineraryByDay[day]?.some(
+      p => lockedIds.has(p.id) && !next[day]?.includes(p)))) {
+      alert('날짜가 고정된 장소가 있어요. 날짜별 목록에서 핀을 해제한 뒤 옮겨주세요.');
+      return;
+    }
+    setItineraryByDay(next);
+  };
+  const assignDay = (source, day) => {
+    if (source.day === day || !DAY_KEYS.includes(day)) return;
+    commitMove(movePlace(itineraryByDay, source, { day, index: itineraryByDay[day].length }));
+  };
   const handleOnDragEnd = (result) => {
+    setDropDay(null);
     const { source, destination, type } = result;
 
     // 드롭 대상이 없으면 리턴
@@ -215,12 +305,8 @@ const MapPage = ({
 
     // ✅ 1. Day(일차) 자체를 드래그해서 순서 변경 (type === 'DAY')
     if (type === 'DAY') {
-      // (1) day1, day2... 키를 숫자 순서대로 정렬
-      const dayKeys = Object.keys(itineraryByDay).sort((a, b) => {
-        const numA = parseInt(a.replace('day', ''), 10);
-        const numB = parseInt(b.replace('day', ''), 10);
-        return numA - numB;
-      });
+      // 미지정 목록은 날짜 순서를 바꿀 때도 항상 맨 위에 남는다.
+      const dayKeys = DAY_KEYS;
 
       // (2) 현재 각 Day에 들어있는 "내용물(배열)"을 추출
       const dayValues = dayKeys.map(key => itineraryByDay[key]);
@@ -230,12 +316,12 @@ const MapPage = ({
       dayValues.splice(destination.index, 0, movedContent);
 
       // (4) 변경된 순서대로 다시 객체 생성 (키는 day1, day2... 고정)
-      const newItinerary = {};
+      const newItinerary = { ...itineraryByDay };
       dayKeys.forEach((key, index) => {
         newItinerary[key] = dayValues[index];
       });
 
-      setItineraryByDay(newItinerary);
+      commitMove(newItinerary);
       return;
     }
 
@@ -245,12 +331,18 @@ const MapPage = ({
 
     // (A) 최적화 전: 모든 날짜를 이어 붙인 단일 리스트
     if (sourceId === "normal-list" && destId === "normal-list") {
-      setItineraryByDay(moveInMergedList(itineraryByDay, source.index, destination.index));
+      commitMove(moveInMergedList(itineraryByDay, source.index, destination.index));
       return;
     }
 
-    // (B) 최적화 후: Day 간 이동 또는 Day 내 이동
-    setItineraryByDay(movePlace(itineraryByDay,
+    // 상단 달력으로 놓으면 해당 날짜의 마지막에 추가한다.
+    if (destId.startsWith('calendar-')) {
+      assignDay({ day: sourceId, index: source.index }, destId.slice('calendar-'.length));
+      return;
+    }
+
+    // 날짜별 목록 안에서 놓은 위치를 유지한다.
+    commitMove(movePlace(itineraryByDay,
       { day: sourceId, index: source.index }, { day: destId, index: destination.index }));
   };
 
@@ -293,7 +385,9 @@ const MapPage = ({
     alert(`저장된 일정을 불러오지 못해 수정할 수 없습니다. ${reason}${detailError?.canRetry ? " 새로고침하면 다시 불러옵니다." : ""}`);
     return false;
   };
-  const [targetDay, setTargetDay] = useState('day1'); // 장소를 추가할 날
+  // day0은 편집 중에만 쓰는 미지정 목록이다. 날짜와 저장 대상에서는 제외한다.
+  const [targetDay, setTargetDay] = useState('day0');
+  const [showPhotos, setShowPhotos] = useState(true);
   const onAddPlace = (place) => {
     if (!canEdit()) return;
     if (demo && !isDemoPlace(place)) {
@@ -313,11 +407,16 @@ const MapPage = ({
   lastDay.setDate(today.getDate() + dayCount - 1);
   const schedule = scheduleData || { startDate: localDate(today), endDate: localDate(lastDay) };
   const DAY_KEYS = Array.from({ length: dayCount }, (_, i) => `day${i + 1}`);
-  const addDay = DAY_KEYS.includes(targetDay) ? targetDay : 'day1';
-  const totalItineraryCount = DAY_KEYS.reduce((acc, key) => {
-    return acc + (itineraryByDay[key]?.length || 0);
-  }, 0);
-  const mergedBeforeOptimize = DAY_KEYS.flatMap(key => itineraryByDay[key] || []);
+  const addDay = dayCount === 1 ? 'day1' : DAY_KEYS.includes(targetDay) ? targetDay : 'day0';
+  const firstDate = routeId ? startDate : schedule.startDate;
+  const calendar = DAY_KEYS.map((_, index) => calendarDay(firstDate, index));
+  const period = calendar[0] && (dayCount === 1
+    ? calendar[0].stamp
+    : `${calendar[0].stamp} - ${calendar.at(-1).stamp}`);
+  const unassigned = itineraryByDay.day0 ?? [];
+  const pending = unassigned.length > 0;
+  const mergedBeforeOptimize = unassigned.concat(DAY_KEYS.flatMap(key => itineraryByDay[key] || []));
+  const totalItineraryCount = mergedBeforeOptimize.length;
   const [showSaveMenu, setShowSaveMenu] = useState(false);
   const [showMerged, setShowMerged] = useState(false); // 결과를 날짜 구분 없이 볼지
 
@@ -330,7 +429,7 @@ const MapPage = ({
     currentRoute?.places.flat().forEach((place) => storedPlaces.current.add(place.googlePlaceId));
   }, [currentRoute]);
   const submitRoute = async (send) => {
-    if (saving.current) return;
+    if (saving.current || pending) return;
     const demoPlaces = mergedBeforeOptimize.filter(isDemoPlace);
     if (demoPlaces.length > 0 && !demo) {
       alert("예제 장소는 실제 일정으로 저장할 수 없습니다. 예제 장소를 빼고 다시 시도해주세요.");
@@ -394,8 +493,23 @@ const MapPage = ({
   // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다.
   const isReady = !routeId || (loadedRouteId === routeId && review !== null);
   // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
-  const reviewing = isReady && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
+  const reviewing = isReady && !pending && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
   const isBusy = isOptimizing || isSaving;
+  const [comparing, setComparing] = useState(false);
+  const before = reviewing && review.before;
+  const restore = () => {
+    if (!before || isBusy) return;
+    setComparing(false);
+    setShowMerged(false);
+    setShowSaveMenu(false);
+    setItineraryByDay(before.itinerary);
+    setShowFoodPanel(false);
+    setShowNearbyResult(false);
+    setFoodInsertTarget(null);
+    setLockedIds(before.lockedIds);
+    setIsOptimized(before.isOptimized);
+    setReview(before.source ? { source: before.source, itinerary: before.itinerary } : null);
+  };
   const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
   // 단계가 바뀌면 같은 자리의 버튼 동작도 바뀐다. 더블클릭의 두 번째 클릭은 무시한다.
   const firstClick = (run) => (event) => { if (!(event?.detail > 1)) run(); };
@@ -419,6 +533,9 @@ const MapPage = ({
   const notice = getNotice();
 
   const getNote = () => {
+    if (pending) return demo
+      ? "날짜로 끌어 놓거나 예제로 나눠 보세요. 실제 경로 계산이 아닙니다."
+      : "날짜로 끌어 놓거나 코스 최적화로 전체를 배치하세요.";
     if (!reviewing && review) {
       return `확인한 뒤 일정이 바뀌었습니다. ${demo ? "다시 나누거나" : "다시 최적화하거나"} 현재 순서를 유지해 확인해주세요.`;
     }
@@ -463,8 +580,10 @@ const MapPage = ({
 
         {/* 사이드바 + 패널 컨테이너 */}
         <div className={`sidebar-container ${isSidebarOpen ? 'open' : 'closed'}`} inert={!isSidebarOpen}>
+          <DragDropContext onDragEnd={handleOnDragEnd}>
           <div className="sidebar rp-planner">
             <div className="sidebar-tabs" ref={sidebarTabs}>
+              <span className="rp-brand">RoutePick</span>
               <TabButton isActive={activeTab === "search"} onClick={() => setActiveTab("search")}>
                 장소 찾기
               </TabButton>
@@ -473,17 +592,54 @@ const MapPage = ({
               </TabButton>
             </div>
 
-            {isReady && dayCount > 1 && (
-              <div className="rp-days" role="group" aria-labelledby="rp-days-label">
-                <span className="rp-days-label" id="rp-days-label">장소를 추가할 날</span>
-                <div className="rp-day-options">
-                  {DAY_KEYS.map((key, i) => (
-                    <button key={key} type="button" className="rp-day" aria-pressed={key === addDay} onClick={() => setTargetDay(key)}>
-                      <span>{i + 1}일차</span>
-                      <small>{dayLabel(routeId ? startDate : schedule.startDate, i)}</small>
+            {isReady && (dayCount > 1 || period || totalItineraryCount > 0) && (
+              <div className={dayCount > 1 ? 'rp-days' : 'rp-days rp-single'} role="group" aria-labelledby="rp-days-label">
+                <div className="rp-calendar-heading">
+                  <span className="rp-days-label" id="rp-days-label">
+                    {dayCount === 1 ? '당일 일정' : reviewing ? '여행 기간' : '담을 날짜'}
+                    {dayCount > 1 && !reviewing && (
+                      <button type="button" className="rp-reset-day" aria-pressed={addDay === 'day0'}
+                        title="날짜를 정하지 않고 담기" onClick={() => setTargetDay('day0')}>미지정</button>
+                    )}
+                  </span>
+                  {period && <span className="rp-period">{period}</span>}
+                  {activeTab === 'itinerary' && totalItineraryCount > 0 && (
+                    <button type="button" className="rp-photo-switch" role="switch"
+                      aria-label="일정에 장소 사진 표시" aria-checked={showPhotos}
+                      title={showPhotos ? '사진을 접고 간결한 목록으로 보기' : '장소 사진 펼치기'}
+                      onClick={() => setShowPhotos(visible => !visible)}>
+                      사진 <span aria-hidden="true" />
                     </button>
-                  ))}
+                  )}
                 </div>
+                {dayCount > 1 && (
+                  <div className="rp-day-options">
+                    {DAY_KEYS.map((key, i) => {
+                      const date = calendar[i];
+                      const day = `${i + 1}일차`;
+                      return (
+                        <Droppable key={key} droppableId={`calendar-${key}`} type="PLACE"
+                          isDropDisabled={dropDay !== key}>
+                          {(provided, snapshot) => (
+                            <button type="button" className="rp-day" aria-pressed={key === addDay}
+                              ref={provided.innerRef} {...provided.droppableProps}
+                              data-drop-target={snapshot.isDraggingOver || undefined}
+                              onMouseEnter={event => { if (event.buttons === 1) setDropDay(key); }}
+                              onMouseLeave={() => setDropDay(null)}
+                              aria-label={date ? `${day} ${date.label}` : day}
+                              onClick={() => setTargetDay(key)}>
+                              <span className="rp-day-label">{day}</span>
+                              <small>{date?.label}</small>
+                              {date && <span className="rp-calendar-number">{date.number}</span>}
+                              {date && <span className="rp-weekday">{date.weekday}</span>}
+                              <span hidden>{provided.placeholder}</span>
+                            </button>
+                          )}
+                        </Droppable>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
@@ -513,13 +669,27 @@ const MapPage = ({
             {activeTab === "itinerary" && (
               <div className="itinerary-tab">
                 {reviewing && (
-                  <div className="rp-views" role="group" aria-label="일정 보기 방식">
-                    <button type="button" aria-pressed={!showMerged} onClick={() => setShowMerged(false)}>날짜별</button>
-                    <button type="button" aria-pressed={showMerged} onClick={() => setShowMerged(true)}>전체 순서</button>
+                  <div className="rp-review-row">
+                    <span className="rp-review-label" aria-hidden="true">{{
+                      optimized: demo ? '예제 일정' : '최적화 완료', manual: '현재 순서 유지',
+                      saved: '저장된 일정', ai: 'AI 추천 일정'
+                    }[review.source]}</span>
+                    {before && (
+                      <button type="button" className="rp-compare-link" aria-haspopup="dialog" disabled={isBusy}
+                        onClick={() => setComparing(true)}>전후 비교</button>
+                    )}
+                    <div className="rp-views" role="group" aria-label="일정 보기 방식">
+                      <button type="button" aria-pressed={!showMerged} onClick={() => setShowMerged(false)}>날짜별</button>
+                      <button type="button" aria-pressed={showMerged} onClick={() => setShowMerged(true)}>전체 순서</button>
+                    </div>
                   </div>
                 )}
-                {!notice && <p className="rp-note" role="status">{note}</p>}
-                <div className="itinerary-scroll">
+                {comparing && before && (
+                  <PlanComparison before={before} after={itineraryByDay} calendar={calendar} period={period}
+                    demo={demo} onClose={() => setComparing(false)} onRestore={restore} />
+                )}
+                {!notice && <p className={pending || demo || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}</p>}
+                <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
                     <div className="rp-empty" role={notice.role}>
                       <strong>{notice.title}</strong>
@@ -529,26 +699,33 @@ const MapPage = ({
                   ) : reviewing && showMerged ? (
                     <ItineraryListNormal
                       list={mergedBeforeOptimize}
-                      handleOnDragEnd={handleOnDragEnd}
                       removeFromItinerary={removeFromItinerary}
                       onSelectPlace={handleSelectInMergedList}
                     />
                   ) : (
                     <ItineraryListOptimized
+                      calendar={calendar}
+                      addDay={dayCount > 1 ? addDay : null}
                       itineraryByDay={itineraryByDay}
-                      setItineraryByDay={setItineraryByDay}
                       removeFromItinerary={removeFromItinerary}
-                      DAY_COLORS={DAY_COLORS}
                       onSelectDay={handleSelectDayForFood}
                       onSelectPlace={handleSelectPlaceForFood}
-                      // 🔥 [핵심] MapPage의 드래그 핸들러를 전달
-                      onDragEnd={handleOnDragEnd}
+                      onAssignDay={assignDay}
+                      lockedIds={lockedIds}
+                      onToggleLock={toggleLock}
+                      busy={isBusy}
+                      inEditor
                     />
                   )}
                 </div>
 
                 {!notice && (
                   <div className="rp-actions">
+                    {dayCount > 1 && totalItineraryCount > unassigned.length && !showMerged && (
+                      <p className="rp-pin-guide" role="status">
+                        {lockedIds.size ? `날짜 고정 ${lockedIds.size}곳 · 나머지 장소만 날짜를 바꿔요.` : '핀을 누르면 장소의 날짜가 고정돼요.'}
+                      </p>
+                    )}
                     <div className="save-dropdown-wrapper">
                       <button type="button" className="rp-primary" disabled={isBusy}
                         onClick={firstClick(!reviewing ? handleOptimize : routeId ? onUpdateClick : onSaveClick)}>
@@ -571,15 +748,19 @@ const MapPage = ({
                         </div>
                       )}
                     </div>
-                    <button type="button" className="rp-secondary" disabled={isBusy}
-                      onClick={firstClick(reviewing ? handleOptimize : onKeepOrder)}>
-                      {!reviewing ? "현재 순서 유지" : demo ? "예제로 다시 나누기" : "다시 최적화"}
-                    </button>
+                    {!pending && (
+                      <button type="button" className="rp-secondary" disabled={isBusy}
+                        onClick={firstClick(reviewing ? handleOptimize : onKeepOrder)}>
+                        {!reviewing ? "현재 순서 유지" : demo ? "예제로 다시 나누기" : "다시 최적화"}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
             )}
           </div>
+
+          </DragDropContext>
 
           {/* 패널들 */}
           {showNearbyResult && (

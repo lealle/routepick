@@ -16,12 +16,16 @@ export function localDate(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** 시작일에서 offset일 뒤의 월일과 요일. 예: '12/31 (목)'. 날짜가 없으면 빈 문자열. 시간대와 무관하게 날짜만 셉니다. */
-export function dayLabel(startDate, offset) {
+/** 달력의 날짜만 사용한다. UTC로 일수를 더해 시차와 일광 절약 시간의 영향을 피한다. */
+export function calendarDay(startDate, offset = 0) {
   const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})/.exec(startDate ?? '') ?? [];
-  if (!year) return '';
+  if (!year) return null;
   const date = new Date(Date.UTC(year, month - 1, Number(day) + offset));
-  return `${date.getUTCMonth() + 1}/${date.getUTCDate()} (${'일월화수목금토'[date.getUTCDay()]})`;
+  const m = date.getUTCMonth() + 1;
+  const number = date.getUTCDate();
+  const weekday = '일월화수목금토'[date.getUTCDay()];
+  const stamp = date.toISOString().slice(5, 10).replace('-', '.');
+  return { number, weekday, stamp, label: `${m}/${number} (${weekday})` };
 }
 
 /** 일수를 count에 맞춥니다. 모자라면 빈 날을 붙이고, 남으면 뒤쪽의 빈 날만 뺍니다. */
@@ -55,7 +59,40 @@ export function movePlace(itinerary, from, to) {
   if (!place || !itinerary[to.day]) return itinerary;
   const next = { ...itinerary, [from.day]: itinerary[from.day].toSpliced(from.index, 1) };
   next[to.day] = next[to.day].toSpliced(to.index, 0, place);
+  if (!next.day0?.length) delete next.day0;
   return next;
+}
+
+// 서버가 반환한 순서를 최대한 유지한다. 고정 장소가 빠진 날에 자리가 없으면
+// 그날의 마지막 자유 장소를 빈자리로 보내고, 모두 고정이면 날짜별 개수를 조정한다.
+export function applyDateLocks(days, before, locks) {
+  if (!locks.size) return days;
+  const result = days.map(day => [...day]);
+  const desired = new Map();
+  toDays(before).forEach((places, day) => {
+    for (const p of places) if (locks.has(p.id)) desired.set(p.id, day);
+  });
+  for (const [id, target] of desired) {
+    const from = result.findIndex(day => day.some(p => p.id === id));
+    if (from === target) continue;
+    if (from < 0 || !result[target]) throw new Error('고정한 장소의 날짜를 확인해주세요.');
+    const index = result[from].findIndex(p => p.id === id);
+    const [place] = result[from].splice(index, 1);
+    const slot = result[target].findLastIndex(p => !desired.has(p.id));
+    if (slot >= 0) {
+      const [other] = result[target].splice(slot, 1, place);
+      result[from].splice(index, 0, other);
+    } else {
+      result[target].push(place);
+    }
+  }
+  // 후처리로 순서가 달라졌다면 이전 구간의 이동 거리를 다시 사용하지 않는다.
+  return result.map((places, d) => places.map((p, i) => {
+    if (days[d][i] === p && days[d][i - 1] === places[i - 1]) return p;
+    const updated = { ...p, day: d + 1, visit_order: i + 1 };
+    delete updated.dist_from_prev_km;
+    return updated;
+  }));
 }
 
 /** 모든 날을 이어 붙인 목록에서 from번째를 to번째로 옮깁니다. 놓은 자리에 있던 장소의 날짜로 들어갑니다. */

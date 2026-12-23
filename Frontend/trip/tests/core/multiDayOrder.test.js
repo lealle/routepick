@@ -15,6 +15,7 @@ async function addedAfterOptimize() {
   for (const n of [1, 2, 3, 4, 5]) await ui.act(() => ui.add(searched(n)));
   await ui.act(() => ui.optimize());
   assert.equal(ui.isOptimized, true);
+  await ui.act(() => ui.chooseDay('day1'));
   await ui.act(() => ui.add(searched(6)));
   assert.equal(ui.isOptimized, false);
   assert.deepEqual(flat(ui), ids([[1, 2, 6, 3, 4, 5]])[0]);
@@ -58,6 +59,7 @@ test('저장된 일정에 장소를 추가하고 뒤 날짜를 정렬해도 수�
     optimize: ({ places }) => ({ optimized_places: places.map((place) => [place]) }),
   });
   await ui.settle();
+  await ui.act(() => ui.chooseDay('day1'));
   await ui.act(() => ui.add(searched(6)));
   await ui.act(() => ui.drag(dragInList(5, 3)));
   await ui.act(() => ui.update());

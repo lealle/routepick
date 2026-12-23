@@ -16,6 +16,7 @@ for (const [name, place, options, press, usual] of [
   test(`${name} 실패 안내는 한 번이고 초안이 남는다`, async () => {
     let error;
     const ui = await openEditor(options(() => { throw error; }));
+    await ui.act(() => ui.chooseDay('day1'));
     await ui.act(() => ui.add(place));
     for (const [cause, message] of [[expired(), expired().message], [new Error('합성 실패'), usual]]) {
       error = cause;

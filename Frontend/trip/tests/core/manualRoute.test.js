@@ -114,6 +114,17 @@ test('같은 장소는 다른 날에도 다시 추가하지 않는다', async ()
   assert.deepEqual(Object.values(ui.itinerary).map((day) => day.map((p) => p.id)), days(PLAN));
 });
 
+test('미지정 장소가 남아 있으면 등록과 저장을 시작하지 않는다', async () => {
+  const ui = await openEditor({ demo: true, state: FIVE_DAYS });
+  await ui.act(() => ui.add(demoPlace(1)));
+  await ui.act(() => ui.save());
+  assert.equal(ui.log.place.length + ui.log.post.length, 0);
+  await ui.act(() => ui.drag({ type: 'PLACE', source: { droppableId: 'day0', index: 0 },
+    destination: { droppableId: 'calendar-day5', index: 0 } }));
+  assert.equal(ui.itinerary.day5[0].id, id(1));
+  assert.equal(ui.itinerary.day0, undefined);
+});
+
 test('장소가 하나도 없는 새 일정은 저장하지 않는다', async () => {
   const ui = await openEditor({ demo: true, state: FIVE_DAYS });
   await ui.act(() => ui.save());
@@ -122,6 +133,7 @@ test('장소가 하나도 없는 새 일정은 저장하지 않는다', async ()
 
 test('실제 모드에서는 예제 장소를 등록하거나 저장하지 않는다', async () => {
   const ui = await openEditor({ state: FIVE_DAYS });
+  await ui.act(() => ui.chooseDay('day1'));
   await ui.act(() => ui.add(searched(1)));
   await ui.act(() => ui.add(demoPlace(1)));
   await ui.act(() => ui.save());
@@ -144,6 +156,7 @@ test('날짜를 고르지 않으면 사용자의 오늘 날짜부터 3일로 저
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T15:30:00Z') }); // 한국 12월 22일 00:30
   t.after(() => { mock.timers.reset(); if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
   const ui = await openEditor();
+  await ui.act(() => ui.chooseDay('day1'));
   await ui.act(() => ui.add(searched(1)));
   await ui.act(() => ui.save());
   const { startDate, endDate } = ui.log.post[0].body;
@@ -200,6 +213,7 @@ test('저장된 일정에 새 예제 장소를 더하면 그 장소만 등록한
   const server = fakeServer();
   const ui = await reopen(server);
   await ui.act(() => ui.remove(ui.itinerary.day1[0].id));
+  await ui.act(() => ui.chooseDay('day1'));
   await ui.act(() => ui.add(demoPlace(1))); // 뺐다가 다시 넣은 장소는 이미 저장되어 있다
   await ui.act(() => ui.add(demoPlace(7)));
   await ui.act(() => ui.update());
@@ -253,6 +267,7 @@ for (const [name, open, press, log, plan, registrations] of [
   ['새 일정 저장', (server) => buildPlan(server), (ui) => ui.save(), 'post', days(PLAN), [1, 2, 3, 4, 5, 6]],
   ['새 장소를 더한 수정', async (server) => {
     const ui = await reopen(server);
+    await ui.act(() => ui.chooseDay('day1'));
     await ui.act(() => ui.add(demoPlace(7)));
     return ui;
   }, (ui) => ui.update(), 'put', WITH_NEW, [7]],

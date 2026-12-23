@@ -4,28 +4,114 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem";
 
 const ItineraryListOptimized = ({
+  calendar,
+  addDay,
   itineraryByDay,
-  setItineraryByDay,
   removeFromItinerary,
-  DAY_COLORS,
   onSelectDay,
   onSelectPlace,
+  onAssignDay,
+  lockedIds,
+  onToggleLock,
+  busy,
   isToggleOptimized,
-  onDragEnd, // MapPage에서 전달받은 핸들러 사용
+  inEditor = false,
 }) => {
   // 1) 방어 코드
   if (!itineraryByDay) return null;
 
-  const dayKeys = Object.keys(itineraryByDay).sort((a, b) => {
-    // day1, day2 숫자 순서 정렬
-    const numA = parseInt(a.replace('day', ''), 10);
-    const numB = parseInt(b.replace('day', ''), 10);
-    return numA - numB;
-  });
+  const dayKeys = Object.keys(itineraryByDay)
+    .filter(key => key !== 'day0')
+    .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
+  const pending = itineraryByDay.day0?.length > 0;
+  const renderPlaces = (dayKey, dayPlaces) => (
+    <Droppable droppableId={dayKey} type="PLACE">
+      {(listProvided, snapshot) => (
+        <div
+          ref={listProvided.innerRef}
+          className="day-places"
+          data-drop-target={snapshot.isDraggingOver || undefined}
+          {...listProvided.droppableProps}
+        >
+          {dayPlaces.length === 0 && (
+             <div className="day-empty">
+               {pending ? "여기로 끌어 놓기" : "장소를 추가해주세요"}
+             </div>
+          )}
 
-  // 2) 랜더링
+          {dayPlaces.map((place, index) => (
+            <Draggable
+              key={place.id}
+              draggableId={String(place.id)}
+              index={index}
+            >
+              {(placeProvided, placeSnapshot) => (
+                <div
+                  className={`place-item ${
+                    placeSnapshot.isDragging ? "dragging" : ""
+                  }`}
+                  ref={placeProvided.innerRef}
+                  {...placeProvided.draggableProps}
+                  {...placeProvided.dragHandleProps}
+                  aria-keyshortcuts={dayKey === 'day0' ? dayKeys.map(key => key.slice(3)).join(' ') : undefined}
+                  onKeyDown={event => {
+                    if (dayKey !== 'day0' || placeSnapshot.isDragging || event.target !== event.currentTarget ||
+                        event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                    const target = `day${event.key}`;
+                    if (!dayKeys.includes(target)) return;
+                    event.preventDefault();
+                    onAssignDay({ day: dayKey, index }, target);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectPlace?.(place, dayKey, index); // 읽기 전용 상세 화면은 넘기지 않는다
+                  }}
+                >
+                  <SearchResultItem
+                    place={place}
+                    index={index + 1}
+                    onDelete={removeFromItinerary}
+                    isToggleOptimized={isToggleOptimized}
+                  >
+                    {inEditor && dayKey !== 'day0' && dayKeys.length > 1 && (
+                      <button type="button" className="rp-pin" disabled={busy}
+                        aria-label={`${place.name || place.placeName || '장소'} ${dayKey.slice(3)}일차 고정`}
+                        aria-pressed={lockedIds.has(place.id)}
+                        title={lockedIds.has(place.id) ? '날짜 고정 해제' : '최적화할 때 이 날짜에 고정'}
+                        onClick={event => {
+                          event.stopPropagation();
+                          onToggleLock(place.id);
+                        }}>
+                        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" stroke="currentColor"
+                          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                          <path d="M6 3h12l-2 2v5l3 3v2H5v-2l3-3V5Z" />
+                          <path d="M12 15v6" />
+                        </svg>
+                      </button>
+                    )}
+                  </SearchResultItem>
+                </div>
+              )}
+            </Draggable>
+          ))}
+          {listProvided.placeholder}
+        </div>
+      )}
+    </Droppable>
+  );
+
+  // 편집 화면에서는 상단 달력과 목록이 같은 드래그 영역을 공유한다.
+  const Scope = inEditor ? React.Fragment : DragDropContext;
   return (
-    <DragDropContext onDragEnd={onDragEnd}>
+    <Scope>
+      {pending && (
+        <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소">
+          <h3>미지정 <span className="rp-count">{itineraryByDay.day0.length}곳</span>
+            <span className="rp-key-tip">숫자 1~{dayKeys.length}로 일차 지정</span>
+          </h3>
+          {renderPlaces('day0', itineraryByDay.day0)}
+        </section>
+      )}
       {/* type="DAY"를 추가하여 Day끼리 드래그 가능하게 설정 */}
       <Droppable droppableId="all-days" type="DAY">
         {(provided) => (
@@ -36,6 +122,7 @@ const ItineraryListOptimized = ({
           >
             {dayKeys.map((dayKey, dayIndex) => {
               const dayPlaces = itineraryByDay[dayKey] || [];
+              const date = calendar?.[Number(dayKey.slice(3)) - 1];
 
               return (
                 // Day 자체를 Draggable로 감싸기
@@ -47,16 +134,14 @@ const ItineraryListOptimized = ({
                   {(dayProvided, daySnapshot) => (
                     <div
                       className="day-box"
+                      data-add-target={dayKey === addDay || undefined}
                       ref={dayProvided.innerRef}
                       {...dayProvided.draggableProps}
                       style={{
                         ...dayProvided.draggableProps.style,
                         // 드래그 중일 때 약간의 스타일 변화 (선택사항)
                         opacity: daySnapshot.isDragging ? 0.9 : 1,
-                        marginBottom: '20px',
                         background: 'white',
-                        borderRadius: '8px',
-                        border: '1px solid #eee'
                       }}
                     >
                       {/* Day 헤더 (여기를 잡고 드래그해야 함 -> dragHandleProps) */}
@@ -66,73 +151,26 @@ const ItineraryListOptimized = ({
                         onClick={() => onSelectDay && onSelectDay(dayKey)}
                         style={{
                           cursor: 'grab', // 손바닥 모양 커서
-                          padding: '12px',
-                          borderBottom: '1px solid #eee',
-                          background: '#fafafa',
-                          borderRadius: '8px 8px 0 0',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between'
                         }}
                       >
                         <h3 className="day-title" style={{ margin: 0, fontSize: '18px' }}>
-                           Day {dayIndex + 1}
+                          {calendar ? <span className="day-original">Day {dayIndex + 1}</span> : <>Day {dayIndex + 1}</>}
+                          {calendar && <span className="rp-stop-title">
+                            {dayIndex + 1}일차
+                            {date && <span className="rp-stop-date">{date.stamp} {date.weekday}</span>}
+                          </span>}
                         </h3>
+                        {calendar && <span className="rp-count">
+                          {dayKey === addDay && <span className="rp-target-label">추가 대상</span>}
+                          {dayPlaces.length}곳
+                        </span>}
                         <span style={{ fontSize: '12px', color: '#999' }}>↕</span>
                       </div>
 
-                      {/* 내부: 장소 리스트 (Droppable type="PLACE") */}
-                      {/* 기존 droppableId={dayKey} 유지 */}
-                      <Droppable droppableId={dayKey} type="PLACE">
-                        {(listProvided) => (
-                          <div
-                            ref={listProvided.innerRef}
-                            {...listProvided.droppableProps}
-                            style={{ padding: '10px', minHeight: '50px' }}
-                          >
-                            {dayPlaces.length === 0 && (
-                               <div style={{textAlign:'center', color:'#ccc', fontSize:'13px', padding:'10px'}}>
-                                 장소를 추가해주세요
-                               </div>
-                            )}
-
-                            {dayPlaces.map((place, index) => (
-                              <Draggable
-                                key={place.id}
-                                draggableId={String(place.id)}
-                                index={index}
-                              >
-                                {(placeProvided, placeSnapshot) => (
-                                  <div
-                                    className={`place-item ${
-                                      placeSnapshot.isDragging ? "dragging" : ""
-                                    }`}
-                                    ref={placeProvided.innerRef}
-                                    {...placeProvided.draggableProps}
-                                    {...placeProvided.dragHandleProps}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onSelectPlace?.(place, dayKey, index); // 읽기 전용 상세 화면은 넘기지 않는다
-                                    }}
-                                    style={{
-                                      ...placeProvided.draggableProps.style,
-                                      marginBottom: '8px'
-                                    }}
-                                  >
-                                    <SearchResultItem
-                                      place={place}
-                                      index={index + 1}
-                                      onDelete={removeFromItinerary}
-                                      isToggleOptimized={isToggleOptimized}
-                                    />
-                                  </div>
-                                )}
-                              </Draggable>
-                            ))}
-                            {listProvided.placeholder}
-                          </div>
-                        )}
-                      </Droppable>
+                      {renderPlaces(dayKey, dayPlaces)}
                     </div>
                   )}
                 </Draggable>
@@ -142,7 +180,7 @@ const ItineraryListOptimized = ({
           </div>
         )}
       </Droppable>
-    </DragDropContext>
+    </Scope>
   );
 };
 
