@@ -11,10 +11,12 @@ import { creditOf, photoCreditOf } from "../../lib/placePhoto.js";
 import "../../resources/css/RankingPage.css";
 import { useNavigate } from "react-router-dom";
 
+const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+
 const RankingComponent = () => {
   const navigate = useNavigate();
   const [places, setPlaces] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(API_KEY));
   const [error, setError] = useState("");
   const [seasonName, setSeasonName] = useState("");
 
@@ -74,6 +76,9 @@ const RankingComponent = () => {
     const seasonMap = { spring: "봄", summer: "여름", autumn: "가을", winter: "겨울" };
     setSeasonName(seasonMap[s]);
 
+    // 키가 없으면 Google을 부르지 않고 안내만 한다.
+    if (!API_KEY) return;
+
     const loadRanking = async () => {
       try {
         setLoading(true);
@@ -118,12 +123,17 @@ const RankingComponent = () => {
       </h2> 
 
       {/* 지도가 없는 화면이라 목록 전체가 Google Maps 정보임을 따로 표시한다 */}
-      {!loading && !error && <div className="ranking-subtitle"><GoogleCredit /></div>}
+      {API_KEY && !loading && !error && <div className="ranking-subtitle"><GoogleCredit /></div>}
 
+      {!API_KEY && (
+        <p className="loading-text" role="note">
+          지도 키가 없는 환경이라 랭킹을 표시하지 않습니다. 랭킹은 Google 장소 정보를 사용합니다.
+        </p>
+      )}
       {loading && <p className="loading-text">데이터를 분석 중입니다...</p>}
       {error && <p className="error-text">{error}</p>}
 
-      {!loading && !error && (
+      {API_KEY && !loading && !error && (
         <div className="ranking-grid">
           {places.map((p, index) => {
             const isExpanded = expandedIds.has(p.place_id);
@@ -194,9 +204,7 @@ const loadGoogleScript = () => {
       return;
     }
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${
-      import.meta.env.VITE_GOOGLE_MAPS_API_KEY
-    }&libraries=places`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${API_KEY}&libraries=places`;
     script.async = true;
     script.onload = resolve;
     script.onerror = reject;
