@@ -3,10 +3,12 @@ import Footer from '../components/common/Footer';
 import { Routes, Route } from 'react-router-dom';
 // 경로 오류 수정
 import '../resources/css/MyTravelPage.css';
+import { useAuth } from './Login/AuthContext';
 
 // 하위 View 컴포넌트는 주석 처리 유지 (실제 개발 시 활성화)
 
 function MyTravelPage() {
+  const { logout } = useAuth();
   // 사용자 정보는 실제로는 API 호출 등을 통해 가져와야 합니다.
   const userData = {
     nickname: "안녕 나는 여행자라네 <= 닉네임",
@@ -76,19 +78,9 @@ function MyTravelPage() {
             <div className="account-section">
               <h2 className="section-title">계정 관리</h2>
               <ul className="account-list">
-                <li><a href="/change-password">비밀번호 변경</a></li>
-                <li><a href="/logout">로그아웃</a></li>
+                <li><button type="button" onClick={() => logout()}>로그아웃</button></li>
                 {/* 추가 계정 관리 메뉴 */}
               </ul>
-            </div>
-            {/* 4. 문의하기 / 고객 지원 섹션 추가 */}
-            <div className="support-section">
-              <h2 className="section-title">궁금한 점이 있으신가요?</h2>
-              <p>자주 묻는 질문(FAQ)을 확인하거나 1:1 문의를 남겨주세요.</p>
-              <div className="support-links">
-                <a href="/faq" className="support-button faq-button">자주 묻는 질문 (FAQ)</a>
-                <a href="/inquiry" className="support-button inquiry-button">📞 1:1 문의하기</a>
-              </div>
             </div>
             {/* Nested Route 영역은 유지하거나 필요에 따라 제거/조정 */}
             {/* <Routes> ... </Routes> */}

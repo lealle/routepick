@@ -103,74 +103,19 @@
   /* 리스트 항목 구분선 */
 }
 
-.account-list a {
-  text-decoration: none;
+.account-list button {
+  width: 100%;
+  /* 줄 전체를 클릭 영역으로 */
+  padding: 0;
+  border: none;
+  background: none;
   color: #333;
-  display: block;
-  /* 링크 전체를 클릭 영역으로 */
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.account-list a:hover {
+.account-list button:hover {
   color: #00bcd4;
   /* 호버 시 색상 변경 */
-}
-
-/* --- 4. 문의하기 / 고객 지원 섹션 --- */
-.support-section {
-  margin-top: 40px;
-  /* 위에 있는 계정 관리 섹션과 간격 두기 */
-  padding: 25px;
-  border: 1px solid #c7e5f1;
-  /* 테두리 강조 (선택 사항) */
-  border-radius: 8px;
-  background-color: #f0f8ff;
-  /* 연한 배경색 */
-  text-align: center;
-}
-
-.support-section .section-title {
-  font-size: 1.4em;
-  color: #007bff;
-  /* 제목 색상 변경 */
-  border-bottom: none;
-  /* 구분선 제거 */
-  margin-bottom: 10px;
-}
-
-.support-section p {
-  margin-bottom: 20px;
-  color: #555;
-}
-
-.support-links {
-  display: flex;
-  justify-content: center;
-  gap: 15px;
-  /* 버튼 사이 간격 */
-}
-
-.support-button {
-  display: inline-block;
-  padding: 10px 20px;
-  border-radius: 5px;
-  text-decoration: none;
-  font-weight: bold;
-  transition: background-color 0.3s;
-}
-
-.faq-button {
-  background-color: #ffffff;
-  color: #007bff;
-  border: 1px solid #007bff;
-}
-
-.inquiry-button {
-  background-color: #007bff;
-  /* 주 색상 버튼 */
-  color: white;
-  border: 1px solid #007bff;
-}
-
-.support-button:hover {
-  opacity: 0.9;
 }
