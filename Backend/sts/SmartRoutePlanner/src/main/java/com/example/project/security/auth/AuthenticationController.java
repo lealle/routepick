@@ -1,17 +1,22 @@
 package com.example.project.security.auth;
 
 
-import java.io.IOException;
+import java.util.stream.Collectors;
 
+import org.springframework.context.support.DefaultMessageSourceResolvable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import com.example.project.global.exception.CustomException;
+
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -23,8 +28,15 @@ public class AuthenticationController {
 
   @PostMapping("/register")
   public ResponseEntity<AuthenticationResponse> register(
-      @RequestBody RegisterRequest request
+      @Valid @RequestBody RegisterRequest request,
+      BindingResult errors
   ) {
+    if (errors.hasErrors()) {
+      // 가입 화면은 message를 그대로 보여 준다. 공통 처리기의 "email: " 같은 항목 이름을 빼고 한 번에 모두 알린다.
+      throw new CustomException(errors.getAllErrors().stream()
+          .map(DefaultMessageSourceResolvable::getDefaultMessage)
+          .distinct().sorted().collect(Collectors.joining(" ")), "INVALID_REQUEST");
+    }
     return ResponseEntity.ok(service.register(request));
   }
   @PostMapping("/authenticate")
@@ -35,11 +47,10 @@ public class AuthenticationController {
   }
 
   @PostMapping("/refresh-token")
-  public void refreshToken(
-      HttpServletRequest request,
-      HttpServletResponse response
-  ) throws IOException {
-    service.refreshToken(request, response);
+  public ResponseEntity<AuthenticationResponse> refreshToken(
+      @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+  ) {
+    return ResponseEntity.ok(service.refreshToken(authHeader));
   }
 
   @GetMapping("/demo-controller")

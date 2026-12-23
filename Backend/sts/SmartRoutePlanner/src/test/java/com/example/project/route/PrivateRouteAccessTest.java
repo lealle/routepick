@@ -50,6 +50,7 @@ import com.example.project.route.repository.RoutePlaceRepository;
 import com.example.project.route.repository.RouteRepository;
 import com.example.project.route.service.RouteCommandService;
 import com.example.project.route.service.RouteService;
+import com.example.project.security.token.TokenRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -113,7 +114,7 @@ class PrivateRouteAccessTest {
                                 new MemberLikeRouteService(likeRepository, userRepository, routeRepository)),
                         new TravelUserController(
                                 new TravelUserService(mock(PasswordEncoder.class), userRepository, likeRepository,
-                                        routeService)))
+                                        mock(TokenRepository.class), routeService)))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
