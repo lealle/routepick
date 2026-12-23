@@ -222,7 +222,6 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     }
 
     if (!payload) return false;
-    console.log("🚀 서버로 전송할 데이터:", payload); // 디버깅용 로그
 
     return save(() => api.createRoute(payload), (newRouteId) => {
       alert("일정이 저장되었습니다!");
@@ -255,7 +254,6 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     }
 
     if (!payload) return false;
-    console.log("🚀 수정 요청 데이터:", payload);
 
     // (2) API 호출 (PUT)
     return save(() => api.updateRoute(routeId, payload), () => {
