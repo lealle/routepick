@@ -33,6 +33,7 @@ import com.example.project.member.service.TravelUserService;
 import com.example.project.place.domain.Place;
 import com.example.project.route.domain.Route;
 import com.example.project.route.domain.RoutePlace;
+import com.example.project.route.service.RouteService;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -57,7 +58,8 @@ class MyLikedRoutesResponseTest {
         when(userRepository.findByEmail(me.getEmail())).thenReturn(Optional.of(me));
         when(likeRepository.findByUser(any())).thenAnswer(call -> List.copyOf(likes));
         mvc = MockMvcBuilders.standaloneSetup(new TravelUserController(
-                        new TravelUserService(mock(PasswordEncoder.class), userRepository, likeRepository)))
+                        new TravelUserService(mock(PasswordEncoder.class), userRepository, likeRepository,
+                                mock(RouteService.class))))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 // 날짜를 문자열로 쓰는 스프링 부트 기본값에 맞춥니다.
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json()

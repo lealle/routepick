@@ -104,14 +104,15 @@ class PrivateRouteAccessTest {
             return review;
         });
 
+        RouteService routeService = new RouteService(routeRepository, routePlaceRepository, userRepository);
         mvc = MockMvcBuilders.standaloneSetup(
-                        new RouteController(new RouteService(routeRepository, routePlaceRepository, userRepository),
-                                routeCommandService),
+                        new RouteController(routeService, routeCommandService),
                         new ReviewController(new ReviewService(reviewRepository, routeRepository, userRepository)),
                         new MemberLikeRouteController(
                                 new MemberLikeRouteService(likeRepository, userRepository, routeRepository)),
                         new TravelUserController(
-                                new TravelUserService(mock(PasswordEncoder.class), userRepository, likeRepository)))
+                                new TravelUserService(mock(PasswordEncoder.class), userRepository, likeRepository,
+                                        routeService)))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

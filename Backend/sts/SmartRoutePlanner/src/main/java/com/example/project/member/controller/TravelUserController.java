@@ -11,7 +11,7 @@ import com.example.project.member.dto.LikeRouteResponse;
 import com.example.project.member.dto.UpdateProfileRequest;
 import com.example.project.member.dto.UserInfoResponse;
 import com.example.project.member.service.TravelUserService;
-import com.example.project.route.domain.Route;
+import com.example.project.route.dto.RouteListItemDto;
 import com.example.project.security.user.ChangePasswordRequest;
 
 import lombok.RequiredArgsConstructor;
@@ -85,7 +85,8 @@ public class TravelUserController {
     // 7) 내가 만든 루트 목록
     // =========================
     @GetMapping("/routes")
-    public ResponseEntity<List<Route>> getMyCreatedRoutes(Principal principal) {
+    public ResponseEntity<List<RouteListItemDto>> getMyCreatedRoutes(Principal principal) {
+        // GET /api/route/member/{memberId} 와 같은 요약입니다.
         return ResponseEntity.ok(service.getMyCreatedRoutes(principal));
     }
 }
