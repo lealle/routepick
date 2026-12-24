@@ -7,6 +7,14 @@ MAX_DAYS = 10
 MISSING = object()
 
 
+def parse_fixed_days(places, n_days):
+    """날짜를 고정한 장소 {목록에서의 위치: 날짜}. fixed_day 가 1~n_days 정수가 아니면 ValueError."""
+    fixed = {i: parse_days(place["fixed_day"]) for i, place in enumerate(places) if "fixed_day" in place}
+    if any(day > n_days for day in fixed.values()):
+        raise ValueError("fixed_day must be within the trip")
+    return fixed
+
+
 def parse_days(value=MISSING):
     """days 가 없으면 기본값 1, 있으면 1~MAX_DAYS 정수만 허용합니다. 아니면 ValueError."""
     if value is MISSING:

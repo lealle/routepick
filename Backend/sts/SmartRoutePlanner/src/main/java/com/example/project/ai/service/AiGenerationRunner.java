@@ -48,9 +48,10 @@ public class AiGenerationRunner {
     }
 
     public void run(String jobId) {
-        AiGenerationJob started = update(jobId, job -> job.markRunning(clock.instant()));
-        if (started == null) {
-            return; // 이미 시간 초과 처리됐거나 다른 곳에서 끝난 작업
+        AiGenerationJob started = update(jobId, job -> job.isStale(clock.instant(), properties.staleAfter())
+                ? expire(job) : job.markRunning(clock.instant()));
+        if (started == null || !started.getStatus().isActive()) {
+            return; // 너무 오래 기다렸거나 다른 곳에서 이미 끝난 작업
         }
         try {
             AiGenerationRequest request = objectMapper.readValue(started.getRequestJson(), AiGenerationRequest.class);
@@ -81,6 +82,14 @@ public class AiGenerationRunner {
                 }
             }
         }
+    }
+
+    void timeOut(String jobId) {
+        update(jobId, this::expire);
+    }
+
+    private boolean expire(AiGenerationJob job) {
+        return job.markFailed("TIMEOUT", "일정 생성이 제한 시간 안에 끝나지 않았습니다.", clock.instant());
     }
 
     public void fail(String jobId, String code, String message) {

@@ -6,7 +6,7 @@ import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
-import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, unlockDay } from './lib/itinerary.js';
+import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
@@ -74,18 +74,6 @@ const App = () => {
   const latestItinerary = useRef(itineraryByDay);
   useEffect(() => { latestItinerary.current = itineraryByDay; }, [itineraryByDay]);
 
-  /* 혹시 페이지 이동 없이 날짜만 바뀌는 경우를 대비해 useEffect 추가 (선택 사항)
-     만약 App 컴포넌트가 아예 새로 마운트된다면 위의 useState 초기화로 충분합니다.
-  */
-  useEffect(() => {
-     if (scheduleData) {
-        console.log("📅 App.jsx: 일정 데이터 수신", scheduleData);
-        // 필요하다면 여기서 setItineraryByDay를 다시 호출해 리셋할 수도 있음
-        // setItineraryByDay(initializeItinerary()); 
-     }
-  }, [scheduleData]);
-
-
   const [isOptimized, setIsOptimized] = useState(false); // 지도에 날짜별 경로를 그릴지
   const [lockedIds, setLockedIds] = useState(() => new Map()); // 날짜를 고정한 장소(lib/itinerary.js의 lockDay)
 
@@ -107,10 +95,6 @@ const App = () => {
      📍 장소 검색창에서 직접 검색
   ============================================================ */
   const handleManualSearch = (place) => {
-  console.log("🔥 place 수신:", place);
-  console.log("geometry:", place.geometry);
-  console.log("location:", place.geometry?.location);
-
     // 좌표를 여러 방식으로 안전하게 꺼내도록 개선함
     const lat = 
     place.geometry?.location?.lat?.() ??
@@ -127,7 +111,6 @@ const App = () => {
     null;
 
     if (lat === null || lng === null) {
-      console.log("지원하지 않는 place 구조:", place);
       notify("장소 정보를 가져올 수 없습니다.", 'error');
       return;
     }
@@ -196,7 +179,6 @@ const App = () => {
 ============================================================ */
 const handleOptimize = async () => {
   if (optimizing.current) return;
-  console.log("🔥 handleOptimize 실행됨 시작");
 
   // 전체 장소 합치기 (동적 처리)
     const rawPlaces = sortedDayKeys(itineraryByDay).flatMap(day => itineraryByDay[day]);
@@ -227,8 +209,11 @@ const handleOptimize = async () => {
   setIsOptimizing(true);
   try {
     // Spring(/sts/api/ai/optimize) 경유. 본문은 기존과 동일
+    // 날짜를 고정한 장소는 그 날짜를 함께 보내, 서버가 그 상태에서 방문 순서를 계산하게 한다.
+    const fixedDays = new Map(toDays(itineraryByDay, dayCount)
+      .flatMap((places, i) => places.filter(({ id }) => lockedIds.has(id)).map(({ id }) => [id, i + 1])));
     const data = await aiClient.optimize({
-      places: totalPlaces,
+      places: totalPlaces.map((place) => (fixedDays.has(place.id) ? { ...place, fixed_day: fixedDays.get(place.id) } : place)),
       days: dayCount
     });
 
@@ -242,6 +227,7 @@ const handleOptimize = async () => {
     const optimizedDays = fitDays(mergeOptimized(totalPlaces, data?.optimized_places), dayCount);
     if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
+    // 서버가 fixed_day를 모르는 경우(예제 AI)에도 날짜는 지킨다. 이미 지켜졌으면 아무것도 바꾸지 않는다.
     const optimized = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
@@ -254,20 +240,16 @@ const handleOptimize = async () => {
     if (DEMO) notify(`예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`, 'success');
 
   } catch (err) {
-    console.log("❌ 최적화 중 오류 발생:", err?.status, err?.code);
+    console.error("최적화 중 오류 발생:", err?.status, err?.code);
     if (mounted.current) notify(aiErrorMessage(err, "백엔드 오류"), 'error');
   } finally {
     optimizing.current = false;
     setIsOptimizing(false);
   }
-
-  console.log("🔥 handleOptimize 끝까지 실행됨");
 };
 
 // 12/11 
 const handleNearby = async () => {
-  console.log("🍽️ handleNearby 실행 시작");
-
   // 1. 현재 일정이 있는지 확인
   if (!itineraryByDay || Object.keys(itineraryByDay).length === 0) {
     notify("최적화된 일정이 없습니다. 먼저 일정을 최적화해주세요.", 'warning');
@@ -322,8 +304,6 @@ const handleNearby = async () => {
     console.error("❌ 맛집 검색 중 오류 발생:", err?.status, err?.code);
     notify(aiErrorMessage(err, "맛집 추천 기능을 수행하는 중 오류가 발생했습니다."), 'error');
   }
-
-  console.log("🍽️ handleNearby 끝까지 실행됨");
 };
 
   /* ============================================================

@@ -8,6 +8,10 @@
   top: 10px;
   right: 10px;
 
+  padding: 6px;
+  border: 0;
+  background: none;
+  line-height: 0;
   cursor: pointer;
   color: white;              /* 사진 위라 흰색이 제일 안정적 */
 
@@ -68,7 +72,21 @@
     flex-direction: column; /* 세로로 쌓기 */
     justify-content: center; /* 세로 중앙 정렬 */
     align-items: center; /* 가로 중앙 정렬 */
-} 
+    gap: 40px;
+    min-height: 180px;
+    border: 0;
+    color: inherit;
+}
+
+.history-add-mark {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.history-add-label {
+  font-size: 18px;
+  font-weight: 500;
+}
 
 /* 불러오는 중·일정 없음·실패 안내 */
 .history-notice {
@@ -106,7 +124,11 @@
 
 /* ❤️ 좋아요 아이콘 */
 .history-like-icon {
-  position: absolute;
+  flex: none;
+  padding: 4px;
+  border: 0;
+  background: none;
+  line-height: 0;
   cursor: pointer;
 }
 
@@ -142,21 +164,6 @@
   font-weight: 700;
 }
 
-/* 태그 */
-.history-tags {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-  flex-wrap: wrap;
-}
-
-.tag {
-  background: #eaeaea;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-}
-
 /* 버튼 */
 .history-btn-area {
   display: flex;
@@ -182,4 +189,18 @@
 
 .btn-share {
   background: #f2f2f2;
+}
+
+/* 휴대폰: 카드를 한 줄에 하나씩 */
+@media (max-width: 700px) {
+  .history-title {
+    padding: 0 20px;
+    font-size: 24px;
+  }
+
+  .history-wrapper {
+    grid-template-columns: minmax(0, 1fr);
+    width: calc(100% - 32px);
+    margin-top: 30px;
+  }
 }

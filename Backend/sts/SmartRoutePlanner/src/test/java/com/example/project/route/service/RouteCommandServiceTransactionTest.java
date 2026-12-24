@@ -127,9 +127,7 @@ class RouteCommandServiceTransactionTest {
         runner.run(ctx -> {
             RouteRepository routeRepository = ctx.getBean(RouteRepository.class);
             PlaceResolver resolver = ctx.getBean(PlaceResolver.class);
-            Route route = new Route();
-            route.setUser(TravelUser.builder().id(1).build());
-            when(routeRepository.findById(10L)).thenReturn(Optional.of(route));
+            when(routeRepository.findOwnerId(10L)).thenReturn(Optional.of(1));
 
             assertThatThrownBy(() -> ctx.getBean(RouteCommandService.class).updateRoute(10L, requestWith("a"), 2))
                     .isInstanceOf(AccessDeniedException.class);

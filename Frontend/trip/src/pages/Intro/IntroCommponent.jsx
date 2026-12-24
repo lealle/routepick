@@ -98,7 +98,7 @@ function IntroCommponent() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
             />
-            <span className="search-icon" onClick={handleSearch}><FaSearch /></span>
+            <button type="submit" className="search-icon" aria-label="검색"><FaSearch /></button>
           </form>
           <br />
           <Link to="/survey/SurveyFirstPage" className="cta-button">
@@ -108,16 +108,9 @@ function IntroCommponent() {
             직접 일정 만들기
           </Link>
 
-          <a
-            href="#"
-            className="info-link"
-            onClick={(e) => {
-              e.preventDefault();
-              setIsOpen(true);
-            }}
-          >
+          <button type="button" className="info-link" onClick={() => setIsOpen(true)}>
             AI 일정 설계는 어떻게 동작하나요?
-          </a><br />
+          </button><br />
         </section>
         {/* 아래다 그리드로 묶음 */}
         <section className="section-base experience-section">

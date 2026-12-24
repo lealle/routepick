@@ -506,6 +506,19 @@ test('lock date during optimization', async (t) => {
   assert.deepEqual(ui.ai, ['optimize']);
 });
 
+test('고정한 장소의 날짜를 서버에 보내고, 일정에는 남기지 않는다', async (t) => {
+  const sent = [];
+  const ui = await build(t, { ai: { optimize: (body) => { sent.push(body); return spread(body); } }, api: { post: () => 55 } });
+  const pin = ui.find('rp-pin')[1]; // 장소 2, 1일차
+  await ui.press(pin);
+  await press(ui, '5일 코스로 최적화하기');
+  assert.deepEqual(sent[0].places.map((place) => place.fixed_day), [undefined, 1, undefined, undefined, undefined, undefined]);
+  // 고정을 풀면 받은 결과에 섞인 값을 다시 보내지 않는다
+  await ui.press(ui.find('rp-pin').find((node) => node.props['aria-pressed']));
+  await press(ui, '다시 최적화');
+  assert.deepEqual(sent[1].places.filter((place) => 'fixed_day' in place), []);
+});
+
 test('compare and restore draft', async (t) => {
   const ui = await open(t, { state: FIVE_DAYS, ai: { optimize: spread } });
   for (const n of [1, 2, 3]) await add(ui, searched(n));

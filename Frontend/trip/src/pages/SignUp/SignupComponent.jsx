@@ -170,14 +170,14 @@ const SignupComponent = () => {
                 onChange={handleChange}
                 required
               />
-              <div 
-                className="password-toggle" 
+              <button
+                type="button"
+                className="password-toggle"
                 onClick={() => setShowPassword(!showPassword)}
-                role="button"
                 aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}
               >
                 {showPassword ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
-              </div>
+              </button>
             </div>
              {/* 8자 미만일 때 오류 메시지 표시 */}
             {!isPasswordValid && formData.password.length > 0 && (
@@ -198,14 +198,14 @@ const SignupComponent = () => {
                 onChange={handleChange}
                 required
               />
-              <div 
-                className="password-toggle" 
+              <button
+                type="button"
+                className="password-toggle"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                role="button"
                 aria-label={showConfirmPassword ? "비밀번호 숨기기" : "비밀번호 보기"}
               >
                 {showConfirmPassword ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
-              </div>
+              </button>
             </div>
             {/* 비밀번호가 다르고, 확인 필드에 내용이 있을 때만 오류 메시지 표시 */}
             {!passwordMatch && formData.confirmPassword.length > 0 && (

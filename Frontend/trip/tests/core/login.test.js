@@ -7,6 +7,7 @@ import { httpError, lostConnection, openScreen } from './screenHarness.js';
 const issued = { access_token: 'fixture', refresh_token: 'fixture-refresh', user_id: 7 };
 const REJECTED = /이메일 또는 비밀번호가 틀렸습니다/;
 const UNAVAILABLE = /서버에 연결하지 못했거나/;
+const TOO_MANY = /여러 번 틀렸/;
 
 /** 로그인 화면을 채워 엽니다. 로그인 함수는 AuthContext.jsx의 실제 코드이고, respond가 서버 대신 답합니다. */
 async function openLogin(respond) {
@@ -43,6 +44,7 @@ for (const [name, respond, message, other] of [
   // 서버는 틀린 이메일·비밀번호를 400으로 거절한다(ErrorResponseHttpTest).
   ['거절(400)', () => { throw httpError(400); }, REJECTED, UNAVAILABLE],
   ['거절(401)', () => { throw httpError(401, ''); }, REJECTED, UNAVAILABLE],
+  ['여러 번 틀려 잠시 막힘(429)', () => { throw httpError(429); }, TOO_MANY, UNAVAILABLE],
   ['서버 오류(500)', () => { throw httpError(500); }, UNAVAILABLE, REJECTED],
   ['프록시가 서버에 연결하지 못함(502)', () => { throw httpError(502, ''); }, UNAVAILABLE, REJECTED],
   ['동시 저장 충돌(409)', () => { throw httpError(409); }, UNAVAILABLE, REJECTED],
@@ -80,6 +82,16 @@ test('로그인을 연달아 눌러도 요청은 한 번이고, 실패하면 다
   answer.resolve(issued);
   await ui.settle();
   assert.deepEqual(ui.log.navigate, ['/']);
+});
+
+test('비밀번호 보기는 이름이 있는 단추이고 로그인을 보내지 않는다', async () => {
+  const { ui, sent } = await openLogin(() => issued);
+  const toggle = () => ui.find('password-toggle')[0];
+  const type = () => ui.nodes.find((node) => node.props.id === 'password').props.type;
+  assert.deepEqual([toggle().type, toggle().props.type, toggle().props['aria-label'], type()], ['button', 'button', '비밀번호 보기', 'password']);
+  await ui.press(toggle());
+  assert.deepEqual([toggle().props['aria-label'], type()], ['비밀번호 숨기기', 'text']);
+  assert.deepEqual(sent, []);
 });
 
 test('아직 만들지 않은 비밀번호 찾기와 SNS 로그인은 보이지 않는다', async () => {

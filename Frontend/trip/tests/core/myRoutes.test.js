@@ -6,13 +6,18 @@ import { httpError, lostConnection, openScreen } from './screenHarness.js';
 
 const PATH = 'pages/History/HistoryComponent.jsx';
 const route = (n) => ({ routeId: n, title: `합성 일정 ${n}`, startDate: '2026-12-01', endDate: '2026-12-03', mainPlaceGoogleId: `test-place-0${n}` });
-const open = (get, options) => openScreen(PATH, { ...options, api: { get, delete: () => null } });
+const LIKES = '/sts/api/v1/users/7/likes';
+// 서버는 일정 번호를 hashid로만 받고(HashidToLongConverter), 목록에는 원래 번호를 준다.
+const likeOf = (n) => `/sts/api/v1/users/7/routes/hash-${n}/likes`;
+// likes는 하트 목록 응답이고, 나머지 조회는 get이 답한다.
+const open = (get, { likes = () => [], api, ...options } = {}) =>
+  openScreen(PATH, { ...options, api: { get: (url) => (url === LIKES ? likes() : get(url)), delete: () => null, ...api } });
 const titles = (ui) => ui.find('history-date-title').map((node) => node.props.children);
 const hearts = (ui) => ui.nodes.filter(({ type }) => type === 'heart-on' || type === 'heart-off').map(({ type }) => type);
 const heartButtons = (ui) => ui.find((node) => node.props.onClick && /^heart-/.test(node.props.children?.type));
 const button = (ui, label) => ui.find((node) => node.type === 'button' && node.props.children === label)[0];
 const noCard = (ui) => {
-  for (const name of ['history-card', 'btn-detail', 'btn-share', 'trash']) assert.equal(ui.find(name).length, 0, name);
+  for (const name of ['history-card', 'btn-detail', 'btn-share', 'history-trash-icon']) assert.equal(ui.find(name).length, 0, name);
 };
 
 test('불러오는 동안에는 안내만 보이고 카드가 없다', async () => {
@@ -105,11 +110,11 @@ test('다시 조회하는 동안 기존 카드를 유지하고, 늦게 온 이�
   const ui = await open(() => new Promise((resolve) => { waiting.push(resolve); }));
   waiting[0]([route(1), route(2)]);
   await ui.settle();
-  await ui.press(ui.find('trash')[0]); // 삭제하면 목록을 다시 조회한다
+  await ui.press(ui.find('history-trash-icon')[0]); // 삭제하면 목록을 다시 조회한다
   assert.equal(waiting.length, 2);
   assert.deepEqual(titles(ui), ['합성 일정 1', '합성 일정 2']);
   assert.doesNotMatch(ui.text, /불러오는 중/);
-  await ui.press(ui.find('trash')[0]);
+  await ui.press(ui.find('history-trash-icon')[0]);
   waiting[2]([route(2)]);
   await ui.settle();
   waiting[1]([route(1), route(2)]);
@@ -277,4 +282,53 @@ test('누르지 않은 일정의 하트는 꺼져 있다', async () => {
   const ui = await open(() => [route(1), route(2)]);
   await ui.settle();
   assert.deepEqual(hearts(ui), ['heart-off', 'heart-off']);
+});
+
+test('누른 하트를 서버에 저장하고, 다시 열면 저장한 하트가 켜져 있다', async () => {
+  const sent = [];
+  const ui = await open(() => [route(1), route(2)], {
+    likes: () => [{ likeId: 1, routeId: 2 }],
+    api: { place: (url) => { sent.push(['POST', url]); }, delete: (url) => { sent.push(['DELETE', url]); } },
+  });
+  await ui.settle();
+  assert.deepEqual(hearts(ui), ['heart-off', 'heart-on']);
+  await ui.press(heartButtons(ui)[0]);
+  await ui.press(heartButtons(ui)[1]);
+  assert.deepEqual(hearts(ui), ['heart-on', 'heart-off']);
+  assert.deepEqual(sent, [['POST', likeOf(1)], ['DELETE', likeOf(2)]]);
+});
+
+test('하트를 저장하지 못하면 되돌리고 알린다', async () => {
+  const ui = await open(() => [route(1)], { api: { place: () => { throw httpError(500); } } });
+  await ui.settle();
+  await ui.press(heartButtons(ui)[0]);
+  assert.deepEqual(hearts(ui), ['heart-off']);
+  assert.match(ui.log.alerts.join(), /하트를 저장하지 못했습니다/);
+});
+
+test('다른 창에서 이미 누른 하트는 실패로 보지 않는다', async () => {
+  const ui = await open(() => [route(1)], { api: { place: () => { throw httpError(400, { code: 'LIKE_DUPLICATE' }); } } });
+  await ui.settle();
+  await ui.press(heartButtons(ui)[0]);
+  assert.deepEqual(hearts(ui), ['heart-on']);
+  assert.deepEqual(ui.log.alerts, []);
+});
+
+test('저장을 기다리는 동안 같은 하트를 또 눌러도 요청은 한 번이다', async () => {
+  let sent = 0;
+  const ui = await open(() => [route(1)], { api: { place: () => { sent++; return new Promise(() => {}); } } });
+  await ui.settle();
+  await ui.press(heartButtons(ui)[0]);
+  await ui.press(heartButtons(ui)[0]);
+  assert.equal(sent, 1);
+  assert.deepEqual(hearts(ui), ['heart-on']);
+});
+
+test('새 일정, 삭제, 하트는 키보드로 누를 수 있는 이름 있는 단추다', async () => {
+  const ui = await open(() => [route(1)]);
+  await ui.settle();
+  assert.equal(ui.find('history-card2')[0].type, 'button');
+  const names = ui.find('button').map((node) => node.props['aria-label']).filter(Boolean);
+  assert.deepEqual(names, ['합성 일정 1 삭제', '합성 일정 1 하트']);
+  assert.equal(heartButtons(ui)[0].props['aria-pressed'], false);
 });

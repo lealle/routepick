@@ -130,7 +130,7 @@ export async function createStage({ params, state = null, api = {}, user = { mem
       useLocation: () => location, useParams: () => params, useNavigate: () => navigate,
     },
     axios: { default: { create: () => client } },
-    axiosConfig: { default: { get: send('get'), post: send('place', log.place) } }, // 예제 장소 등록과 마이페이지가 쓰는 인증된 공용 클라이언트
+    axiosConfig: { default: { get: send('get'), post: send('place', log.place), delete: send('delete') } }, // 예제 장소 등록, 마이페이지, 하트가 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
     notify: { notify }, 'react-dom': { createPortal: (children) => children },
     AuthContext: { useAuth: () => ({ user, ...session }) },
@@ -243,7 +243,7 @@ export function savedRoute(days, { startDate = '2026-12-01', endDate } = {}) {
   const last = new Date(`${startDate}T00:00:00Z`);
   last.setUTCDate(last.getUTCDate() + days.length - 1);
   return {
-    routeId: 55, memberId: 7, title: '합성 일정', startDate, endDate: endDate ?? last.toISOString().slice(0, 10),
+    routeId: 55, memberId: 7, title: '합성 일정', startDate, endDate: endDate ?? last.toISOString().slice(0, 10), editVersion: 3,
     places: days.map((day) => day.map((n, i) => ({
       id: 100 + n, googlePlaceId: `test-place-0${n}`, name: `장소 ${n}`, formattedAddress: `합성 주소 ${n}`,
       lat: 37 + n / 100, lng: 127 + n / 100, rating: 4, userRatingsTotal: 10,

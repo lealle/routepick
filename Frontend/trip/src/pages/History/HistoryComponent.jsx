@@ -6,6 +6,8 @@ import Modal from "react-modal";
 import OwnCalendar from "./../survey/OwnCalendar";
 import { Link, useNavigate } from "react-router-dom";
 import useRouteLogic from "./../Route/useRouteLogic";
+import api from "../Login/axiosConfig";
+import { useAuth } from "../Login/AuthContext";
 import PlacePhoto from "../../components/PlacePhoto";
 import { loginPath } from '../../lib/loginReturn.js';
 import { notify } from '../../lib/notify';
@@ -41,8 +43,11 @@ const HistoryComponent = () => {
   const latestShare = useRef(null);
   const changingShare = useRef(false); // 단추가 다시 그려지기 전의 두 번째 누름도 막는다
 
-  // 하트를 누른 일정의 routeId. 서버에 저장하지 않으므로 새로고침하면 사라진다.
-  const [likedIds, setLikedIds] = useState(new Set());
+  // 하트를 누른 일정의 routeId. 서버에서 받기 전에는 null이고 그동안은 누를 수 없다.
+  const [likedIds, setLikedIds] = useState(null);
+  const savingLikes = useRef(new Set()); // 저장 답을 기다리는 일정. 같은 하트를 두 번 보내지 않는다
+  const { user } = useAuth();
+  const likesUrl = `/sts/api/v1/users/${user?.memberId}`;
 
   const cards = myRoutes.map((item, idx) => ({
     id: idx + 1,
@@ -56,26 +61,44 @@ const HistoryComponent = () => {
     temp: item.title,
     distance: item.place_name,
     region: item.mainPlaceName,
-    tags: ["실내여행지", "바다"],
-    liked: likedIds.has(item.routeId),
+    liked: Boolean(likedIds?.has(item.routeId)),
     mainPlace: { place_id: item.mainPlaceGoogleId },
   }));
 
   
   useEffect(() => {
-    console.log("📌 HistoryComponent mounted");
     handleGetMyRoutes();
+    if (!user?.memberId) return;
+    // 하트를 받지 못해도 일정은 볼 수 있다. 로그인이 끝난 경우의 안내는 일정 조회가 맡는다.
+    api.get(`${likesUrl}/likes`, { _skipLoginRedirect: true })
+      .then(({ data }) => setLikedIds(new Set(data.map(({ routeId }) => routeId))))
+      .catch(() => setLikedIds(new Set()));
   }, []);
 
-const toggleLike = (id) => {
-  setLikedIds((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
-};
-// 기존에 작성하신 cards 변수 선언 바로 아래에 추가하세요
+  const toggleLike = async (id, liked) => {
+    if (savingLikes.current.has(id)) return;
+    savingLikes.current.add(id);
+    const show = (on) => setLikedIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    show(!liked);
+    try {
+      const url = `${likesUrl}/routes/${encodeId(id)}/likes`;
+      await (liked ? api.delete(url) : api.post(url));
+    } catch (error) {
+      // 다른 창에서 이미 누르거나 취소했으면 원하는 상태가 된 것이다.
+      if (!["LIKE_DUPLICATE", "LIKE_NOT_FOUND"].includes(error.response?.data?.code)) {
+        show(liked);
+        notify("하트를 저장하지 못했습니다. 잠시 뒤 다시 시도해주세요.", 'error');
+      }
+    } finally {
+      savingLikes.current.delete(id);
+    }
+  };
+
   const handleCopy = () => {
     let copied = false;
     try {
@@ -140,11 +163,10 @@ const toggleLike = (id) => {
     });
   };
 
-  console.log(myRoutes);
-
   return (
     <div className="history-wrapper">
-      <div
+      <button
+        type="button"
         className="history-card2"
         onClick={() => {
           handleDateSelectComplete(null); // 달력은 열 때마다 비어 있으므로 전에 고른 날짜도 비운다
@@ -152,11 +174,9 @@ const toggleLike = (id) => {
           setIsOpen(true);
         }}
       >
-        <h1>➕</h1>
-        <br />
-        <br />
-        <h4>새로운 여행 일정 만들기</h4>
-      </div>
+        <span className="history-add-mark" aria-hidden="true">➕</span>
+        <span className="history-add-label">새로운 여행 일정 만들기</span>
+      </button>
 
       {listLoad.status === "loading" && cards.length === 0 && (
         <div className="history-notice" role="status">일정을 불러오는 중입니다...</div>
@@ -180,9 +200,10 @@ const toggleLike = (id) => {
           <div className="history-img-box">
             <PlacePhoto place={item.mainPlace} alt="trip" fallback={RoutePick} overlay />
 
-            <FaTrash
+            <button
+              type="button"
               className="history-trash-icon"
-              size={20}
+              aria-label={`${item.title} 삭제`}
               onClick={async (e) => {
                 e.stopPropagation();
                 if (window.confirm("정말 이 일정을 삭제하시겠습니까?")) {
@@ -190,44 +211,34 @@ const toggleLike = (id) => {
                   await handleGetMyRoutes();
                 }
               }}
-            />
+            >
+              <FaTrash size={20} />
+            </button>
           </div>
 
           <div className="history-info">
             <div className="history-date-line">
               <span className="history-date-title">{item.title}</span>  
-              <span 
-    onClick={() => toggleLike(item.routeId)}
-    style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-  >
-    {item.liked ? (
-  <FaHeart size={22} color="red" />
-) : (
-  <FaRegHeart size={22} color="#555" />
-)}
-  </span>           
+              <button
+                type="button"
+                className="history-like-icon"
+                aria-label={`${item.title} 하트`}
+                aria-pressed={item.liked}
+                disabled={!likedIds}
+                onClick={() => toggleLike(item.routeId, item.liked)}
+              >
+                {item.liked ? <FaHeart size={22} color="red" /> : <FaRegHeart size={22} color="#555" />}
+              </button>
             </div>  
             <div className="history-time-temp">
               <span>🕒 {item.starttime} ~ {item.endtime}</span>
-              
             </div>
-         
-         
-
-            {/* <div className="history-tags">
-              {item.tags.map((t, index) => (
-                <span key={index} className="tag">
-                  태그 들어갈 예정
-                </span>
-              ))}
-            </div> */}
-            </div>
+          </div>
 
             <div className="history-btn-area">
               <button
                 className="btn-detail"
                 onClick={() => {
-                  console.log("➡️ 상세보기 이동 detailId:", Number(item.routeId));
                   navigate(`/mapdetail/${encodeId(item.routeId)}`, {
                     state: { detailId: encodeId(item.routeId) },
                   });

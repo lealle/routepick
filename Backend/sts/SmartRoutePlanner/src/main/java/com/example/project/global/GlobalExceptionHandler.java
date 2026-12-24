@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.*;
 
 import com.example.project.global.exception.CustomException;
 import com.example.project.global.exception.ExternalApiUnavailableException;
+import com.example.project.global.exception.RouteEditConflictException;
 import com.example.project.global.exception.RouteSaveKeyReusedException;
+import com.example.project.security.auth.LoginRateLimitedException;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -66,6 +68,21 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(response);
+    }
+
+    /** 비밀번호를 너무 자주 틀림 → 429 */
+    @ExceptionHandler(LoginRateLimitedException.class)
+    public ResponseEntity<ErrorResponse> handleLoginRateLimited(LoginRateLimitedException e) {
+
+        ErrorResponse response = ErrorResponse.builder()
+                .success(false)
+                .message(e.getMessage())
+                .code("LOGIN_RATE_LIMITED")
+                .build();
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
                 .body(response);
     }
 
@@ -131,6 +148,19 @@ public class GlobalExceptionHandler {
                 .success(false)
                 .message("저장할 수 없는 값이거나 이미 저장된 데이터와 충돌합니다. 확인 후 다시 시도해 주세요.")
                 .code("DATA_CONFLICT")
+                .build();
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    /** 다른 창이나 기기에서 먼저 고친 일정을 덮어쓰려 함 → 409. 저장된 내용은 그대로 둡니다. */
+    @ExceptionHandler(RouteEditConflictException.class)
+    public ResponseEntity<ErrorResponse> handleRouteEditConflict(RouteEditConflictException e) {
+
+        ErrorResponse response = ErrorResponse.builder()
+                .success(false)
+                .message(e.getMessage())
+                .code("ROUTE_EDIT_CONFLICT")
                 .build();
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);

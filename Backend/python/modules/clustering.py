@@ -1,14 +1,16 @@
 # 장소 좌표(lat, lng) 기반 KMeans 군집화 → n_days개 일정으로 분배.
 
+from scipy.optimize import linear_sum_assignment
 from sklearn.cluster import KMeans
 import math
 
 
 class DaySegmenter:
-    def segment(self, places, n_days):
-        """장소들을 n_days 만큼의 그룹으로 분할"""
+    def segment(self, places, n_days, fixed_days=None):
+        """장소들을 n_days 만큼의 그룹으로 분할. fixed_days는 날짜를 고정한 장소 {장소 위치: 날짜(1부터)}"""
         if not places: return places
         
+        trip_days = n_days
         if len(places) < n_days:
             print(f"⚠️ 장소 개수({len(places)})가 일정({n_days}일)보다 적어 조정됩니다.")
             n_days = len(places)
@@ -20,11 +22,43 @@ class DaySegmenter:
         
         # 결과 매핑. KMeans 군집 번호에는 순서가 없으므로 이동 순서로 날짜를 매긴다.
         labels = kmeans.labels_.tolist()
-        day_of = {label: day for day, label in enumerate(self._travel_order(coords, labels), start=1)}
-        for p, label in zip(places, labels):
-            p['day'] = day_of[label]
-            
+        order = self._travel_order(coords, labels)
+        if fixed_days:
+            days = self._days_with_fixed(coords, labels, order, trip_days, fixed_days)
+        else:
+            day_of = {label: day for day, label in enumerate(order, start=1)}
+            days = [day_of[label] for label in labels]
+        for p, day in zip(places, days):
+            p['day'] = day
+
         return places
+
+    @staticmethod
+    def _days_with_fixed(coords, labels, order, n_days, fixed_days):
+        """고정한 장소가 원래 날짜에 최대한 남도록 군집에 날짜를 매긴 뒤, 어긋난 고정 장소만 옮긴다."""
+        def assign(order):
+            """이동 순서(또는 그 반대)를 되도록 지키면서 고정한 장소가 가장 많이 맞는 군집별 날짜."""
+            cost = [[(position - day) ** 2 - 1000 * sum(labels[i] == label and fixed == day + 1
+                                                        for i, fixed in fixed_days.items())
+                     for day in range(n_days)] for position, label in enumerate(order)]
+            rows, cols = linear_sum_assignment(cost)
+            return sum(cost[r][c] for r, c in zip(rows, cols)), {order[r]: int(c) + 1 for r, c in zip(rows, cols)}
+
+        _, day_of = min(assign(order), assign(order[::-1]), key=lambda result: result[0])
+        days = [fixed_days.get(i, day_of[label]) for i, label in enumerate(labels)]
+
+        # 고정 때문에 비게 된 날은, 고정하지 않은 장소 중 자기 날의 중심에서 가장 먼 곳으로 채운다.
+        def distance_from_day(i):
+            same = [coords[j] for j, day in enumerate(days) if day == days[i]]
+            return math.dist(coords[i], [sum(axis) / len(same) for axis in zip(*same)])
+
+        if len(coords) >= n_days:
+            for empty in sorted(set(range(1, n_days + 1)) - set(days)):
+                movable = [i for i in range(len(coords)) if i not in fixed_days and days.count(days[i]) > 1]
+                if not movable:
+                    break
+                days[max(movable, key=distance_from_day)] = empty
+        return days
 
     @staticmethod
     def _travel_order(coords, labels):

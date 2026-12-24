@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const LOGOUT = '/sts/api/v1/auth/logout';
-const source = readFileSync(new URL('../../src/pages/Login/AuthContext.jsx', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../src/pages/Login/AuthContext.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const body = source.slice(source.indexOf('const logout ='), source.indexOf('return (', source.indexOf('const logout =')));
 
 /** 로그인된 화면에서 로그아웃을 누릅니다. respond는 서버의 답입니다. */

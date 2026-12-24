@@ -11,6 +11,8 @@ fi
 export APPLICATION_SECURITY_JWT_SECRETKEY="$(cat /data/login.key)"
 export APPLICATION_SECURITY_JWT_EXPIRATION=3600000
 export APPLICATION_SECURITY_JWT_REFRESHTOKEN_EXPIRATION=1209600000
+# The API docs need a login unless this is set. The Compose health check reads them too.
+export APP_APIDOCSPUBLIC=true
 export HASHIDS_SALT=routepick-demo HASHIDS_MINLENGTH=8
 export GOOGLE_MAPS_APIKEY=offline GOOGLE_PLACES_APIKEY=offline
 if [ -s /run/secrets/GOOGLE_MAPS_API_KEY ]; then

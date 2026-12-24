@@ -1,5 +1,7 @@
 package com.example.project.security.token;
 
+import java.time.Instant;
+
 
 import com.example.project.member.domain.TravelUser;
 
@@ -40,6 +42,10 @@ public class Token {
   public boolean revoked;
 
   public boolean expired;
+
+  /** 이 시각이 지나면 쓸 수 없으므로 지워도 된다. 이 열이 생기기 전의 행은 null이고, 취소된 뒤에 지운다. */
+  @Column(name = "expires_at")
+  public Instant expiresAt;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "memberid")

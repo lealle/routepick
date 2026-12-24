@@ -4,15 +4,16 @@ import "react-calendar/dist/Calendar.css";
 
 
 export const StyledCalendarWrapper = styled.div`
-  width: 445px;
-  height: 426px;
+  width: 100%;
+  max-width: 445px;
+  min-height: 426px;
   display: flex;
   justify-content: center;
   position: relative;
   margin: auto;
   margin-top: 20px;
   .react-calendar {
-    width: 445px;
+    width: 100%;
     border: 1px solid #C4C4C4;
     border-radius: 0.5rem;
     padding: 3% 5%;
@@ -164,7 +165,7 @@ export const StyledCalendarWrapper = styled.div`
 
   /* 일 날짜 간격 */
   .react-calendar__tile {
-    padding: 17px;
+    padding: 17px 0;
   }
 
   /* 1. 기간 전체의 배경색을 파란색으로 지정 */
