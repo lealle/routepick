@@ -187,7 +187,7 @@ class LoginRevocationTest {
         Login other = login(PASSWORD);
         Login current = login(PASSWORD);
 
-        assertThat(send(post("/api/user/delete"), current.access(), null).getStatus()).isEqualTo(200);
+        assertThat(send(post("/api/user/delete"), current.access(), Map.of("password", PASSWORD)).getStatus()).isEqualTo(200);
 
         assertRefused(current);
         assertRefused(other);
@@ -264,7 +264,7 @@ class LoginRevocationTest {
     @Test
     void 탈퇴가_저장되는_동안_온_갱신은_새_토큰을_받지_못한다() throws Exception {
         Login login = login(PASSWORD);
-        CompletableFuture<Void> leaving = commitSlowly(() -> userService.deleteUser(() -> email));
+        CompletableFuture<Void> leaving = commitSlowly(() -> userService.deleteUser(() -> email, PASSWORD));
 
         MockHttpServletResponse response = refresh(login.refresh());
 
@@ -274,7 +274,7 @@ class LoginRevocationTest {
 
     @Test
     void 탈퇴가_저장되는_동안_온_로그인은_새_토큰을_받지_못한다() throws Exception {
-        CompletableFuture<Void> leaving = commitSlowly(() -> userService.deleteUser(() -> email));
+        CompletableFuture<Void> leaving = commitSlowly(() -> userService.deleteUser(() -> email, PASSWORD));
 
         MockHttpServletResponse response = authenticate(PASSWORD);
 

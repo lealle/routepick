@@ -6,6 +6,7 @@ import '../resources/css/MyTravelPage.css';
 import { useAuth } from './Login/AuthContext';
 import api from './Login/axiosConfig';
 import { authMessage } from '../lib/authSession.js';
+import { notify } from '../lib/notify.js';
 
 const EMPTY = { currentPassword: '', newPassword: '', confirmationPassword: '' };
 const FIELDS = [
@@ -37,6 +38,7 @@ function MyTravelPage() {
   const [panel, setPanel] = useState(null); // 펼친 메뉴: 'password' | 'leave' | null
   const [passwords, setPasswords] = useState(EMPTY);
   const [agreed, setAgreed] = useState(false);
+  const [leavePassword, setLeavePassword] = useState('');
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null); // { text, needLogin }
   const [isSending, setIsSending] = useState(false);
@@ -58,6 +60,7 @@ function MyTravelPage() {
     setPanel(panel === name ? null : name);
     setPasswords(EMPTY);
     setAgreed(false);
+    setLeavePassword('');
     setError(null);
     setNotice(null);
   };
@@ -99,15 +102,24 @@ function MyTravelPage() {
     });
   };
 
-  const leave = () => sendOnce(async () => {
+  const leave = (event) => {
+    event.preventDefault();
+    sendOnce(requestLeave);
+  };
+
+  const requestLeave = async () => {
+    let until;
     try {
-      await api.post('/sts/api/user/delete');
+      const { data } = await api.post('/sts/api/user/delete', { password: leavePassword });
+      const [, month, day] = data.restorableUntil.split('-').map(Number);
+      until = `${month}월 ${day}일`;
     } catch (reason) {
-      setError(authMessage(reason) ?? '탈퇴하지 못했습니다. 잠시 뒤 다시 시도해주세요.');
+      setError(reason.response?.data?.code === 'WRONG_PASSWORD' ? '비밀번호가 틀렸습니다.' : authMessage(reason) ?? '탈퇴하지 못했습니다. 잠시 뒤 다시 시도해주세요.');
       return;
     }
+    notify(`탈퇴했습니다. ${until}까지 로그인하면 계정을 복구할 수 있습니다.`, 'success', { carry: true });
     await logout();
-  });
+  };
 
   return (
     <>
@@ -165,18 +177,23 @@ function MyTravelPage() {
                   <li>
                     <button type="button" aria-expanded={panel === 'leave'} disabled={isSending} onClick={() => toggle('leave')}>회원 탈퇴</button>
                     {panel === 'leave' && (
-                      <div className="account-panel">
+                      <form className="account-panel" onSubmit={leave}>
                         <p>
-                          탈퇴하면 로그인할 수 없고, 같은 이메일로 다시 가입할 수 없습니다.
-                          저장한 일정은 지워지지 않으며, 공개한 일정은 다른 사람에게 계속 보입니다.
-                          지우고 싶은 일정은 먼저 <Link to="/history">나의 여행지</Link>에서 삭제해주세요.
+                          탈퇴하면 일정과 리뷰가 바로 숨겨지고, 공유한 링크도 열리지 않습니다.
+                          3일 안에 로그인하면 복구할 수 있습니다.
+                          3일이 지나면 계정, 일정, 리뷰, 좋아요를 모두 지우며 되돌릴 수 없습니다.
                         </p>
+                        <label htmlFor="leavePassword">
+                          비밀번호 확인
+                          <input id="leavePassword" type="password" autoComplete="current-password" required value={leavePassword}
+                            onChange={(e) => setLeavePassword(e.target.value)} />
+                        </label>
                         <label>
                           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> 위 내용을 확인했습니다.
                         </label>
                         {error && <p className="account-error" role="alert">{error}</p>}
-                        <button type="button" className="danger" disabled={!agreed || isSending} onClick={leave}>탈퇴하기</button>
-                      </div>
+                        <button type="submit" className="danger" disabled={!agreed || !leavePassword || isSending}>탈퇴하기</button>
+                      </form>
                     )}
                   </li>
                 )}

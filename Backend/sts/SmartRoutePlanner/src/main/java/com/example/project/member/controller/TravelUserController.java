@@ -10,6 +10,8 @@ import com.example.project.member.domain.TravelUser;
 import com.example.project.member.dto.LikeRouteResponse;
 import com.example.project.member.dto.UpdateProfileRequest;
 import com.example.project.member.dto.UserInfoResponse;
+import com.example.project.member.dto.WithdrawalRequest;
+import com.example.project.member.dto.WithdrawalResponse;
 import com.example.project.member.service.TravelUserService;
 import com.example.project.route.dto.RouteListItemDto;
 import com.example.project.security.user.ChangePasswordRequest;
@@ -56,25 +58,15 @@ public class TravelUserController {
     }
 
     // =========================
-    // 4) 회원 탈퇴
+    // 4) 회원 탈퇴 (복구는 로그인 전에 하므로 /api/v1/auth/restore)
     // =========================
     @PostMapping("/delete")
-    public ResponseEntity<String> deleteUser(Principal principal) {
-        service.deleteUser(principal);
-        return ResponseEntity.ok("회원 탈퇴 처리되었습니다.");
+    public ResponseEntity<WithdrawalResponse> deleteUser(Principal principal, @Valid @RequestBody WithdrawalRequest req) {
+        return ResponseEntity.ok(new WithdrawalResponse(service.deleteUser(principal, req.password())));
     }
 
     // =========================
-    // 5) 회원 복구
-    // =========================
-    @PostMapping("/restore")
-    public ResponseEntity<String> restoreUser(Principal principal) {
-        service.restoreUser(principal);
-        return ResponseEntity.ok("회원 상태가 복구되었습니다.");
-    }
-
-    // =========================
-    // 6) 좋아요한 루트 목록
+    // 5) 좋아요한 루트 목록
     // =========================
     @GetMapping("/likes")
     public ResponseEntity<List<LikeRouteResponse>> getMyLikedRoutes(Principal principal) {
@@ -83,7 +75,7 @@ public class TravelUserController {
     }
 
     // =========================
-    // 7) 내가 만든 루트 목록
+    // 6) 내가 만든 루트 목록
     // =========================
     @GetMapping("/routes")
     public ResponseEntity<List<RouteListItemDto>> getMyCreatedRoutes(Principal principal) {

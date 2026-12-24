@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.project.global.exception.CustomException;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.dto.LikeRouteResponse;
 import com.example.project.member.dto.UpdateProfileRequest;
@@ -73,33 +74,25 @@ public class TravelUserService {
     }
 
     // ================================
-    // ❗ 3) 회원 탈퇴 (soft delete)
+    // ❗ 3) 회원 탈퇴. 복구할 수 있는 동안은 숨기기만 하고, 그 뒤 WithdrawnAccountRemover가 모두 지웁니다.
     // ================================
+    /** @return 복구할 수 있는 마지막 날 */
     @Transactional
-    public void deleteUser(Principal principal) {
+    public LocalDate deleteUser(Principal principal, String password) {
         TravelUser user = repository.findByEmailForUpdate(principal.getName())
                 .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
 
-        user.setDelflag("Y");
-        user.setDeletedate(LocalDate.now());
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new CustomException("비밀번호가 틀렸습니다.", "WRONG_PASSWORD");
+        }
+        user.withdraw();
         repository.save(user);
         tokenRepository.revokeAllByUser(user.getId());
+        return user.lastRestoreDay();
     }
 
     // ================================
-    // ❗ 4) 회원 복구
-    // ================================
-    public void restoreUser(Principal principal) {
-        TravelUser user = repository.findByEmail(principal.getName())
-                .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
-
-        user.setDelflag("N");
-        user.setDeletedate(null);
-        repository.save(user);
-    }
-
-    // ================================
-    // ❗ 5) 좋아요한 루트 목록 조회 (다른 회원의 비공개 일정은 제외)
+    // ❗ 4) 좋아요한 루트 목록 조회 (다른 회원의 비공개 일정은 제외)
     // ================================
     public List<LikeRouteResponse> getMyLikedRoutes(Principal principal) {
         TravelUser user = repository.findByEmail(principal.getName())
@@ -112,7 +105,7 @@ public class TravelUserService {
     }
 
     // ================================
-    // ❗ 6) 내가 만든 루트 목록 조회
+    // ❗ 5) 내가 만든 루트 목록 조회
     // ================================
     public List<RouteListItemDto> getMyCreatedRoutes(Principal principal) {
 

@@ -28,4 +28,8 @@ public interface TokenRepository extends JpaRepository<Token, Integer> {
   @Modifying
   @Query("delete from Token t where (t.expired = true and t.revoked = true) or t.expiresAt < :now")
   int deleteFinished(@Param("now") Instant now);
+
+  @Modifying
+  @Query("delete from Token t where t.user.id = :userId")
+  void deleteAllByMember(@Param("userId") Integer userId);
 }

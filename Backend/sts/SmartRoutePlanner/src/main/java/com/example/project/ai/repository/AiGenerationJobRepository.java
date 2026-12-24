@@ -19,4 +19,8 @@ public interface AiGenerationJobRepository extends JpaRepository<AiGenerationJob
     @Modifying
     @Query("delete from AiGenerationJob j where j.createdAt < :time")
     int deleteCreatedBefore(@Param("time") Instant time);
+
+    @Modifying
+    @Query("delete from AiGenerationJob j where j.userId = :userId")
+    void deleteAllByMember(@Param("userId") Integer userId);
 }

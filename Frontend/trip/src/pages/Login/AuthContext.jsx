@@ -43,17 +43,22 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('storage', adopt);
   }, []);
 
-  // 성공 여부를 돌려준다. onRejected는 서버가 이메일·비밀번호를 거절했거나(400, 401) 여러 번 틀려 잠시 막은(429) 때만 상태 코드로 부른다. 부르지 않은 실패는 서버나 연결 문제다.
-  const login = async (email, password, onRejected) => {
+  // 성공 여부를 돌려준다. onRejected는 서버가 이메일·비밀번호를 거절했거나(400, 401) 여러 번 틀려 잠시 막은(429) 때만 상태 코드와 서버의 답으로 부른다. 부르지 않은 실패는 서버나 연결 문제다.
+  const login = (email, password, onRejected) => signIn('authenticate', email, password, onRejected);
+
+  // 탈퇴한 지 3일이 지나지 않은 계정을 되살리고 로그인한다. 결과는 login과 같다.
+  const restore = (email, password, onRejected) => signIn('restore', email, password, onRejected);
+
+  const signIn = async (path, email, password, onRejected) => {
     try {
-      const response = await api.post('/sts/api/v1/auth/authenticate', { email, password });
+      const response = await api.post(`/sts/api/v1/auth/${path}`, { email, password });
       
       return startSession(response.data);
     } catch (error) {
       // Axios errors can contain the submitted credentials in config.data.
       // 서버는 틀린 이메일·비밀번호를 400으로 거절한다(GlobalExceptionHandler).
       const status = error.response?.status;
-      if ([400, 401, 429].includes(status)) onRejected?.(status);
+      if ([400, 401, 429].includes(status)) onRejected?.(status, error.response.data);
       return false;
     }
   };
@@ -93,7 +98,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoggedIn, login, startSession, logout, loading }}>
+    <AuthContext.Provider value={{ user, isLoggedIn, login, restore, startSession, logout, loading }}>
       {!loading && children}
     </AuthContext.Provider>
   );

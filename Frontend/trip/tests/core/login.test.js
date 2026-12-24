@@ -13,12 +13,12 @@ const TOO_MANY = /여러 번 틀렸/;
 async function openLogin(respond) {
   const sent = [];
   const auth = read('pages/Login/AuthContext.jsx');
-  const login = evaluate({
-    api: { post: async (url, body) => { sent.push([url, body]); return { data: await respond() }; } },
+  const session = evaluate({
+    api: { post: async (url, body) => { sent.push([url, body]); return { data: await respond(url) }; } },
     localStorage: { setItem() {} }, setUser() {}, setIsLoggedIn() {},
-  }, `${auth.slice(auth.indexOf('const login ='), auth.indexOf('const logout ='))}\nreturn login;`);
+  }, `${auth.slice(auth.indexOf('const login ='), auth.indexOf('const logout ='))}\nreturn { login, restore };`);
   const ui = await openScreen('pages/Login/LoginPage.jsx', {
-    session: { login }, nested: { LoginComponent: 'pages/Login/LoginComponent.jsx' },
+    session, nested: { LoginComponent: 'pages/Login/LoginComponent.jsx' },
   });
   for (const [id, value] of [['email', 'demo@example.invalid'], ['password', 'fixture-pass']]) {
     ui.nodes.find((node) => node.props.id === id).props.onChange({ target: { id, value } });
@@ -98,4 +98,36 @@ test('아직 만들지 않은 비밀번호 찾기와 SNS 로그인은 보이지 
   const { ui } = await openLogin(() => issued);
   assert.doesNotMatch(ui.text, /비밀번호 찾기|SNS/);
   assert.deepEqual(ui.nodes.filter(({ props }) => /네이버|카카오|구글/.test(props.alt ?? '')), []);
+});
+
+// ---- 탈퇴한 계정 ----
+
+const WITHDRAWN = { code: 'ACCOUNT_WITHDRAWN', message: '탈퇴한 계정입니다. 1월 2일까지 복구할 수 있습니다.' };
+const RESTORE = '계정 복구하기';
+const restoreButton = (ui) => ui.find((node) => node.type === 'button' && node.props.children === RESTORE)[0];
+
+test('탈퇴한 계정이면 기한을 알리고, 누를 때만 복구해 로그인한다', async () => {
+  const { ui, sent, submit } = await openLogin((url) => {
+    if (url.endsWith('/restore')) return issued;
+    throw httpError(400, WITHDRAWN);
+  });
+  assert.equal(restoreButton(ui), undefined);
+  submit();
+  await ui.settle();
+  assert.match(ui.text, /1월 2일까지 복구/);
+  assert.doesNotMatch(ui.text, REJECTED);
+  assert.equal(sent.length, 1);
+  await ui.press(restoreButton(ui));
+  assert.deepEqual(sent[1], ['/sts/api/v1/auth/restore', { email: 'demo@example.invalid', password: 'fixture-pass' }]);
+  assert.deepEqual(ui.log.navigate, ['/']);
+});
+
+test('복구하지 못하면 이유를 알리고 로그인 화면에 남는다', async () => {
+  const { ui, submit } = await openLogin((url) => { throw url.endsWith('/restore') ? httpError(500) : httpError(400, WITHDRAWN); });
+  submit();
+  await ui.settle();
+  await ui.press(restoreButton(ui));
+  assert.match(ui.text, /복구하지 못했습니다/);
+  assert.ok(restoreButton(ui));
+  assert.deepEqual(ui.log.navigate, []);
 });

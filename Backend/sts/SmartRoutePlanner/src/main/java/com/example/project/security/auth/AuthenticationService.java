@@ -50,6 +50,8 @@ public class AuthenticationService {
   @Transactional
   public AuthenticationResponse authenticate(AuthenticationRequest request) {
     var email = storedEmail(request.getEmail());
+    repository.findByEmail(email).filter(user -> !user.isEnabled())
+        .ifPresent(user -> refuseWithdrawn(user, request.getPassword()));
     authenticationManager.authenticate(
         new UsernamePasswordAuthenticationToken(
             email,
@@ -66,6 +68,31 @@ public class AuthenticationService {
     }
     revokeAccessTokens(user);
     return startLogin(user);
+  }
+
+  /** 비밀번호를 아는 사람에게만 탈퇴한 계정임을 알린다. 그 밖에는 틀린 로그인과 같게 답한다. */
+  private void refuseWithdrawn(TravelUser user, String password) {
+    if (!user.canRestore() || !passwordEncoder.matches(password, user.getPassword())) {
+      throw badCredentials();
+    }
+    var lastDay = user.lastRestoreDay();
+    throw new CustomException("탈퇴한 계정입니다. " + lastDay.getMonthValue() + "월 " + lastDay.getDayOfMonth()
+        + "일까지 복구할 수 있습니다.", "ACCOUNT_WITHDRAWN");
+  }
+
+  @Transactional
+  public AuthenticationResponse restore(AuthenticationRequest request) {
+    var user = repository.findByEmailForUpdate(storedEmail(request.getEmail()))
+        .filter(found -> found.isEnabled() || found.canRestore()) // 다른 창에서 먼저 복구했으면 그대로 로그인한다
+        .filter(found -> passwordEncoder.matches(request.getPassword(), found.getPassword()))
+        .orElseThrow(AuthenticationService::badCredentials);
+    user.restore();
+    revokeAccessTokens(user);
+    return startLogin(user);
+  }
+
+  private static BadCredentialsException badCredentials() {
+    return new BadCredentialsException("이메일 또는 비밀번호가 틀렸습니다.");
   }
 
   private AuthenticationResponse startLogin(TravelUser user) {

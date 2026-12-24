@@ -49,6 +49,17 @@ public class AuthenticationController {
     return ResponseEntity.ok(login);
   }
 
+  /** 탈퇴한 뒤 3일 안에 이메일과 비밀번호로 계정을 되살리고 로그인한다. 틀린 횟수는 로그인과 함께 센다. */
+  @PostMapping("/restore")
+  public ResponseEntity<AuthenticationResponse> restore(
+      @RequestBody AuthenticationRequest request
+  ) {
+    attempts.beforeCheck(request.getEmail());
+    AuthenticationResponse login = service.restore(request);
+    attempts.succeeded(request.getEmail());
+    return ResponseEntity.ok(login);
+  }
+
   @PostMapping("/refresh-token")
   public ResponseEntity<AuthenticationResponse> refreshToken(
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader

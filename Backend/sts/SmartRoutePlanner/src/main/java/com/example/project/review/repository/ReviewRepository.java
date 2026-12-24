@@ -31,4 +31,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Modifying
     @Query("DELETE FROM Review r WHERE r.route.id = :routeId")
     void deleteAllByRouteId(@Param("routeId") Long routeId);
+
+    /** 회원이 쓴 리뷰와, 그 회원의 일정에 다른 회원이 쓴 리뷰를 지운다. */
+    @Modifying
+    @Query("DELETE FROM Review v WHERE v.user.id = :userId"
+            + " OR v.route.id IN (SELECT r.id FROM Route r WHERE r.user.id = :userId)")
+    void deleteAllByMember(@Param("userId") Integer userId);
 }
