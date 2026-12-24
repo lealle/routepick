@@ -76,7 +76,7 @@ class TokenColumnUpgradeTest {
         });
     }
 
-    /** Oracle용 파일의 문장이 엔티티와 맞는지 봅니다. H2의 Oracle 호환 모드이며 실제 Oracle에서는 실행하지 않았습니다. */
+    /** Oracle용 파일의 문장이 엔티티와 맞는지 봅니다. H2의 Oracle 호환 모드이며, 실제 Oracle에서 확인한 기록은 docs/upgrade/README.md에 있습니다. */
     @Test
     void 기한_열은_update나_수동_SQL로_추가되고_기존_행은_남는다() throws java.io.IOException {
         java.util.List<String> lines = java.nio.file.Files.readAllLines(Path.of("../../../docs/upgrade/N28-token-expires-at.sql"));
