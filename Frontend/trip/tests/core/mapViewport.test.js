@@ -61,4 +61,3 @@ test('늦게 열린 목록 사진을 핀에 알리고 목록에서 지우면 참
   assert.deepEqual(updates, [image, undefined]);
   assert.equal(photoFor(place), undefined);
 });
-
