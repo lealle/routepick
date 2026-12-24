@@ -467,16 +467,18 @@
   .rp-planner .rp-single { display: block; }
   .rp-planner .rp-calendar-heading {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
+    gap: 6px 14px;
   }
-  .rp-planner .rp-days-label { margin: 0 auto 0 0; font-size: 13px; }
+  .rp-planner .rp-days-label { margin: 0; font-size: 13px; white-space: nowrap; }
+  /* 담을 날짜를 고르는 동안에는 여행 기간을 윗줄에, 안내를 날짜 바로 위에 둔다. */
+  .rp-planner .rp-days-label:has(.rp-reset-day) { order: 1; flex-basis: 100%; }
   .rp-planner .rp-photo-switch {
     display: flex;
     align-items: center;
     gap: 7px;
-    margin-block: -6px;
+    margin: -6px 0 -6px auto;
     min-height: 33px;
     padding: 0;
     border: 0;
@@ -507,6 +509,7 @@
     display: block;
     font: 600 15px/1.4 Arial, sans-serif;
     letter-spacing: .03em;
+    white-space: nowrap;
   }
   .rp-planner .rp-day-options {
     display: flex;

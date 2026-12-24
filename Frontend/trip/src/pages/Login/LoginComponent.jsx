@@ -30,7 +30,7 @@ const LoginComponent = ({ onLogin, error, withdrawn, onRestore, isSending, signu
       </p>
 
       {/* 로그인 폼 */}
-      <form onSubmit={handleSubmit} style={{ width: '80%' }}>
+      <form onSubmit={handleSubmit} className="login-form">
         <div className="input-group">
           <label htmlFor="email">이메일</label>
           <input

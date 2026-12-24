@@ -20,13 +20,17 @@
 }
 
 .login-image-container {
+    width: 80%;
     margin-bottom: 20px;
 }
 
+/* 좁은 화면에서도 로그인 단추까지 첫 화면에 보이도록 사진을 가로로 자른다. */
 .login-image {
-    width: 50%;
-    /* padding-top: 20px;  이상하게 보여서 수정 */
-    height: auto;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: center 48%;
     border-radius: 10px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
@@ -36,6 +40,10 @@
     color: #333;
     line-height: 1.5;
     margin-bottom: 10px;
+}
+
+.login-form {
+    width: 80%;
 }
 
 /* 입력 필드 그룹 */
@@ -125,6 +133,50 @@
 .copyright {
     margin-top: 10px;
 }
+
+/* 넓은 화면: 사진은 왼쪽, 문구와 입력칸은 오른쪽 */
+@media (min-width: 841px) {
+    .login-container {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr auto auto 1fr;
+        column-gap: 64px;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 110px 40px 40px;
+    }
+
+    .login-image-container {
+        grid-row: 1 / -1;
+        width: 100%;
+        margin: 0;
+    }
+
+    .login-image {
+        height: clamp(420px, calc(100vh - 240px), 620px);
+        aspect-ratio: auto;
+        object-position: center 60%;
+    }
+
+    .login-message,
+    .login-form,
+    .link-group {
+        grid-column: 2;
+        width: 100%;
+    }
+
+    .login-message {
+        align-self: end;
+        margin-bottom: 28px;
+        text-align: left;
+        font-size: 1.35rem;
+    }
+
+    .link-group {
+        align-self: start;
+    }
+}
+
 .login-withdrawn {
   margin-bottom: 15px;
   padding: 12px;
