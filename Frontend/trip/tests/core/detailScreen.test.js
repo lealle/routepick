@@ -22,6 +22,15 @@ test('상세에서 장소를 눌러도 오류가 없고 날짜·순서·수정�
   assert.deepEqual(ui.log.navigate, ['/map/hash-55']);
 });
 
+test('저장된 일정을 열면 서버가 준 리뷰 수를 상세와 편집 화면에 표시한다', async () => {
+  const detail = await openDetail(() => savedRoute([[1]]));
+  await detail.settle();
+  assert.deepEqual(detail.find('place-card').map((node) => node.props.place.reviews), [10]);
+  const editor = await openEditor({ routeId: 'hash-55', api: { get: () => savedRoute([[1]]) } });
+  await editor.settle();
+  assert.deepEqual(Object.values(editor.itinerary).flat().map((place) => place.reviews), [10]);
+});
+
 test('편집 화면이 넘긴 장소 선택 처리기는 장소·날짜·순서를 받아 한 번 불린다', async () => {
   const picked = [];
   const [a, b] = [searched(1), searched(2)];
