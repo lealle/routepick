@@ -7,7 +7,8 @@ import { httpError, lostConnection, openScreen } from './screenHarness.js';
 const PATH = 'pages/History/HistoryComponent.jsx';
 const route = (n) => ({ routeId: n, title: `합성 일정 ${n}`, startDate: '2026-12-01', endDate: '2026-12-03', mainPlaceGoogleId: `test-place-0${n}` });
 const LIKES = '/sts/api/v1/users/7/likes';
-const likeOf = (n) => `/sts/api/v1/users/7/routes/${n}/likes`;
+// 서버는 일정 번호를 hashid로만 받고(HashidToLongConverter), 목록에는 원래 번호를 준다.
+const likeOf = (n) => `/sts/api/v1/users/7/routes/hash-${n}/likes`;
 // likes는 하트 목록 응답이고, 나머지 조회는 get이 답한다.
 const open = (get, { likes = () => [], api, ...options } = {}) =>
   openScreen(PATH, { ...options, api: { get: (url) => (url === LIKES ? likes() : get(url)), delete: () => null, ...api } });

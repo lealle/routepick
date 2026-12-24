@@ -42,6 +42,11 @@
 
 /* 모바일 대응: 화면 작아지면 1단으로 */
 @media (max-width: 768px) {
+  .ranking-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
   .ranking-grid {
     grid-template-columns: 1fr;
   }

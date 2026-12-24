@@ -254,8 +254,21 @@
 
 /* 휴대폰: 글과 그림을 한 줄에 하나씩, 단추가 화면 끝에 붙지 않게 */
 @media (max-width: 700px) {
+  .page-container {
+    word-break: keep-all;
+  }
+
+  .page-container .intro1 {
+    margin: 48px 16px 32px;
+    font-size: 32px;
+  }
+
   .search-cta-section {
     padding: 0 16px;
+  }
+
+  .page-container .search-bar-container {
+    width: 100%;
   }
 
   .search-input {

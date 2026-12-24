@@ -86,7 +86,7 @@ const HistoryComponent = () => {
     });
     show(!liked);
     try {
-      const url = `${likesUrl}/routes/${id}/likes`;
+      const url = `${likesUrl}/routes/${encodeId(id)}/likes`;
       await (liked ? api.delete(url) : api.post(url));
     } catch (error) {
       // 다른 창에서 이미 누르거나 취소했으면 원하는 상태가 된 것이다.
