@@ -2,6 +2,7 @@
 import React from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
+import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import { DemoMap } from '../components/DemoPlaces';
@@ -121,7 +122,7 @@ const MapDetailPage = ({
             disableDefaultUI={false}
           >
             {/* 지도 중심 강제 이동 컴포넌트 */}
-            <MapRecenter center={mapCenter} />
+            <MapRecenter center={mapCenter} itinerary={itineraryByDay} />
 
             {/* 일정 마커 및 경로 표시 */}
             {dayKeys.map((dayKey, dayIndex) => {
@@ -155,6 +156,7 @@ const MapDetailPage = ({
                 );
               })}
           </Map>}
+          {!demo && <RouteLegend days={dayKeys} itinerary={itineraryByDay} colors={DAY_COLORS} />}
         </div>
       </div>
     </Provider>

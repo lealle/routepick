@@ -537,8 +537,9 @@
   .rp-planner .rp-day[aria-pressed=true],
   .rp-planner .rp-day:enabled:hover { background: transparent; box-shadow: none; }
   .rp-planner .rp-day[aria-pressed=false]:hover .rp-calendar-number { background: var(--rp-tint); }
-  .rp-planner .rp-day[aria-pressed=true] .rp-calendar-number { background: var(--rp-blue); color: white; }
-  .rp-planner .rp-day[aria-pressed=true] .rp-weekday { color: var(--rp-blue); font-weight: 700; }
+  .rp-planner .rp-day .rp-calendar-number { color: var(--day-color, var(--rp-ink)); }
+  .rp-planner .rp-day[aria-pressed=true] .rp-calendar-number { background: var(--day-color, var(--rp-blue)); color: white; }
+  .rp-planner .rp-day[aria-pressed=true] .rp-weekday { color: var(--day-color, var(--rp-blue)); font-weight: 700; }
 
   .rp-planner .rp-review-row {
     display: flex;
@@ -589,11 +590,12 @@
     font-weight: 500;
   }
   .rp-planner .rp-count { display: block; margin-left: auto; }
+  .rp-planner .day-box .rp-stop-title { color: var(--day-color, var(--rp-ink)); }
   .rp-planner [data-add-target] .rp-stop-title,
-  .rp-planner [data-add-target] .rp-stop-date { color: var(--rp-blue); }
+  .rp-planner [data-add-target] .rp-stop-date { color: var(--day-color, var(--rp-blue)); }
   .rp-planner .rp-target-label {
     display: inline;
-    color: var(--rp-blue);
+    color: var(--day-color, var(--rp-blue));
     font-weight: 600;
   }
   .rp-planner .rp-target-label::after { content: "·"; margin-inline: 6px; }
@@ -601,7 +603,7 @@
     content: "";
     width: 7px;
     height: 7px;
-    background: var(--rp-blue);
+    background: var(--day-color, var(--rp-blue));
     border-radius: 50%;
   }
   .rp-planner .itinerary-wrapper .day-places { padding: 0; }

@@ -179,6 +179,40 @@
   position: relative;
 }
 
+.rp-route-legend {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 134px);
+  gap: 8px 20px;
+  margin: 0;
+  padding: 10px 17px;
+  background: white;
+  border-radius: 22px;
+  box-shadow: 0 2px 9px #17345a29, 0 0 0 1px #152f4c10;
+  pointer-events: none;
+}
+.rp-legend-day {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #172b44;
+  font: 650 13px/18px Pretendard, "Malgun Gothic", sans-serif;
+  white-space: nowrap;
+}
+.rp-legend-day::before {
+  content: "";
+  width: 22px;
+  height: 5px;
+  background: var(--day-color);
+  border-radius: 3px;
+}
+
 /* ============================
    "여기에서 다시 찾기" 버튼
 ============================ */

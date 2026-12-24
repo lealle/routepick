@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { displayedPhotos } from '../lib/displayedPhotos';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { displayPhoto } from '../lib/displayedPhotos';
 import { livePhotoOf, loadPlacePhoto, photoPlaceIdOf } from '../lib/placePhoto.js';
 import GoogleCredit from './GoogleCredit';
 
@@ -7,7 +7,7 @@ const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
 /** 장소 사진과 출처를 함께 그린다. DB를 거친 장소는 장소 ID로 사진을 새로 받고, 그 전이나 실패하면 fallback을 그린다. */
 const PlacePhoto = ({ place, alt, fallback, className, overlay }) => {
-  const live = livePhotoOf(place, API_KEY);
+  const live = useMemo(() => livePhotoOf(place, API_KEY), [place]);
   const placeId = live ? null : photoPlaceIdOf(place);
   const [loaded, setLoaded] = useState(null);
 
@@ -25,10 +25,7 @@ const PlacePhoto = ({ place, alt, fallback, className, overlay }) => {
   useEffect(() => {
     if (!photo || !place) return;
     const entry = { image: image.current, credits: photo.credits, source: photo.source };
-    displayedPhotos.set(place, entry);
-    return () => {
-      if (displayedPhotos.get(place) === entry) displayedPhotos.delete(place);
-    };
+    return displayPhoto(place, entry);
   }, [place, photo]);
   return (
     <>

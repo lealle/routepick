@@ -7,10 +7,33 @@
   z-index: 1;
 }
 .rp-pin-anchor:has(.rp-peek), .rp-pin-anchor:focus-within { z-index: 10; }
+.rp-pin-anchor[data-offset]::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: var(--leader);
+  height: 2px;
+  transform-origin: left center;
+  transform: rotate(var(--angle));
+  background: var(--pin-color);
+  box-shadow: 0 0 0 1px white;
+  pointer-events: none;
+}
+.rp-pin-anchor[data-offset]::after {
+  content: "";
+  position: absolute;
+  inset: -4px auto auto -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pin-color);
+  box-shadow: 0 0 0 2px white;
+  pointer-events: none;
+}
 .rp-pin-group {
   position: absolute;
-  bottom: 6px;
-  left: 0;
+  bottom: calc(6px - var(--pin-y, 0px));
+  left: var(--pin-x, 0px);
   transform: translateX(-50%);
   font: 500 14px/1.4 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   text-align: left;
@@ -54,9 +77,8 @@
 .rp-peek {
   box-sizing: border-box;
   position: absolute;
-  bottom: calc(100% + 12px);
-  left: calc(50% + var(--shift, 0px));
-  transform: translateX(-50%);
+  top: calc(100% + 6px + var(--peek-y, 0px));
+  left: calc(50% + var(--peek-x, 0px));
   width: min(228px, 78vw);
   background: white;
   color: #142c46;
@@ -73,11 +95,39 @@
   top: 100%;
   height: 14px;
 }
-.rp-pin-anchor[data-below="true"] .rp-peek { top: calc(100% + 16px); bottom: auto; }
-.rp-pin-anchor[data-below="true"] .rp-peek::after { top: auto; bottom: 100%; height: 18px; }
+.rp-pin-anchor:not([data-side]) .rp-peek { visibility: hidden; }
+[data-side="below"] .rp-peek::after { top: auto; bottom: 100%; height: 18px; }
+[data-side="left"] .rp-peek::after { inset: 0 auto 0 100%; width: 34px; height: auto; }
+[data-side="right"] .rp-peek::after { inset: 0 100% 0 auto; width: 34px; height: auto; }
+[data-covered] .rp-thumb-pin { visibility: hidden; }
 .rp-peek canvas { display: block; width: 100%; height: 114px; object-fit: cover; border-radius: 10px 10px 3px 3px; }
 .rp-peek-body { padding: 9px 10px 7px; overflow-wrap: anywhere; }
 .rp-peek-body small { font-size: 12px; color: var(--pin-color); font-weight: 700; }
 .rp-peek-body strong { display: block; font-size: 17px; margin: 2px 0; letter-spacing: -.03em; }
 .rp-peek-body .google-credit { margin-top: 4px; }
+
+/* 사진 아래에도 좌표를 가리키는 번호가 남는다. 작은 사진은 목록에 뜬 사진만 사용한다. */
+.rp-thumb-pin {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 118px;
+  box-sizing: border-box;
+  background: #fff;
+  padding: 3px;
+  border-radius: 10px;
+  box-shadow: 0 2px 7px #102d513d, 0 0 0 1px #102d511f;
+}
+.rp-thumb-pin canvas {
+  display: block;
+  width: 112px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 8px 8px 3px 3px;
+}
+.rp-thumb-pin .google-credit { justify-content: center; padding: 3px 2px 0; line-height: 1.3; text-align: center; }
+.rp-thumb-pin::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 6px; }
+.rp-pin-group:has(.rp-peek) .rp-thumb-pin { opacity: 0; }
+.rp-pin-group:has(.rp-peek) .rp-thumb-pin .google-credit { visibility: hidden; }
 
