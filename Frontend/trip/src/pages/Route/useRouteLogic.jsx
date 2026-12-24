@@ -6,7 +6,7 @@ import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
 import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
-import { createFailure, detailFailure, isSaveKeyReused, listFailure, LOGIN_REQUIRED } from '../../lib/routeError';
+import { createFailure, detailFailure, isEditConflict, isSaveKeyReused, listFailure, LOGIN_REQUIRED, updateFailure } from '../../lib/routeError';
 import { newSaveKey } from '../../lib/saveKey';
 import { notify } from '../../lib/notify';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
@@ -107,6 +107,7 @@ const useRouteLogic = () => {
   // 작성 중인 새 일정의 저장 키. 처음 저장할 때 만들고 성공할 때까지 바꾸지 않습니다. 메모리에만 있어 새로고침하면 사라집니다.
   const saveKey = useRef(null);
   const [saveKeyReused, setSaveKeyReused] = useState(false); // 그 키로 만든 일정이 이미 있어 저장이 거절됐는지
+  const [editConflict, setEditConflict] = useState(false); // 일정을 연 뒤 다른 곳에서 먼저 고쳐 수정이 거절됐는지
 
 
   // -------------------------------------------------------------------
@@ -250,7 +251,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
   };
 
   // 5. [Update] 일정 수정. Promise<boolean>
-  const handleUpdateRoute = async (routeId, customData = null) => {
+  // overwrite: 다른 곳에서 먼저 고친 내용이 있어도 덮어씁니다. 사용자가 직접 고른 때만 씁니다.
+  const handleUpdateRoute = async (routeId, customData = null, overwrite = false) => {
     let payload;
 
     // (1) 데이터 포장 (createPayload 재사용)
@@ -274,12 +276,18 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     if (!payload) return false;
 
     // (2) API 호출 (PUT)
+    // 버전을 보내면 그사이 다른 곳에서 고친 일정을 서버가 거절한다.
+    if (!overwrite) payload.editVersion = currentRoute?.editVersion;
     return save(() => api.updateRoute(routeId, payload), () => {
+      setEditConflict(false);
       notify("일정이 수정되었습니다!", 'success');
       // 수정 후 상세 페이지로 이동 (경로는 프로젝트 설정에 맞게 수정)
       const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
       navigate(`/mapdetail/${hashedId}`);
-    }, () => "수정 중 오류가 발생했습니다.");
+    }, (err) => {
+      setEditConflict(isEditConflict(err));
+      return updateFailure(err);
+    });
   };
 
  // 2. [Read - Detail] 상세 조회 및 복원
@@ -424,6 +432,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     currentRoute,   // 상세 조회된 원본 데이터
     loadedRouteId,  // 조회에 성공한 일정의 ID
     detailError,    // 상세 조회 실패 안내
+    editConflict,   // 다른 곳에서 먼저 고쳐 수정이 거절됐는지
     saveKeyReused,  // 앞서 저장한 일정이 있어 새 저장이 거절됐는지
 
     // Helper 함수들 (UI 조작용)

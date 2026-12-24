@@ -16,6 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.project.global.exception.RouteEditConflictException;
 import com.example.project.global.exception.RouteSaveKeyReusedException;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.MemberLikeRouteRepository;
@@ -187,7 +188,8 @@ public class RouteService {
                 route.getStartDate(),
                 route.getEndDate(),
                 places2d, // ★ Place 객체 데이터가 담긴 2차원 리스트
-                route.isPublic()
+                route.isPublic(),
+                route.getEditVersion()
         );
     }
     
@@ -221,17 +223,26 @@ public class RouteService {
    
     /**
      * 일정 수정 (최종 수정본)
+     *
+     * @throws RouteEditConflictException 화면이 일정을 연 뒤 다른 곳에서 먼저 고쳤을 때. 저장된 내용은 그대로 둡니다.
      */
     @Transactional
     public void updateRoute(Long routeId, RouteCreateRequestDto dto, Integer loginUserId,
                             Map<String, Place> places) {
 
         // 1. 기존 일정 조회 및 기본 정보 업데이트
-        Route route = routeRepository.findById(routeId)
+        Route route = routeRepository.findByIdForUpdate(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
         checkOwner(route, loginUserId);
+        if (dto.getEditVersion() != null && dto.getEditVersion() != route.getEditVersion()) {
+            if (isSaved(route, dto)) {
+                return; // 저장한 뒤 응답을 잃고 다시 보낸 같은 내용
+            }
+            throw new RouteEditConflictException();
+        }
         checkNoMissingDays(route, dto);
 
+        route.setEditVersion(route.getEditVersion() + 1);
         route.setTitle(dto.getTitle());
         route.setStartDate(dto.getStartDate());
         route.setEndDate(dto.getEndDate());
@@ -297,11 +308,29 @@ public class RouteService {
     /**
      * 수정 전에 작성자인지 먼저 확인합니다 (읽기 트랜잭션).
      * 작성자가 아니면 Google API를 부르기 전에 거절해 외부 호출 비용을 쓰지 않습니다.
+     * 일정 엔티티를 읽어 두면 같은 요청의 저장이 그 옛 값을 다시 쓰므로(open-in-view) 작성자 번호만 읽습니다.
      */
     public void checkOwner(Long routeId, Integer loginUserId) {
-        Route route = routeRepository.findById(routeId)
+        Integer ownerId = routeRepository.findOwnerId(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
-        checkOwner(route, loginUserId);
+        checkOwner(ownerId, loginUserId);
+    }
+
+    /** 요청한 제목, 기간, 날짜별 장소와 순서가 저장된 것과 같은지. */
+    private boolean isSaved(Route route, RouteCreateRequestDto dto) {
+        List<List<String>> saved = new ArrayList<>();
+        for (int day = 0; day < route.getTotalDays(); day++) {
+            saved.add(new ArrayList<>());
+        }
+        for (RoutePlace rp : routePlaceRepository.findByRouteIdOrderByDayIndexAscOrderIndexAsc(route.getId())) {
+            saved.get(rp.getDayIndex() - 1).add(rp.getPlace().getGooglePlaceId());
+        }
+        List<List<String>> sent = dto.getPlaces().stream()
+                .map(day -> day.stream().map(RouteCreateRequestDto.SimplePlaceDto::getPlaceId).toList()).toList();
+        return Objects.equals(route.getTitle(), dto.getTitle())
+                && Objects.equals(route.getStartDate(), dto.getStartDate())
+                && Objects.equals(route.getEndDate(), dto.getEndDate())
+                && saved.equals(sent);
     }
 
     /**
@@ -343,7 +372,10 @@ public class RouteService {
 
     /** 일정 작성자만 수정·삭제할 수 있습니다. */
     private void checkOwner(Route route, Integer loginUserId) {
-        Integer ownerId = route.getUser() != null ? route.getUser().getId() : null;
+        checkOwner(route.getUser() != null ? route.getUser().getId() : null, loginUserId);
+    }
+
+    private void checkOwner(Integer ownerId, Integer loginUserId) {
         if (!Objects.equals(ownerId, loginUserId)) {
             throw new AccessDeniedException("본인이 만든 일정만 수정·삭제할 수 있습니다.");
         }
