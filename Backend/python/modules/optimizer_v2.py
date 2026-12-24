@@ -77,14 +77,14 @@ class RouteOptimizer:
             # ---------------------------------------------------------
             # 거리 행렬 생성
             dist_matrix = np.zeros((num_places, num_places), dtype=int)
+            # 직선거리는 양방향이 같으므로 두 장소마다 한 번만 계산한다
             for i in range(num_places):
-                for j in range(num_places):
-                    if i != j:
-                        dist_km = geodesic(
-                            (day_places[i]['lat'], day_places[i]['lng']),
-                            (day_places[j]['lat'], day_places[j]['lng'])
-                        ).km
-                        dist_matrix[i][j] = int(dist_km * 1000)
+                for j in range(i + 1, num_places):
+                    dist_km = geodesic(
+                        (day_places[i]['lat'], day_places[i]['lng']),
+                        (day_places[j]['lat'], day_places[j]['lng'])
+                    ).km
+                    dist_matrix[i][j] = dist_matrix[j][i] = int(dist_km * 1000)
 
             # 시작점(0)과 도착점(마지막) 고정
             manager = pywrapcp.RoutingIndexManager(
