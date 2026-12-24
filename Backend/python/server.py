@@ -5,7 +5,7 @@ import uvicorn
 import os
 from dotenv import load_dotenv
 from modules.internal_auth import InternalKeyMiddleware, load_settings, parse_origins
-from modules.days import MISSING, parse_days
+from modules.days import MISSING, parse_days, parse_fixed_days
 
 # --- 모듈 import (기존 기능 유지를 위해 모두 필요) ---
 from modules.enricher import PlaceProcessor
@@ -118,6 +118,11 @@ def optimize(data: dict):
     except ValueError:
         raise HTTPException(status_code=422, detail="INVALID_DAYS")
 
+    try:
+        fixed_days = parse_fixed_days(places, days)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="INVALID_FIXED_DAY")
+
     print(f"📥 [Optimize 요청] 장소 {len(places)}개, {days}일")
 
     if not places:
@@ -130,13 +135,14 @@ def optimize(data: dict):
     if len(places) != requested:
         raise HTTPException(status_code=422, detail="PLACE_COORDINATES_REQUIRED")
     # 2) Segment (일차 분배)
-    segmented = segmenter.segment(places, n_days=days)
+    segmented = segmenter.segment(places, n_days=days, fixed_days=fixed_days)
     # 3) Optimize (경로 최적화)
     optimized = optimizer.optimize(segmented)
 
     # 배열 형태로 변환 (React 포맷)
-    sorted_keys = sorted(optimized.keys(), key=lambda x: int(x.split()[1]))
-    itinerary_list = [optimized[k]["places"] for k in sorted_keys]
+    # 고정한 날짜 사이에 빈 날이 있을 수 있으므로 날짜 자리를 그대로 둔다.
+    by_day = {int(key.split()[1]): day["places"] for key, day in optimized.items()}
+    itinerary_list = [by_day.get(day, []) for day in range(1, max(by_day, default=0) + 1)]
     if sum(map(len, itinerary_list)) != requested:
         raise HTTPException(status_code=500, detail="OPTIMIZATION_FAILED")
 
