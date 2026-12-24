@@ -74,6 +74,7 @@ dependencies {
 tasks.named('test') {
     inputs.file('../../../dev/api.sh').withPropertyName('dockerStorageSettings')
     inputs.file('../../../docs/upgrade/P1-place-photo-cleanup.sql').withPropertyName('placePhotoCleanupSql')
+    inputs.file('../../../docs/upgrade/P2-place-content-cleanup.sql').withPropertyName('placeContentCleanupSql')
     inputs.file('../../../docs/upgrade/S1-route-save-key.sql').withPropertyName('routeSaveKeySql')
     inputs.file('../../../docs/upgrade/N16-route-edit-version.sql').withPropertyName('routeEditVersionSql')
     inputs.file('../../../docs/upgrade/N28-token-expires-at.sql').withPropertyName('tokenExpiresAtSql')
