@@ -376,7 +376,7 @@ const MapPage = ({
   }, [location, setActiveTab, setSearchResults]);
   
   // 12/16 저장 로직
-  const { schedules, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, title,
+  const { schedules, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, editConflict, title,
     startDate, endDate } = useRouteLogic();
   const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
 
@@ -493,10 +493,10 @@ const MapPage = ({
   }, [routeId]);
 
   // 2. 수정 완료 버튼 클릭 시. 제목과 기간은 고치지 않았으면 조회한 값을 유지한다.
-  const onUpdateClick = () => {
+  const onUpdateClick = (overwrite = false) => {
     if (!canEdit()) return;
     submitRoute(() => handleUpdateRoute(routeId, {
-      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount) }));
+      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount) }, overwrite));
   };
 
   // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
@@ -579,6 +579,7 @@ const MapPage = ({
     if (saveKeyReused) {
       return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
     }
+    if (editConflict) return "이 일정을 다른 곳에서 먼저 고쳤습니다. 덮어쓰면 그 내용은 사라집니다.";
     return {
       optimized: demo
         ? "예제 규칙으로 나눈 결과입니다. 실제 이동 경로는 계산하지 않았습니다."
@@ -736,8 +737,9 @@ const MapPage = ({
                   <PlanComparison before={before} after={itineraryByDay} calendar={calendar} period={period}
                     demo={demo} onClose={() => setComparing(false)} onRestore={restore} />
                 )}
-                {!notice && <p className={pending || demo || saveKeyReused || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
-                  {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}</p>}
+                {!notice && <p className={pending || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
+                  {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
+                  {reviewing && editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
                 <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
                     <div className="rp-empty" role={notice.role}>
@@ -821,6 +823,10 @@ const MapPage = ({
                     {reviewing && saveKeyReused && (
                       <button type="button" className="rp-secondary" disabled={isBusy}
                         onClick={firstClick(() => onSaveClick(true))}>새 일정으로 저장</button>
+                    )}
+                    {reviewing && editConflict && (
+                      <button type="button" className="rp-secondary" disabled={isBusy}
+                        onClick={firstClick(() => onUpdateClick(true))}>내 내용으로 덮어쓰기</button>
                     )}
                     {!pending && (
                       <button type="button" className="rp-secondary" disabled={isBusy}

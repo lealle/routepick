@@ -67,7 +67,7 @@ class RouteServiceOwnerTest {
 
     @Test
     void 남의_일정은_수정할_수_없다() {
-        when(routeRepository.findById(10L)).thenReturn(Optional.of(routeOwnedBy(1)));
+        when(routeRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(routeOwnedBy(1)));
         RouteCreateRequestDto dto = new RouteCreateRequestDto();
         dto.setPlaces(List.of());
 

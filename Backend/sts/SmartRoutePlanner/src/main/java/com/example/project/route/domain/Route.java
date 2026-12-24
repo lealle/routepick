@@ -8,6 +8,7 @@ import com.example.project.member.domain.TravelUser;
 import com.example.project.place.domain.Place;
 
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.DynamicUpdate;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -27,6 +28,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @Entity
+@DynamicUpdate // 바뀐 열만 저장해, 동시에 처리한 공개 설정과 일정 수정이 서로를 되돌리지 않는다
 @Table(name = "route",
         uniqueConstraints = @UniqueConstraint(name = "uk_route_save_key", columnNames = "save_key"))
 @Getter
@@ -77,6 +79,15 @@ public class Route {
     @JsonIgnore
     @Column(name = "save_hash", length = 64, updatable = false)
     private String saveHash;
+
+    /**
+     * 제목·기간·장소를 고칠 때마다 1씩 늘어납니다. 화면이 열 때 받은 값과 다르면 다른 창에서 먼저 고친 것입니다.
+     * 공개 여부만 바꾸면 늘지 않습니다. 기존 일정은 0입니다(수동 SQL: docs/upgrade/N16-route-edit-version.sql).
+     */
+    @JsonIgnore
+    @Column(name = "edit_version", nullable = false)
+    @ColumnDefault("0")
+    private long editVersion;
 
     @OneToMany(mappedBy = "route", cascade = CascadeType.ALL)
     private List<RoutePlace> routePlaces = new ArrayList<>();

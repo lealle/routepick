@@ -112,6 +112,31 @@ class RouteSaveKeyUpgradeTest {
         });
     }
 
+    @Test
+    void 수정_버전이_없던_일정은_0부터_시작하고_수동_SQL로도_열린다() throws IOException {
+        List<String> lines = Files.readAllLines(Path.of("../../../docs/upgrade/N16-route-edit-version.sql"));
+        String apply = lines.stream().filter(line -> line.startsWith("ALTER ")).findFirst().orElseThrow();
+        String undo = lines.stream().filter(line -> line.startsWith("-- ALTER ")).findFirst().orElseThrow().substring(3);
+
+        for (boolean manual : new boolean[] {false, true}) {
+            open().run(context -> {
+                JdbcTemplate db = new JdbcTemplate(context.getBean(DataSource.class));
+                db.execute(undo);
+                Integer user = context.getBean(TravelUserRepository.class).save(TravelUser.builder()
+                        .email("version-" + manual + "@example.invalid").nickname("version").build()).getId();
+                db.update("INSERT INTO route (memberid, title, total_days, is_public) VALUES (?, '옛 일정', 1, 1)", user);
+                if (manual) {
+                    db.execute(apply);
+                }
+            });
+            open().withPropertyValues("spring.jpa.hibernate.ddl-auto=" + (manual ? "none" : "update")).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context.getBean(RouteRepository.class).findAll()).isNotEmpty()
+                        .allSatisfy(route -> assertThat(route.getEditVersion()).isZero());
+            });
+        }
+    }
+
     private static Route routeWithoutKey(TravelUser user) {
         Route route = new Route();
         route.setUser(user);

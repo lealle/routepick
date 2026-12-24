@@ -35,4 +35,6 @@ public class RouteDetailResponseDto {
     private List<List<PlaceSummaryDto>> places;
     /** Boolean(래퍼)이라 JSON 키가 "isPublic" 입니다. */
     private Boolean isPublic;
+    /** 수정할 때 그대로 돌려보내는 값. 그사이 다른 창에서 고쳤는지 비교합니다. */
+    private long editVersion;
     }

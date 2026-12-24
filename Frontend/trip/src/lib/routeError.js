@@ -15,6 +15,14 @@ export function isResponseLost(error) {
 /** 이미 일정을 만든 저장 키로 다른 내용을 보내 거절됐는지. 앞서 응답을 받지 못한 저장이 사실은 성공했다는 뜻입니다. */
 export const isSaveKeyReused = (error) => error?.response?.data?.code === 'SAVE_KEY_REUSED';
 
+/** 일정을 연 뒤 다른 창이나 기기에서 먼저 고쳐 수정이 거절됐는지. */
+export const isEditConflict = (error) => error?.response?.data?.code === 'ROUTE_EDIT_CONFLICT';
+
+/** 저장된 일정을 고치지 못한 이유. */
+export const updateFailure = (error) => (isEditConflict(error)
+  ? '이 일정을 다른 곳에서 먼저 고쳤습니다. 지금 고친 내용은 저장하지 않았고 이 화면에 그대로 있습니다.'
+  : '수정 중 오류가 발생했습니다.');
+
 const CHECK_MY_ROUTES = "새 탭에서 '나의 여행지'(내 일정)를 열어 먼저 확인해주세요.";
 
 /** 새 일정을 저장하지 못한 이유. */
