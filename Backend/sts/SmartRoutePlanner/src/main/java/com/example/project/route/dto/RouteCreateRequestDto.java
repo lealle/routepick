@@ -45,6 +45,7 @@ public class RouteCreateRequestDto {
     private String title;                  // 일정 제목
     private LocalDate startDate;           // 시작일
     private LocalDate endDate;             // 종료일
+    private Long editVersion;              // 수정할 때만: 화면이 열 때 받은 버전. null이면 확인하지 않고 덮어씀
 
     /**
      * 2차원 배열 형태의 일정 정보 (일자별 장소 목록)

@@ -3,6 +3,7 @@ package com.example.project.route;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -13,6 +14,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.hashids.Hashids;
 import org.junit.jupiter.api.AfterEach;
@@ -62,6 +67,8 @@ class RouteDayPreservationTest {
     /** 3일차는 비어 있고 4·5일차에 장소가 있는 5일, 6장소 일정. */
     private static final List<List<String>> FIVE_DAYS = List.of(
             List.of("경복궁", "북촌"), List.of("남산"), List.of(), List.of("성수", "서울숲"), List.of("잠실"));
+
+    private static final List<List<String>> THREE_DAYS = FIVE_DAYS.subList(0, 3);
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -162,6 +169,74 @@ class RouteDayPreservationTest {
         assertSaved(route, "고친 여행", DAY_5, FIVE_DAYS.subList(0, 4));
     }
 
+    @Test
+    void 다른_창에서_먼저_고친_일정은_덮어쓰지_않고_버전을_빼면_덮어쓴다() throws Exception {
+        String route = create(DAY_3, THREE_DAYS);
+        long opened = editVersion(route); // 두 창이 같은 내용을 열었다
+        List<List<String>> first = List.of(List.of("북촌"), List.of("남산"), List.of());
+        List<List<String>> second = List.of(List.of("경복궁"), List.of(), List.of("성수"));
+
+        assertThat(updateOpened(route, opened, first).getStatus()).isEqualTo(200);
+        assertThat(editVersion(route)).isNotEqualTo(opened);
+        MockHttpServletResponse late = updateOpened(route, opened, second);
+
+        assertThat(late.getStatus()).isEqualTo(409);
+        assertThat(json.readTree(late.getContentAsByteArray()).path("code").asText()).isEqualTo("ROUTE_EDIT_CONFLICT");
+        assertSaved(route, "고친 여행", DAY_3, first);
+
+        assertThat(updateOpened(route, null, second).getStatus()).isEqualTo(200);
+        assertSaved(route, "고친 여행", DAY_3, second);
+    }
+
+    @Test
+    void 저장한_뒤_응답을_잃고_같은_내용을_다시_보내면_충돌이_아니다() throws Exception {
+        String route = create(DAY_3, THREE_DAYS);
+        long opened = editVersion(route);
+        List<List<String>> edited = List.of(List.of("북촌", "경복궁"), List.of(), List.of("성수"));
+
+        assertThat(updateOpened(route, opened, edited).getStatus()).isEqualTo(200);
+        assertThat(updateOpened(route, opened, edited).getStatus()).isEqualTo(200);
+
+        assertSaved(route, "고친 여행", DAY_3, edited);
+    }
+
+    @Test
+    void 공개_여부를_바꾸는_것은_일정_수정과_충돌하지_않는다() throws Exception {
+        String route = create(DAY_3, THREE_DAYS);
+        long opened = editVersion(route);
+        ok(send(patch("/api/route/" + route + "/visibility"), Map.of("isPublic", true)));
+
+        assertThat(updateOpened(route, opened, THREE_DAYS).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void 두_창이_동시에_저장해도_하나만_저장되고_장소가_섞이지_않는다() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            String route = create(DAY_3, THREE_DAYS);
+            long opened = editVersion(route);
+            List<List<List<String>>> edits = List.of(
+                    List.of(List.of("북촌", "남산"), List.of(), List.of()), List.of(List.of(), List.of("성수", "잠실"), List.of()));
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService windows = Executors.newFixedThreadPool(2);
+            try {
+                List<Future<Integer>> results = new ArrayList<>();
+                for (List<List<String>> edit : edits) {
+                    results.add(windows.submit(() -> {
+                        start.await();
+                        return updateOpened(route, opened, edit).getStatus();
+                    }));
+                }
+                start.countDown();
+                int winner = results.get(0).get() == 200 ? 0 : 1;
+                assertThat(results.get(winner).get()).isEqualTo(200);
+                assertThat(results.get(1 - winner).get()).isEqualTo(409);
+                assertSaved(route, "고친 여행", DAY_3, edits.get(winner));
+            } finally {
+                windows.shutdownNow();
+            }
+        }
+    }
+
     /** Google 정책상 사진 이름은 저장할 수 없습니다. 화면은 장소 ID로 사진을 새로 받습니다. */
     @Test
     void 사진_이름을_보내도_돌려주지_않고_목록은_첫_장소의_ID를_준다() throws Exception {
@@ -246,6 +321,20 @@ class RouteDayPreservationTest {
     private MockHttpServletResponse update(String route, String startDate, String endDate, List<List<String>> days)
             throws Exception {
         return send(put("/api/route/" + route), routeBody("고친 여행", startDate, endDate, days));
+    }
+
+    /** 화면이 일정을 열 때 받은 버전을 함께 보내는 수정. version이 null이면 확인 없이 덮어씁니다. */
+    private MockHttpServletResponse updateOpened(String route, Long version, List<List<String>> days) throws Exception {
+        Map<String, Object> body = routeBody("고친 여행", START, DAY_3, days);
+        body.put("editVersion", version);
+        return send(put("/api/route/" + route), body);
+    }
+
+    private long editVersion(String route) throws Exception {
+        JsonNode version = ok(mvc.perform(get("/api/route/" + route)
+                .header("Authorization", "Bearer " + accessToken)).andReturn().getResponse()).path("editVersion");
+        assertThat(version.isIntegralNumber()).as("editVersion").isTrue();
+        return version.asLong();
     }
 
     private static Map<String, Object> routeBody(String title, String startDate, String endDate,
