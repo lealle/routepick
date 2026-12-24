@@ -170,7 +170,7 @@ class RoutePrivacyHttpTest {
     private Member register(String name) throws Exception {
         String email = name + "-" + UUID.randomUUID() + "@example.invalid";
         JsonNode account = ok(send(post("/api/v1/auth/register"), null, Map.of("email", email,
-                "password", "synthetic-pass", "nickname", name + "-nick", "age", 25, "gender", "F")));
+                "password", "synthetic-pass", "nickname", name + "-nick", "over14", true, "termsAgreed", true)));
         return new Member(account.get("user_id").asInt(), account.get("access_token").asText());
     }
 

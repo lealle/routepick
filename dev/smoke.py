@@ -33,7 +33,7 @@ class LocalStack(unittest.TestCase):
             self.fail("RoutePick UI must be available on loopback")
         tag = secrets.token_hex(5)
         _, auth = call("v1/auth/register", dict(email=tag+"@example.invalid",
-                       password=secrets.token_urlsafe(18), nickname=tag, gender="F", age=25))
+                       password=secrets.token_urlsafe(18), nickname=tag, over14=True, termsAgreed=True))
         token = auth["access_token"]
         code, job = call("ai/generations", dict(destination=["Seoul"], days=2, tags=[]), token)
         self.assertEqual(code, 202)

@@ -90,7 +90,7 @@ class RouteDayPreservationTest {
         String email = UUID.randomUUID() + "@example.invalid";
         String password = UUID.randomUUID().toString();
         ok(send(post("/api/v1/auth/register"), Map.of("email", email, "password", password,
-                "nickname", "tester", "age", 25, "gender", "F")));
+                "nickname", "tester", "over14", true, "termsAgreed", true)));
         accessToken = ok(send(post("/api/v1/auth/authenticate"), Map.of("email", email, "password", password)))
                 .get("access_token").asText();
         for (List<String> day : FIVE_DAYS) {

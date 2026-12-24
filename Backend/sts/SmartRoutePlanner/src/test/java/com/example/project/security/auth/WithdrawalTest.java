@@ -221,7 +221,7 @@ class WithdrawalTest {
     }
 
     private static Map<String, Object> signup(String email) {
-        return Map.of("email", email, "password", PASSWORD, "nickname", "tester");
+        return Map.of("email", email, "password", PASSWORD, "nickname", "tester", "over14", true, "termsAgreed", true);
     }
 
     private static Map<String, Object> credentials(Account account, String password) {
