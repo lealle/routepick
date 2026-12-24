@@ -74,7 +74,11 @@ class SignupValidationTest {
                 Arguments.of("닉네임 항목 없음", without("nickname"), "닉네임을 입력"),
                 Arguments.of("공백 닉네임", Map.of("nickname", "  "), "닉네임을 입력"),
                 Arguments.of("닉네임 51자", Map.of("nickname", "가".repeat(51)), "닉네임은 50자"),
-                Arguments.of("성별 FEMALE", Map.of("gender", "FEMALE"), "성별"));
+                Arguments.of("성별 FEMALE", Map.of("gender", "FEMALE"), "성별"),
+                Arguments.of("나이 확인 없음", without("over14"), "만 14세 이상"),
+                Arguments.of("만 14세 미만", Map.of("over14", false), "만 14세 이상"),
+                Arguments.of("약관 동의 없음", without("termsAgreed"), "이용약관에 동의"),
+                Arguments.of("약관 동의 안 함", Map.of("termsAgreed", false), "이용약관에 동의"));
     }
 
     /** 값이 null인 항목은 요청에서 뺍니다. */
@@ -171,7 +175,7 @@ class SignupValidationTest {
     /** 올바른 가입 요청에서 일부 항목만 바꿔 보냅니다. */
     private MockHttpServletResponse register(Map<String, Object> change) throws Exception {
         Map<String, Object> body = new HashMap<>(Map.of("email", UUID.randomUUID() + "@example.invalid",
-                "password", PASSWORD, "nickname", "tester", "gender", "F"));
+                "password", PASSWORD, "nickname", "tester", "gender", "F", "over14", true, "termsAgreed", true));
         body.putAll(change);
         body.values().removeIf(java.util.Objects::isNull);
         return send("register", body);

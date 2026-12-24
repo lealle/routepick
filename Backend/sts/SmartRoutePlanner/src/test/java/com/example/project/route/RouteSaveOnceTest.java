@@ -337,7 +337,7 @@ class RouteSaveOnceTest {
         String email = UUID.randomUUID() + "@example.invalid";
         String password = UUID.randomUUID().toString();
         send(post("/api/v1/auth/register"), Map.of("email", email, "password", password,
-                "nickname", "tester", "age", 25, "gender", "F"));
+                "nickname", "tester", "over14", true, "termsAgreed", true));
         accessToken = json.readTree(send(post("/api/v1/auth/authenticate"),
                 Map.of("email", email, "password", password)).getContentAsByteArray()).get("access_token").asText();
     }

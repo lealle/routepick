@@ -8,7 +8,7 @@ const HOME = 'pages/Intro/IntroCommponent.jsx';
 const issued = { access_token: 'fixture', refresh_token: 'fixture-refresh', user_id: 17 };
 
 /** 가입 화면을 채워 엽니다. respond는 가입 요청에 답하고, sent는 보낸 요청 수입니다. */
-async function openSignup(respond, search = '') {
+async function openSignup(respond, search = '', agree = ['over14', 'termsAgreed']) {
   const sent = [];
   const bodies = [];
   globalThis.fetch = async (url, { body }) => { sent.push(url); bodies.push(JSON.parse(body)); return respond(); };
@@ -18,6 +18,10 @@ async function openSignup(respond, search = '') {
   const values = { email: 'demo@example.invalid', nickname: '여행자', password: 'fixture-pass', confirmPassword: 'fixture-pass' };
   for (const [id, value] of Object.entries(values)) {
     ui.nodes.find((node) => node.props.id === id).props.onChange({ target: { id, value } });
+    ui.refresh();
+  }
+  for (const id of agree) {
+    ui.nodes.find((node) => node.props.id === id).props.onChange({ target: { id, type: 'checkbox', checked: true } });
     ui.refresh();
   }
   const submit = () => { ui.find('form')[0].props.onSubmit({ preventDefault() {} }); ui.refresh(); };
@@ -52,11 +56,24 @@ test('자동 로그인에 실패하면 돌아갈 화면을 들고 로그인으�
 test('필수로 받는 항목은 모두 서버로 보내고, 쓰지 않는 생년월일과 성별은 받지 않는다', async () => {
   const { ui, bodies, submit } = await openSignup(() => Response.json(issued));
   const required = ui.nodes.filter((node) => node.props.required).map((node) => node.props.id);
-  assert.deepEqual(required, ['email', 'nickname', 'password', 'confirmPassword']);
+  assert.deepEqual(required, ['email', 'nickname', 'password', 'confirmPassword', 'over14', 'termsAgreed']);
   assert.doesNotMatch(ui.text, /생년월일|성별/);
   submit();
   await ui.settle();
-  assert.deepEqual(bodies, [{ email: 'demo@example.invalid', password: 'fixture-pass', nickname: '여행자' }]);
+  assert.deepEqual(bodies, [{ email: 'demo@example.invalid', password: 'fixture-pass', nickname: '여행자', over14: true, termsAgreed: true }]);
+});
+
+test('나이와 약관을 모두 확인하기 전에는 가입 요청을 보내지 않고, 약관은 새 탭으로 연다', async () => {
+  for (const agree of [[], ['over14'], ['termsAgreed']]) {
+    const { ui, sent, submit } = await openSignup(() => Response.json(issued), '', agree);
+    submit();
+    await ui.settle();
+    assert.deepEqual(sent, [], agree.join());
+  }
+  const { ui } = await openSignup(() => Response.json(issued), '', []);
+  assert.match(ui.text, /만 14세 이상입니다/);
+  const links = ui.nodes.filter((node) => ['/terms', '/privacy'].includes(node.props.to));
+  assert.deepEqual(links.map((node) => [node.props.to, node.props.target]), [['/terms', '_blank'], ['/privacy', '_blank']]);
 });
 
 test('가입 버튼을 연달아 눌러도 요청은 한 번이고, 실패하면 다시 누를 수 있다', async () => {

@@ -28,6 +28,8 @@
     display: flex;
     /* 🚨 내부 링크들을 가로(row)로 배치합니다. */
     flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 20px;
 
     /* 🚨 링크 블록 자체를 세로 중앙에 배치하여 로고 높이에 맞춥니다. */
     align-items: center;
@@ -37,4 +39,12 @@
     font-size: 14px;
     text-align: center;
     margin: 0;
+}
+
+.footer-links a {
+    color: #444;
+}
+
+.footer-links a:hover {
+    text-decoration: underline;
 }

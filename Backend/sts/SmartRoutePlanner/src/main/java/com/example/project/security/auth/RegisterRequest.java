@@ -38,6 +38,12 @@ public class RegisterRequest {
 	  private String gender; // M or F
 	  private Integer age;
 
+	  // 두 항목은 저장하지 않는다. 확인하지 않으면 가입할 수 없으므로 가입일이 곧 동의한 날이다. 보내지 않으면 false다.
+	  @AssertTrue(message = "만 14세 이상만 가입할 수 있습니다.")
+	  private boolean over14;
+	  @AssertTrue(message = "이용약관에 동의해 주세요.")
+	  private boolean termsAgreed;
+
 	  // BCrypt는 72바이트까지만 비교하므로, 더 길면 뒤쪽이 달라도 같은 비밀번호가 된다.
 	  @AssertTrue(message = "비밀번호가 너무 깁니다. 영문은 72자, 한글은 24자까지 쓸 수 있습니다.")
 	  boolean isPasswordWithinHashLimit() {

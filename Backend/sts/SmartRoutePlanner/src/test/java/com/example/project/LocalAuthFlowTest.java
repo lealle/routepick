@@ -59,7 +59,7 @@ class LocalAuthFlowTest {
         String email = "tester@example.invalid";
         String password = UUID.randomUUID().toString();
         submit("register", Map.of("email", email, "password", password, "nickname", "tester",
-                "age", 25, "gender", "F"));
+                "age", 25, "over14", true, "termsAgreed", true));
         JsonNode login = submit("authenticate", Map.of("email", email, "password", password));
         assertThat(login.path("access_token").asText().isBlank()).isFalse();
         assertThat(login.path("refresh_token").asText().isBlank()).isFalse();
@@ -79,7 +79,7 @@ class LocalAuthFlowTest {
         String email = "rapid@example.invalid";
         String password = UUID.randomUUID().toString();
         var account = submit("register", Map.of("email", email, "password", password,
-                "nickname", "rapid", "gender", "F"));
+                "nickname", "rapid", "over14", true, "termsAgreed", true));
         var seen = new java.util.HashSet<String>();
         seen.add(account.path("access_token").asText());
         for (int i = 0; i < 3; i++) {
@@ -92,7 +92,7 @@ class LocalAuthFlowTest {
     void acceptsLongEmailWithinColumnLimit() throws Exception {
         String email = "u".repeat(60) + "@" + "d".repeat(28) + ".invalid";
         submit("register", Map.of("email", email, "password", UUID.randomUUID().toString(),
-                "nickname", "long", "gender", "F"));
+                "nickname", "long", "over14", true, "termsAgreed", true));
     }
 
     @Test
@@ -101,7 +101,7 @@ class LocalAuthFlowTest {
         assertThat(status).isIn(401, 403);
         String email = "denied@example.invalid";
         submit("register", Map.of("email", email, "password", UUID.randomUUID().toString(),
-                "nickname", "denied", "age", 27, "gender", "F"));
+                "nickname", "denied", "over14", true, "termsAgreed", true));
         var failed = mvc.perform(post("/api/v1/auth/authenticate").contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("email", email, "password", "wrong"))))
                 .andReturn().getResponse();

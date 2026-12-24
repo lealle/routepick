@@ -11,6 +11,8 @@ import RankingPage from './pages/Ranking/RankingPage.jsx';
 import MyTravelPage from './pages/MyTravelPage.jsx';
 import LoginPage from './pages/Login/LoginPage.jsx';
 import SignupPage from './pages/SignUp/SignupPage.jsx';
+import TermsPage from './pages/Legal/TermsPage.jsx';
+import PrivacyPage from './pages/Legal/PrivacyPage.jsx';
 import MapPage from './map.jsx';
 import MapDetailPage from './mapdetail.jsx';
 
@@ -31,6 +33,8 @@ function AppRouter() {
 
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/mapdetail/:id" element={<MapDetailPage />} />
 
       {/* 404 */}

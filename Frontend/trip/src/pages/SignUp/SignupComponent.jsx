@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../Login/AuthContext";
 import { returnPath, withReturn } from '../../lib/loginReturn.js';
 import { notify } from '../../lib/notify';
@@ -26,6 +26,8 @@ const SignupComponent = () => {
     nickname: '',
     password: '',
     confirmPassword: '',
+    over14: false,
+    termsAgreed: false,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -37,7 +39,8 @@ const SignupComponent = () => {
   const [isPasswordValid, setIsPasswordValid] = useState(true); // 8자 이상 유효성 상태
 
   const handleChange = (e) => {
-    const { id, value } = e.target;
+    const { id, type, checked } = e.target;
+    const value = type === 'checkbox' ? checked : e.target.value;
     setFormData(prev => ({ ...prev, [id]: value }));
 
     if (id === 'password') setIsPasswordValid(value.length >= 8);
@@ -55,13 +58,14 @@ const SignupComponent = () => {
     }
   };
 
-  const isFormValid = formData.password && formData.confirmPassword && passwordMatch && isPasswordValid;
+  const isFormValid = formData.password && formData.confirmPassword && passwordMatch && isPasswordValid
+    && formData.over14 && formData.termsAgreed;
 
   const handleSignup = async (e) => {
     e.preventDefault();
 
     if (!isFormValid) {
-        console.error('오류: 입력 필드를 확인해 주세요 (비밀번호 불일치 또는 길이 부족).');
+        console.error('오류: 입력 필드를 확인해 주세요 (비밀번호 불일치, 길이 부족 또는 필수 확인 안 함).');
         return;
     }
 
@@ -70,6 +74,8 @@ const SignupComponent = () => {
         email: formData.email,
         password: formData.password,
         nickname: formData.nickname,
+        over14: formData.over14,
+        termsAgreed: formData.termsAgreed,
     };
 
     try {
@@ -213,6 +219,22 @@ const SignupComponent = () => {
             )}
           </div>
           
+
+          {/* 필수 확인. 문서는 쓰던 내용이 사라지지 않게 새 탭으로 연다 */}
+          <div className="signup-agree">
+            <label htmlFor="over14">
+              <input id="over14" type="checkbox" checked={formData.over14} onChange={handleChange} required />
+              만 14세 이상입니다. (필수)
+            </label>
+            <label htmlFor="termsAgreed">
+              <input id="termsAgreed" type="checkbox" checked={formData.termsAgreed} onChange={handleChange} required />
+              이용약관에 동의합니다. (필수)
+            </label>
+            <p>
+              <Link to="/terms" target="_blank" rel="noopener noreferrer">이용약관 보기</Link>
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침 보기</Link>
+            </p>
+          </div>
 
           {/* 회원가입 버튼 */}
           <button 

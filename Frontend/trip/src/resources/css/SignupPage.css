@@ -112,3 +112,36 @@ input[type="date"] {
   padding : 20px 20px 20px 20px;
   flex-direction: column
 }
+
+/* 나이와 약관 확인 */
+.signup-agree {
+  text-align: left;
+  font-size: 15px;
+}
+
+.signup-agree label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.signup-agree input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.signup-agree p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 8px 26px;
+  font-size: 14px;
+}
+
+.signup-agree a {
+  color: #155cc5;
+  text-decoration: underline;
+}

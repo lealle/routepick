@@ -83,7 +83,7 @@ class LoginRevocationTest {
     void newAccount() throws Exception {
         email = UUID.randomUUID() + "@example.invalid";
         assertThat(send(post("/api/v1/auth/register"), null, Map.of("email", email, "password", PASSWORD,
-                "nickname", "tester", "gender", "F")).getStatus()).isEqualTo(200);
+                "nickname", "tester", "over14", true, "termsAgreed", true)).getStatus()).isEqualTo(200);
     }
 
     // ---- 로그아웃: 그 로그인만 끝난다 ----

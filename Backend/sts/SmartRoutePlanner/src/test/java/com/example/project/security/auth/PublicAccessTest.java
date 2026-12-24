@@ -204,7 +204,8 @@ class PublicAccessTest {
     private String newAccount() throws Exception {
         String email = UUID.randomUUID() + "@example.invalid";
         assertThat(send(post("/api/v1/auth/register"), null,
-                Map.of("email", email, "password", PASSWORD, "nickname", "tester")).getStatus()).isEqualTo(200);
+                Map.of("email", email, "password", PASSWORD, "nickname", "tester",
+                        "over14", true, "termsAgreed", true)).getStatus()).isEqualTo(200);
         return email;
     }
 

@@ -202,7 +202,8 @@ class ErrorResponseHttpTest {
     }
 
     private static Map<String, Object> account(String email) {
-        return Map.of("email", email, "password", "synthetic-pass", "nickname", "tester", "age", 25, "gender", "F");
+        return Map.of("email", email, "password", "synthetic-pass", "nickname", "tester", "age", 25, "gender", "F",
+                "over14", true, "termsAgreed", true);
     }
 
     private static Map<String, Object> route(String title, List<String> placeIds) {
