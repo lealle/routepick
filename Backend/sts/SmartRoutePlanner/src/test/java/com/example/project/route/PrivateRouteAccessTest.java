@@ -85,6 +85,7 @@ class PrivateRouteAccessTest {
         when(routeRepository.findById(ROUTE_ID)).thenReturn(Optional.of(route));
         for (TravelUser user : List.of(owner, other)) {
             when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+            when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
             when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
             when(likeRepository.findByUser(user)).thenAnswer(call ->
                     likes.stream().filter(like -> like.getUser() == user).toList());

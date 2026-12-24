@@ -53,9 +53,11 @@ public class TravelUserService {
     // ================================
     // ❗ 2) 프로필 수정 (닉네임, 성별, 나이)
     // ================================
+    /** 저장할 때 회원 정보를 통째로 쓰므로, 동시에 한 탈퇴나 비밀번호 변경을 되돌리지 않게 잠그고 읽습니다. */
+    @Transactional
     public UserInfoResponse updateProfile(Principal principal, UpdateProfileRequest req) {
 
-        TravelUser user = repository.findByEmail(principal.getName())
+        TravelUser user = repository.findByEmailForUpdate(principal.getName())
                 .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
 
         user.setNickname(req.getNickname());

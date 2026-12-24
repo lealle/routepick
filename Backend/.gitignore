@@ -13,6 +13,8 @@ sts/SmartRoutePlanner/src/main/resources/application.properties
 !**/gradle/wrapper/gradle-wrapper.properties
 # resources는 비공개 설정 때문에 막고, 버전 이름이 붙은 마이그레이션 SQL만 공유합니다
 /sts/SmartRoutePlanner/src/main/resources/*
+# 비밀값 없는 공용 기본 설정
+!/sts/SmartRoutePlanner/src/main/resources/routepick-defaults.properties
 !/sts/SmartRoutePlanner/src/main/resources/db/
 /sts/SmartRoutePlanner/src/main/resources/db/*
 !/sts/SmartRoutePlanner/src/main/resources/db/migration/

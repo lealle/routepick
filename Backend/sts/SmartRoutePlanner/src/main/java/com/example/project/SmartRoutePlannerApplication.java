@@ -7,6 +7,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.PropertySource;
 
 import com.example.project.security.auth.AuthenticationService;
 import com.example.project.security.auth.RegisterRequest;
@@ -14,6 +15,7 @@ import com.example.project.security.auth.RegisterRequest;
 
 
 @SpringBootApplication
+@PropertySource("classpath:routepick-defaults.properties")
 public class SmartRoutePlannerApplication {
 
 	public static void main(String[] args) {

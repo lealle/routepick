@@ -296,7 +296,7 @@ public class RouteService {
     /**
      * 수정 전에 작성자인지 먼저 확인합니다 (읽기 트랜잭션).
      * 작성자가 아니면 Google API를 부르기 전에 거절해 외부 호출 비용을 쓰지 않습니다.
-     * 일정 엔티티를 읽어 두면 같은 요청의 저장이 그 옛 값을 다시 쓰므로(open-in-view) 작성자 번호만 읽습니다.
+     * 작성자 번호만 필요하므로 일정 엔티티는 읽지 않습니다.
      */
     public void checkOwner(Long routeId, Integer loginUserId) {
         Integer ownerId = routeRepository.findOwnerId(routeId)
