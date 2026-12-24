@@ -115,7 +115,7 @@ public class AiGenerationJobService {
     }
 
     private void expire(AiGenerationJob job) {
-        runner.fail(job.getId(), "TIMEOUT", "일정 생성이 제한 시간 안에 끝나지 않았습니다.");
+        runner.timeOut(job.getId());
     }
 
     private String toJson(AiGenerationRequest request) {

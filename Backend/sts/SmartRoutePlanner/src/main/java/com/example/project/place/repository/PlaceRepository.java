@@ -19,6 +19,7 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.example.project.place.domain.Place;
 import com.example.project.route.domain.RoutePlace;
@@ -48,12 +49,15 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
     /**
      * 키워드 검색
      * name, formattedAddress, types 컬렉션 중 하나라도 keyword를 포함하는 Place를 조회한다.
+     * LIKE는 쓰지 않는다. H2의 Oracle 모드가 Hibernate가 붙이는 escape ''를 NULL로 읽어 항상 0건이 된다.
      */
-    @Query("SELECT DISTINCT p FROM Place p LEFT JOIN p.types t " +
-           "WHERE p.name LIKE %:keyword% " +
-           "OR p.formattedAddress LIKE %:keyword% " +
-           "OR t LIKE %:keyword%")
-    List<Place> searchByKeyword(String keyword);
+    @Query("""
+        select distinct p from Place p left join p.types t
+        where locate(:keyword, p.name) > 0
+           or locate(:keyword, p.formattedAddress) > 0
+           or locate(:keyword, t) > 0
+    """)
+    List<Place> searchByKeyword(@Param("keyword") String keyword);
 
     /**
      * 타입 포함 검색

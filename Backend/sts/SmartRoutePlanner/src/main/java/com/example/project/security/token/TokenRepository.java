@@ -1,5 +1,6 @@
 package com.example.project.security.token;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,4 +23,9 @@ public interface TokenRepository extends JpaRepository<Token, Integer> {
   void revokeAllByUser(@Param("id") Integer id);
 
   Optional<Token> findByToken(String token);
+
+  /** 취소됐거나 기한이 지나 다시 쓸 수 없는 행을 지운다. 행이 없어도 취소된 것과 똑같이 거절된다. */
+  @Modifying
+  @Query("delete from Token t where (t.expired = true and t.revoked = true) or t.expiresAt < :now")
+  int deleteFinished(@Param("now") Instant now);
 }
