@@ -67,6 +67,8 @@
 
 .survey-grid2 {
   display: grid;
+  width: 100%;
+  max-width: 680px;
   grid-template-columns: repeat(2, 1fr);
   margin: 0 auto 50px auto;
   gap: 20px;
@@ -76,6 +78,8 @@
 
 .survey-grid3 {
   display: grid;
+  width: 100%;
+  max-width: 680px;
   grid-template-columns: repeat(2, 1fr);
   margin: 50px auto 50px auto;
   gap: 20px;
@@ -111,6 +115,13 @@
   color: white;
   border-radius: 10px;
   text-align: center;
+}
+
+/* rsuite의 링크 색과 밑줄이 버튼 글자에 적용되지 않게 한다 */
+.back-button:is(:hover, :focus),
+.next-button2:is(:hover, :focus) {
+  color: white;
+  text-decoration: none;
 }
 
 /* 지역 선택: 국내와 해외를 나눠 보여 준다 */
