@@ -240,6 +240,8 @@
   text-wrap: pretty;
 }
 
+.rp-planner .rp-note a { color: var(--rp-blue); text-decoration: underline; }
+
 .rp-planner .rp-actions {
   padding: 16px var(--rp-pad) max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rp-line);
