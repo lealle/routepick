@@ -81,7 +81,7 @@ class RouteSaveKeyUpgradeTest {
         }
     }
 
-    /** Oracle용 파일의 문장이 엔티티와 맞는지 봅니다. H2의 Oracle 호환 모드이며 실제 Oracle에서는 실행하지 않았습니다. */
+    /** Oracle용 파일의 문장이 엔티티와 맞는지 봅니다. H2의 Oracle 호환 모드이며, 실제 Oracle에서 확인한 기록은 docs/upgrade/README.md에 있습니다. */
     @Test
     void 수동_SQL로_추가한_열은_엔티티와_맞고_되돌리기_문장으로_지워진다() throws IOException {
         List<String> lines = Files.readAllLines(MANUAL_SQL);

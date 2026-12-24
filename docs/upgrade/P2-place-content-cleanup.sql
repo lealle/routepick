@@ -1,7 +1,7 @@
 -- P2: DB에 저장한 Google 장소의 이름, 주소, 좌표, 평점, 종류 지우기 (Oracle)
 --
 -- Google 정책상 기한 없이 저장할 수 있는 것은 장소 ID뿐입니다(https://developers.google.com/maps/documentation/places/web-service/policies).
--- 이 파일은 Oracle에서 실행해 본 적이 없습니다. 문장만 H2의 Oracle 호환 모드에서 확인했습니다(StoredPlaceContentTest).
+-- 확인: 실제 Oracle(Free 23.26)의 별도 시험 스키마에서 옛 데이터를 넣고 실행했습니다. 순서와 확인한 내용은 README.md를 보세요.
 -- 로컬 H2에서는 서버를 켤 때 자동으로 지우므로 실행하지 않습니다.
 --
 -- 실행할 때: 이전 서버를 끄고 새 서버를 켜기 "전에" 한 번. 남은 열이 NOT NULL이라 실행하지 않으면 새 장소를 저장할 수 없습니다.
