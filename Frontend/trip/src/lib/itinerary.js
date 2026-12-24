@@ -148,7 +148,9 @@ export function mergeOptimized(sent, days) {
   return days.map((places) => places.map((computed) => {
     const original = left.get(computed.id)?.shift();
     if (!original) throw new Error('최적화 결과에 보내지 않은 장소가 있습니다.');
-    const { day, visit_order, dist_from_prev_km, duration_min, best_time } = computed;
-    return { ...computed, ...original, day, visit_order, dist_from_prev_km, duration_min, best_time };
+    const result = { ...computed };
+    delete result.fixed_day; // 요청에만 쓰는 값은 일정에 남기지 않는다
+    const { day, visit_order, dist_from_prev_km, duration_min, best_time } = result;
+    return { ...result, ...original, day, visit_order, dist_from_prev_km, duration_min, best_time };
   }));
 }

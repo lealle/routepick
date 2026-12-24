@@ -6,7 +6,7 @@ import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
-import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, unlockDay } from './lib/itinerary.js';
+import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
@@ -209,8 +209,11 @@ const handleOptimize = async () => {
   setIsOptimizing(true);
   try {
     // Spring(/sts/api/ai/optimize) 경유. 본문은 기존과 동일
+    // 날짜를 고정한 장소는 그 날짜를 함께 보내, 서버가 그 상태에서 방문 순서를 계산하게 한다.
+    const fixedDays = new Map(toDays(itineraryByDay, dayCount)
+      .flatMap((places, i) => places.filter(({ id }) => lockedIds.has(id)).map(({ id }) => [id, i + 1])));
     const data = await aiClient.optimize({
-      places: totalPlaces,
+      places: totalPlaces.map((place) => (fixedDays.has(place.id) ? { ...place, fixed_day: fixedDays.get(place.id) } : place)),
       days: dayCount
     });
 
@@ -224,6 +227,7 @@ const handleOptimize = async () => {
     const optimizedDays = fitDays(mergeOptimized(totalPlaces, data?.optimized_places), dayCount);
     if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
+    // 서버가 fixed_day를 모르는 경우(예제 AI)에도 날짜는 지킨다. 이미 지켜졌으면 아무것도 바꾸지 않는다.
     const optimized = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
