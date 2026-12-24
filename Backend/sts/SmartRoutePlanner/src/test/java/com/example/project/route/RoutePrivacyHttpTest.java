@@ -158,9 +158,9 @@ class RoutePrivacyHttpTest {
         assertThat(routes).hasSize(1);
         assertThat(routes.at("/0/routeId").asLong()).isEqualTo(routeId);
         assertThat(routes.at("/0/title").asText()).isEqualTo("mine");
-        assertThat(routes.at("/0/mainPlaceName").asText()).isEqualTo("place-1");
+        assertThat(routes.at("/0/mainPlaceGoogleId").asText()).isEqualTo("privacy-1");
         assertThat(routes.get(0).fieldNames()).toIterable().containsExactlyInAnyOrder("routeId", "title",
-                "startDate", "endDate", "totalDays", "mainPlaceName", "mainPlaceGoogleId");
+                "startDate", "endDate", "totalDays", "mainPlaceGoogleId");
         assertThat(routes).isEqualTo(
                 ok(send(get("/api/route/member/" + hashids.encode(author.id())), author, null)));
     }
@@ -216,8 +216,7 @@ class RoutePrivacyHttpTest {
     /** 장소가 두 개인 하루 일정을 만듭니다. 새 일정은 비공개입니다. */
     private long createRoute(Member member, String title) throws Exception {
         for (int i = 1; i <= 2; i++) {
-            ok(send(post("/api/place"), member, Map.of("googlePlaceId", "privacy-" + i, "name", "place-" + i,
-                    "lat", 37.5, "lng", 127.0, "types", List.of("park"))));
+            ok(send(post("/api/place"), member, Map.of("googlePlaceId", "privacy-" + i)));
         }
         return ok(send(post("/api/route"), member, Map.of("title", title,
                 "startDate", "2026-12-01", "endDate", "2026-12-01",

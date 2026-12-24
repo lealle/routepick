@@ -7,6 +7,7 @@ import Hashids from 'hashids';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
 import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
 import { createFailure, detailFailure, isEditConflict, isSaveKeyReused, listFailure, LOGIN_REQUIRED, updateFailure } from '../../lib/routeError';
+import { loadPlaceDetails, PlaceDetailsError } from '../../lib/placeDetails';
 import { newSaveKey } from '../../lib/saveKey';
 import { notify } from '../../lib/notify';
 // 헬퍼 함수: 숫자 ID를 HashID로 변환
@@ -302,11 +303,21 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     setLoadedRouteId(null);
     setDetailError(null);
     return api.getRouteDetail(routeId)
-      .then((data) => {
+      .then(async (data) => {
         if (latestDetailRequest.current !== request) return false; // 다시 조회한 뒤 늦게 온 응답
         if (!data?.startDate || !data.endDate || !Array.isArray(data.places) || !data.places.every(Array.isArray)) {
           throw new Error("일정 상세 응답이 완전하지 않습니다.");
         }
+
+        // 서버에는 장소 ID만 있다. 이름과 위치는 열 때마다 Google에서 새로 받는다.
+        const details = await loadPlaceDetails(data.places.flat().map((dto) => dto.googlePlaceId),
+          import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
+        if (latestDetailRequest.current !== request) return false; // 장소 정보를 받는 사이 다른 일정을 열었다
+        const count = (status) => [...details.values()].filter((place) => place.status === status).length;
+        const [failed, missing] = [count('failed'), count('missing')];
+        if (failed > 0 && count('found') === 0) throw new PlaceDetailsError();
+        if (failed > 0) notify(`장소 ${failed}곳의 정보를 받지 못했습니다. 새로고침하면 다시 받아옵니다.`, 'warning');
+        if (missing > 0) notify(`장소 ${missing}곳은 Google 지도에서 찾을 수 없어 이름과 위치를 표시하지 못합니다. 문을 닫았거나 옮긴 곳일 수 있습니다.`, 'warning');
 
         setCurrentRoute(data);
         setTitle(data.title);
@@ -315,22 +326,23 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
 
         // ★ [복원 로직] 백엔드 DTO -> 프론트엔드 객체 변환
         const restoredSchedule = data.places.map(dayList => 
-          dayList.map(dto => ({
-            place_id: dto.googlePlaceId,       // Google ID
-            id: dto.id,                        // DB ID
-            name: dto.name,                    
-            formatted_address: dto.formattedAddress,
-            location: { lat: dto.lat, lng: dto.lng }, // MapMarker 호환용
-            lat: dto.lat, // 편의상 flat하게도 가짐
-            lng: dto.lng,
-            rating: dto.rating,
-            user_ratings_total: dto.userRatingsTotal,
-            reviews: dto.userRatingsTotal, // 장소 목록은 이 이름으로 리뷰 수를 읽는다
-            types: dto.types,
-            
-            // 사진은 DB에 저장하지 않는다. PlacePhoto가 place_id로 새로 받는다.
-            orderIndex: dto.orderIndex
-          }))
+          dayList.map((dto) => {
+            const { name, address, lat, lng, rating, reviews, types } = details.get(dto.googlePlaceId);
+            return {
+              place_id: dto.googlePlaceId,       // Google ID
+              id: dto.id,                        // DB ID
+              name,
+              formatted_address: address,
+              lat,
+              lng,
+              rating,
+              user_ratings_total: reviews,
+              reviews, // 장소 목록은 이 이름으로 리뷰 수를 읽는다
+              types,
+              // 사진도 DB에 저장하지 않는다. PlacePhoto가 place_id로 새로 받는다.
+              orderIndex: dto.orderIndex
+            };
+          })
         );
         
         setSchedule(restoredSchedule);

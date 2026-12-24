@@ -1,7 +1,5 @@
 package com.example.project.place.service;
 
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.ExpectedCount.once;
@@ -29,7 +27,6 @@ import com.example.project.global.exception.ExternalApiUnavailableException;
 import com.example.project.global.exception.PlaceApiException;
 import com.example.project.global.external.GoogleApiProperties;
 import com.example.project.global.external.ResilientCaller;
-import com.example.project.place.dto.PlaceRequestDto;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 
@@ -40,12 +37,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 class GooglePlacesClientTest {
 
     private static final String BASE = "http://places.test";
-    private static final String URL = BASE + "/v1/places/abc?languageCode=ko";
-    private static final String BODY = """
-            {"id":"abc","displayName":{"text":"남산타워"},"formattedAddress":"서울",
-             "location":{"latitude":37.55,"longitude":126.98},"rating":4.5,"userRatingCount":10,
-             "types":["tourist_attraction"],"photos":[{"name":"places/abc/photos/1"}]}
-            """;
+    private static final String URL = BASE + "/v1/places/abc";
+    private static final String BODY = "{\"id\":\"abc\"}";
 
     private RestTemplate restTemplate;
     private MockRestServiceServer server;
@@ -73,19 +66,17 @@ class GooglePlacesClientTest {
     }
 
     @Test
-    void 정상_응답을_DTO로_바꾼다() {
+    void 장소_ID만_요청해_돌려준다() {
         server.expect(once(), requestTo(URL))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("X-Goog-Api-Key", "test-key"))
-                // 저장할 수 없는 사진 이름은 요청하지 않습니다
-                .andExpect(header("X-Goog-FieldMask", not(containsString("photos"))))
+                // 다른 항목은 저장할 수 없고 유료입니다
+                .andExpect(header("X-Goog-FieldMask", "id"))
                 .andRespond(withSuccess(BODY, MediaType.APPLICATION_JSON));
 
-        PlaceRequestDto dto = client(3, 10).fetchPlaceDetails("abc");
+        String id = client(3, 10).fetchPlaceId("abc");
 
-        assertThat(dto.getGooglePlaceId()).isEqualTo("abc");
-        assertThat(dto.getName()).isEqualTo("남산타워");
-        assertThat(dto.getLat()).isEqualTo(37.55);
+        assertThat(id).isEqualTo("abc");
         server.verify();
     }
 
@@ -94,9 +85,9 @@ class GooglePlacesClientTest {
         server.expect(times(2), requestTo(URL)).andRespond(withServerError());
         server.expect(once(), requestTo(URL)).andRespond(withSuccess(BODY, MediaType.APPLICATION_JSON));
 
-        PlaceRequestDto dto = client(3, 10).fetchPlaceDetails("abc");
+        String id = client(3, 10).fetchPlaceId("abc");
 
-        assertThat(dto.getGooglePlaceId()).isEqualTo("abc");
+        assertThat(id).isEqualTo("abc");
         server.verify(); // 정확히 3번 호출
     }
 
@@ -105,7 +96,7 @@ class GooglePlacesClientTest {
         server.expect(times(3), requestTo(URL))
                 .andRespond(withException(new SocketTimeoutException("Read timed out")));
 
-        assertThatThrownBy(() -> client(3, 10).fetchPlaceDetails("abc"))
+        assertThatThrownBy(() -> client(3, 10).fetchPlaceId("abc"))
                 .isInstanceOf(ExternalApiUnavailableException.class);
         server.verify();
     }
@@ -114,7 +105,7 @@ class GooglePlacesClientTest {
     void 없는_placeId_404는_재시도하지_않고_400용_예외로_끝낸다() {
         server.expect(once(), requestTo(URL)).andRespond(withStatus(HttpStatus.NOT_FOUND));
 
-        assertThatThrownBy(() -> client(3, 10).fetchPlaceDetails("abc"))
+        assertThatThrownBy(() -> client(3, 10).fetchPlaceId("abc"))
                 .isInstanceOf(PlaceApiException.class)
                 .isNotInstanceOf(ExternalApiUnavailableException.class);
         server.verify(); // 1번만 호출
@@ -124,7 +115,7 @@ class GooglePlacesClientTest {
     void 요청_한도_429는_재시도하지_않고_503_예외로_바꾼다() {
         server.expect(once(), requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
-        assertThatThrownBy(() -> client(3, 10).fetchPlaceDetails("abc"))
+        assertThatThrownBy(() -> client(3, 10).fetchPlaceId("abc"))
                 .isInstanceOf(ExternalApiUnavailableException.class);
         server.verify();
     }
@@ -136,12 +127,12 @@ class GooglePlacesClientTest {
         GooglePlacesClient client = client(caller, p);
         server.expect(times(2), requestTo(URL)).andRespond(withServerError());
 
-        assertThatThrownBy(() -> client.fetchPlaceDetails("abc")).isInstanceOf(ExternalApiUnavailableException.class);
-        assertThatThrownBy(() -> client.fetchPlaceDetails("abc")).isInstanceOf(ExternalApiUnavailableException.class);
+        assertThatThrownBy(() -> client.fetchPlaceId("abc")).isInstanceOf(ExternalApiUnavailableException.class);
+        assertThatThrownBy(() -> client.fetchPlaceId("abc")).isInstanceOf(ExternalApiUnavailableException.class);
         assertThat(caller.circuitState()).isEqualTo(CircuitBreaker.State.OPEN);
 
         // 세 번째 호출은 서버에 가지 않습니다 (expect가 2번뿐이라 가면 테스트 실패).
-        assertThatThrownBy(() -> client.fetchPlaceDetails("abc"))
+        assertThatThrownBy(() -> client.fetchPlaceId("abc"))
                 .isInstanceOf(ExternalApiUnavailableException.class)
                 .hasMessageContaining("차단");
         server.verify();
@@ -149,10 +140,10 @@ class GooglePlacesClientTest {
 
     @Test
     void placeId는_경로로_인코딩되어_다른_경로를_만들지_못한다() {
-        server.expect(once(), requestTo(BASE + "/v1/places/..%2Fadmin?languageCode=ko"))
+        server.expect(once(), requestTo(BASE + "/v1/places/..%2Fadmin"))
                 .andRespond(withSuccess(BODY, MediaType.APPLICATION_JSON));
 
-        client(1, 10).fetchPlaceDetails("../admin");
+        client(1, 10).fetchPlaceId("../admin");
         server.verify();
     }
 }

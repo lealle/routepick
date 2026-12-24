@@ -376,6 +376,7 @@ API는 파일 H2를 전용 Docker 볼륨 `/data`에 저장한다. 개발용 스�
 
 - 예제 볼륨은 `routepick-dev_database`, 실연동은 `routepick-providers_database`다. 프로젝트 이름을 바꾸면 새 DB가 열린다. 계정이 안 보이면 먼저 Docker context, 프로젝트와 모드를 확인한다.
 - 기존 메모리 DB에서 자동 이관되지 않는다. 이전 컨테이너가 있다면 필요한 자료를 먼저 별도로 보존하고 첫 적용 시 `docker compose --env-file NUL up -d --build --wait`로 새 구성을 반영한다. 중지한 이전 컨테이너를 start만 하면 새 볼륨이 적용되지 않는다.
+- 장소는 Google 장소 ID만 저장한다. 이 버전을 처음 켜면 DB에 남은 장소 이름·주소·좌표·평점을 자동으로 지우며, 그 뒤에는 이전 버전으로 같은 볼륨을 켤 수 없다. 새 코드를 받기 전에 DB를 백업한다.
 - **볼륨 삭제 옵션인 down -v, Docker 초기화, 볼륨 정리 금지.** 볼륨은 백업이 아니다. 새 코드를 받기 전에 아래 [DB 백업](#db-백업)을 실행한다. DB 파일, 백업, 키는 Git에 넣지 않는다.
 - 보존 확인은 가상 계정 가입 → 합성 장소를 `POST /api/place`로 먼저 등록 → 테스트 일정 저장 API 사용 → stop/start → 같은 계정으로 로그인 → 저장한 일정 조회 순서로 한다. 자동 검사는 루트에서 `python -B -m unittest discover -s dev -p test_storage.py`, Spring 모듈에서 `.\gradlew.bat test --tests '*DockerStorageTest'`로 실행한다. 각각 두 모드의 볼륨과 임시 H2 재연결을 검사한다.
 

@@ -1,11 +1,16 @@
 import { useEffect } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { hasPosition } from '../lib/placeDetails';
 import { nearby } from '../lib/mapsPlaces';
 
 export default function NearbyFoodController({ selectedPlace, radius, onResults }) {
   const lib = useMapsLibrary('places');
   useEffect(() => {
     if (!lib || !selectedPlace) return;
+    if (!hasPosition(selectedPlace)) {
+      onResults([]); // 없어진 장소는 위치를 몰라 주변을 찾을 수 없다
+      return;
+    }
     let active = true;
     const { lat, lng } = selectedPlace;
     nearby(lib, { lat, lng }, radius, 'restaurant').then(places => {

@@ -1,5 +1,6 @@
 // 일정 요청이 실패한 이유를 화면에 보여 줄 문장으로 바꿉니다. 저장 실패의 로그인 안내는 authSession.js의 authMessage가 맡습니다.
 import { AuthError } from './authSession.js';
+import { PlaceDetailsError } from './placeDetails.js';
 
 const LOST_CODES = ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'];
 
@@ -42,6 +43,7 @@ const MESSAGES = {
   network: '서버에 연결하지 못했습니다. 연결 상태를 확인해주세요.',
   session: '로그인 상태를 확인하지 못했습니다. 잠시 뒤 다시 시도해주세요.',
   server: '서버에서 요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해주세요.',
+  places: 'Google 지도에서 장소 정보를 받지 못했습니다. 잠시 뒤 다시 시도해주세요.',
 };
 const LIST = {
   ...MESSAGES,
@@ -58,6 +60,7 @@ const DETAIL = {
 
 function kindOf(error) {
   if (error instanceof AuthError) return error.code === 'AUTH_REQUIRED' ? 'login' : 'session';
+  if (error instanceof PlaceDetailsError) return 'places';
   if (isResponseLost(error)) return 'network';
   return { 401: 'login', 403: 'forbidden', 404: 'missing' }[error?.response?.status] ?? 'server';
 }

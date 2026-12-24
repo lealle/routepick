@@ -25,7 +25,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.place.domain.Place;
-import com.example.project.place.dto.PlaceRequestDto;
 import com.example.project.place.repository.PlaceRepository;
 
 /**
@@ -52,16 +51,6 @@ class PlaceConcurrentSaveTest {
         placeRepository.deleteAll();
     }
 
-    private static PlaceRequestDto dto(String id) {
-        PlaceRequestDto d = new PlaceRequestDto();
-        d.setGooglePlaceId(id);
-        d.setName(id + "-name");
-        d.setLat(37.5);
-        d.setLng(127.0);
-        d.setTypes(List.of("cafe"));
-        return d;
-    }
-
     @Test
     void 같은_googlePlaceId는_두_줄로_저장되지_않는다() {
         placeRepository.saveAndFlush(placeOf("dup"));
@@ -74,9 +63,9 @@ class PlaceConcurrentSaveTest {
     @Test
     void 같은_새_장소를_동시에_저장해도_한_줄만_남고_모두_같은_장소를_받는다() throws Exception {
         // 모든 스레드가 "DB에 없음"을 본 뒤 저장하도록 Google 응답을 조금 늦춥니다.
-        when(googlePlacesClient.fetchPlaceDetails("hot")).thenAnswer(inv -> {
+        when(googlePlacesClient.fetchPlaceId("hot")).thenAnswer(inv -> {
             Thread.sleep(200);
-            return dto("hot");
+            return "hot";
         });
 
         int threads = 8;
@@ -106,9 +95,6 @@ class PlaceConcurrentSaveTest {
     private static Place placeOf(String id) {
         Place p = new Place();
         p.setGooglePlaceId(id);
-        p.setName(id);
-        p.setLat(1);
-        p.setLng(1);
         return p;
     }
 }

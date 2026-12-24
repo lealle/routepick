@@ -23,7 +23,6 @@ public class RouteListItemDto {
     private LocalDate endDate;
     private int totalDays;
 
-    private String mainPlaceName;      // 첫 번째 장소 이름 (예: 인천국제공항)
     private String mainPlaceGoogleId;  // 첫 번째 장소의 Google 장소 ID. 화면이 이 ID로 사진을 새로 받음
     
     /**
@@ -36,16 +35,6 @@ public class RouteListItemDto {
         this.endDate = route.getEndDate();
         this.totalDays = route.getTotalDays();
         
-     // 🔥 [추가된 로직] 첫 번째 장소 정보가 있으면 채워넣기
-        if (firstPlace != null) {
-            this.mainPlaceName = firstPlace.getName();
-            this.mainPlaceGoogleId = firstPlace.getGooglePlaceId();
-        } else {
-            this.mainPlaceName = "장소 없음";
-        }
+        this.mainPlaceGoogleId = firstPlace != null ? firstPlace.getGooglePlaceId() : null;
     }
-    
-    
-    
-    
 }

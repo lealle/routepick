@@ -86,7 +86,6 @@ class RouteCommandServiceTransactionTest {
     private static Place place(String id) {
         Place p = new Place();
         p.setGooglePlaceId(id);
-        p.setName(id);
         return p;
     }
 

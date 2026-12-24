@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import { fakeWindow } from './fakeBrowser.js';
+import { hasPosition, loadPlaceDetails, PlaceDetailsError } from '../../src/lib/placeDetails.js';
 
 const SRC = new URL('../../src/', import.meta.url);
 export const read = (path) => readFileSync(new URL(path, SRC), 'utf8').replace(/\r\n/g, '\n');
@@ -109,7 +110,7 @@ const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 
 export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {}, window = fakeWindow() }) {
   const hooks = createHooks();
-  const log = { put: [], post: [], place: [], optimize: [], generate: [], alerts: [], notices: [], navigate: [], navigateOptions: [],
+  const log = { put: [], post: [], place: [], google: [], optimize: [], generate: [], alerts: [], notices: [], navigate: [], navigateOptions: [],
     prompts: [], answer: () => '새 여행' }; // prompts: 제목 창의 기본값, answer: 그 창에 사용자가 넣는 값(취소는 null)
   const notify = (text, tone, options) => { log.alerts.push(text); log.notices.push({ text, tone, ...options }); }; // 앱 알림. 브라우저 alert는 두지 않아 부르면 실패한다
   const location = { state };
@@ -132,6 +133,12 @@ export async function createStage({ params, state = null, api = {}, user = { mem
     axios: { default: { create: () => client } },
     axiosConfig: { default: { get: send('get'), post: send('place', log.place), delete: send('delete') } }, // 예제 장소 등록, 마이페이지, 하트가 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
+    // 저장된 일정의 장소 정보. 조회 규칙은 실제 코드를 쓰고 Google의 답만 가짜입니다. api.google로 바꿀 수 있습니다.
+    placeDetails: { PlaceDetailsError, hasPosition, loadPlaceDetails: (ids) => loadPlaceDetails(ids, 'test-only', async (url) => {
+      const id = url.match(/places\/([^?]+)/)[1];
+      log.google.push(id);
+      return (api.google ?? googlePlace)(id);
+    }) },
     notify: { notify }, 'react-dom': { createPortal: (children) => children },
     AuthContext: { useAuth: () => ({ user, ...session }) },
   };
@@ -245,11 +252,18 @@ export function savedRoute(days, { startDate = '2026-12-01', endDate } = {}) {
   return {
     routeId: 55, memberId: 7, title: '합성 일정', startDate, endDate: endDate ?? last.toISOString().slice(0, 10), editVersion: 3,
     places: days.map((day) => day.map((n, i) => ({
-      id: 100 + n, googlePlaceId: `test-place-0${n}`, name: `장소 ${n}`, formattedAddress: `합성 주소 ${n}`,
-      lat: 37 + n / 100, lng: 127 + n / 100, rating: 4, userRatingsTotal: 10,
-      types: [], orderIndex: i + 1,
+      id: 100 + n, googlePlaceId: `test-place-0${n}`, orderIndex: i + 1,
     }))),
   };
+}
+
+/** Google이 합성 장소 ID에 주는 응답. 모르는 ID는 404입니다. */
+export function googlePlace(id) {
+  const n = Number(/^test-place-0(\d+)$/.exec(id)?.[1]);
+  return { ok: Boolean(n), status: n ? 200 : 404, json: async () => ({
+    displayName: { text: `장소 ${n}` }, formattedAddress: `합성 주소 ${n}`, types: [],
+    location: { latitude: 37 + n / 100, longitude: 127 + n / 100 }, rating: 4, userRatingCount: 10,
+  }) };
 }
 
 /** 검색 결과 화면이 일정에 추가하는 장소 모양. */

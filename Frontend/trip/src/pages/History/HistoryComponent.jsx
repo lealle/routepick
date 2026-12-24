@@ -60,7 +60,6 @@ const HistoryComponent = () => {
     endtime: item.endDate,
     temp: item.title,
     distance: item.place_name,
-    region: item.mainPlaceName,
     liked: Boolean(likedIds?.has(item.routeId)),
     mainPlace: { place_id: item.mainPlaceGoogleId },
   }));

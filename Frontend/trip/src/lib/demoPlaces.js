@@ -43,6 +43,13 @@ export function searchDemoPlaces(query = '') {
   return DEMO_PLACES.filter((place) => words.every((word) => place.name.includes(word)));
 }
 
+/** 예제 장소 ID의 정보. 'demo-3' 꼴은 dev/fixture.py가 만든 AI 예제 장소이며 이름과 좌표가 그 파일과 같아야 합니다. */
+export function findDemoPlace(id) {
+  const n = Number(/^demo-(\d+)$/.exec(id)?.[1]);
+  if (n) return { id, name: `Demo ${n}`, formatted_address: '합성 주소', lat: 37.56 + n / 1000, lng: 126.98, rating: 0, reviews: 0 };
+  return DEMO_PLACES.find((place) => place.id === id) ?? null;
+}
+
 export const isDemoPlace = (place) => DEMO_ID.test(place.place_id ?? place.id);
 
 /**
@@ -56,10 +63,7 @@ export async function registerDemoPlaces(client, places, stored = new Set(), che
     const googlePlaceId = place.place_id ?? place.id;
     if (stored.has(googlePlaceId)) continue;
     checkAccount();
-    const { data } = await client.post('/sts/api/place', {
-      googlePlaceId, name: place.name, formattedAddress: place.formatted_address ?? '합성 주소',
-      lat: place.lat, lng: place.lng, types: [],
-    });
+    const { data } = await client.post('/sts/api/place', { googlePlaceId });
     if (data?.googlePlaceId !== googlePlaceId) throw new Error('예제 장소 등록 응답이 올바르지 않습니다.');
     stored.add(googlePlaceId);
   }

@@ -108,12 +108,10 @@ class QueryCountTest {
                 for (int p = 0; p < PLACES_PER_ROUTE; p++) {
                     Place place = new Place();
                     place.setGooglePlaceId("g-" + r + "-" + p);
-                    place.setName("place" + r + "-" + p);
                     place = placeRepository.save(place);
                     RoutePlace rp = new RoutePlace();
                     rp.setRoute(route);
                     rp.setPlace(place);
-                    rp.setPlaceName(place.getName());
                     rp.setDayIndex(1);
                     rp.setOrderIndex(p);
                     routePlaceRepository.save(rp);
@@ -157,7 +155,7 @@ class QueryCountTest {
     }
 
     @Test
-    void 대표_장소는_입력_순서와_관계없이_첫째_날_첫_장소이고_장소가_없으면_장소_없음() {
+    void 대표_장소는_입력_순서와_관계없이_첫째_날_첫_장소이고_장소가_없으면_비어_있다() {
         Long[] ids = new Long[2];
         tx.executeWithoutResult(s -> {
             TravelUser owner = userRepository.findById(ownerId).orElseThrow();
@@ -172,12 +170,10 @@ class QueryCountTest {
             for (int[] o : order) {
                 Place place = new Place();
                 place.setGooglePlaceId("rev-" + o[0] + "-" + o[1]);
-                place.setName("day" + o[0] + "-" + o[1]);
                 place = placeRepository.save(place);
                 RoutePlace rp = new RoutePlace();
                 rp.setRoute(route);
                 rp.setPlace(place);
-                rp.setPlaceName(place.getName());
                 rp.setDayIndex(o[0]);
                 rp.setOrderIndex(o[1]);
                 routePlaceRepository.save(rp);
@@ -191,9 +187,7 @@ class QueryCountTest {
         var list = routeService.getRoutesByMember(ownerId.longValue());
         var reversed = list.stream().filter(d -> d.getRouteId().equals(ids[0])).findFirst().orElseThrow();
         var empty = list.stream().filter(d -> d.getRouteId().equals(ids[1])).findFirst().orElseThrow();
-        assertThat(reversed.getMainPlaceName()).isEqualTo("day1-0");
         assertThat(reversed.getMainPlaceGoogleId()).isEqualTo("rev-1-0");
-        assertThat(empty.getMainPlaceName()).isEqualTo("장소 없음");
         assertThat(empty.getMainPlaceGoogleId()).isNull();
     }
 

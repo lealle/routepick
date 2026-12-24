@@ -4,6 +4,7 @@ import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import axios from './fakeAxios.js';
 import * as itinerary from '../../src/lib/itinerary.js';
+import * as placeDetails from '../../src/lib/placeDetails.js';
 import * as routeError from '../../src/lib/routeError.js';
 import * as saveKey from '../../src/lib/saveKey.js';
 import { createAiClient } from '../../src/lib/aiClient.js';
@@ -79,7 +80,7 @@ export function openTab({ access = jwt(-60), memberId = 7, editing = true } = {}
     console: { log, warn: log, error: log }, notify: (text) => tab.alerts.push(text),
   };
   const openRoute = load('pages/Route/useRouteLogic.jsx', {
-    ...env, ...itinerary, ...routeError, ...saveKey, useNavigate: () => (to) => tab.navigate.push(to), useAuth: () => ({ user: { memberId } }),
+    ...env, ...itinerary, ...placeDetails, ...routeError, ...saveKey, useNavigate: () => (to) => tab.navigate.push(to), useAuth: () => ({ user: { memberId } }),
     useState: (value) => [value, (next) => tab.state.push(next)], useRef: (value) => ({ current: value }), useMemo: (create) => create(),
     Hashids: class { encode(id) { return `hash-${id}`; } },
   }, 'useRouteLogic');

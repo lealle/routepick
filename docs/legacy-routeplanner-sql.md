@@ -19,7 +19,7 @@
 | ROUTE | `rt_id`, `fk_memberid`, `rt_title` | `id`(IDENTITY), `memberid`, `title`, 총 일수 |
 | PLACE | 일정마다 한 줄 | 일정과 분리. Google 장소 ID는 유일 |
 | 일정과 장소 연결 | 없음 | `route_place` |
-| 장소 유형·사진 | `photos_info` CLOB | `place_types`. 사진은 저장하지 않는다([정리 SQL](upgrade/P1-place-photo-cleanup.sql)) |
+| 장소 유형·사진 | `photos_info` CLOB | 저장하지 않는다([사진 정리 SQL](upgrade/P1-place-photo-cleanup.sql), [장소 정보 정리 SQL](upgrade/P2-place-content-cleanup.sql)) |
 | REVIEW | `rv_no`, 작성자 NULL 허용 | `id`(IDENTITY), 일차 번호, 작성자 필수 |
 | TOKEN | `user_id`, `SEQ_TOKEN_ID` | `memberid`, Hibernate 기본 시퀀스 |
 | AI 작업 | 없음 | `ai_generation_job` |

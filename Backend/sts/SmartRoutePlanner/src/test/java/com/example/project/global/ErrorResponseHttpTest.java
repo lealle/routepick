@@ -34,7 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
-import com.example.project.place.dto.PlaceRequestDto;
 import com.example.project.place.repository.PlaceRepository;
 import com.example.project.place.service.GooglePlacesClient;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -131,20 +130,15 @@ class ErrorResponseHttpTest {
                 "photoReferences", List.of(), "htmlAttributions", List.of())), 200);
 
         assertThat(saved.path("id").asLong()).isEqualTo(winner.get(10, TimeUnit.SECONDS).getId());
-        assertThat(saved.path("name").asText()).isEqualTo("먼저 저장");
+        assertThat(saved.size()).as("장소 ID 말고는 받아도 저장하지 않는다").isEqualTo(2);
     }
 
     @Test
     void 일정_저장_중_같은_새_장소가_먼저_저장돼도_일정이_저장된다() throws Exception {
         String id = "race-" + UUID.randomUUID();
-        when(googlePlaces.fetchPlaceDetails(id)).thenAnswer(call -> {
+        when(googlePlaces.fetchPlaceId(id)).thenAnswer(call -> {
             saveSlowly(() -> places.saveAndFlush(place(id)));
-            PlaceRequestDto dto = new PlaceRequestDto();
-            dto.setGooglePlaceId(id);
-            dto.setName("늦은 요청");
-            dto.setLat(37.5);
-            dto.setLng(127.0);
-            return dto;
+            return id;
         });
 
         long routeId = body(send(post("/api/route"), route("여행", List.of(id))), 200).asLong();
@@ -219,9 +213,6 @@ class ErrorResponseHttpTest {
     private static Place place(String id) {
         Place place = new Place();
         place.setGooglePlaceId(id);
-        place.setName("먼저 저장");
-        place.setLat(37.5);
-        place.setLng(127.0);
         return place;
     }
 }
