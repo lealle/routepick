@@ -34,7 +34,7 @@ const MapDetailPage = ({
 
   return (
     <Provider {...providerProps}>
-      <div className="mappage-container">
+      <div className="mappage-container trip-detail">
         
         {/* ===== 왼쪽 사이드바: 일정 목록만 표시 ===== */}
         <div className="sidebar">
@@ -89,7 +89,7 @@ const MapDetailPage = ({
   </div>
 </div>
 
-          <div className="itinerary-tab" style={{ flex: 1, overflow: 'auto' }}>
+          <div className="itinerary-tab">
             <ItineraryListOptimized
               itineraryByDay={itineraryByDay}
               setItineraryByDay={() => {}} // 읽기 전용이라 빈 함수 전달

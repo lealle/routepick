@@ -401,6 +401,7 @@
 
 .rp-planner .rp-trip-form input {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   margin-top: 4px;
@@ -731,18 +732,87 @@
   }
 }
 
+@media (max-width: 840px) {
+  .rp-planner .rp-calendar-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .rp-planner .rp-days { padding-top: 8px; }
+  .rp-planner .rp-days-label { margin: 0; }
+
+  /* 손가락으로 누르는 버튼. 크기만 키우고 장소 이름 자리는 카드 여백에서 얻는다. */
+  .rp-planner .rp-trip-edit,
+  .rp-planner .rp-trip-buttons button,
+  .rp-planner .search-results-list .result-add-btn { min-height: 44px; }
+  .rp-planner .itinerary-scroll .day-places { padding-inline: 0; }
+  .rp-planner .itinerary-scroll .result-card { padding: 8px 2px 8px 10px; gap: 8px; }
+  .rp-planner .itinerary-scroll .result-photo,
+  .rp-planner .itinerary-scroll .result-thumb { width: 64px; }
+  .rp-planner .itinerary-scroll .result-thumb { height: 64px; }
+  .rp-planner .itinerary-scroll .result-photo:has(img[src="/noimage.svg"]) { display: none; }
+  .rp-planner .itinerary-scroll .result-info { min-width: 0; }
+  .rp-planner .itinerary-scroll :is(.rp-pin, .result-add-btn) {
+    flex: none;
+    width: 40px !important;
+    height: 44px !important;
+    margin: 0;
+  }
+  .rp-planner .itinerary-scroll .rp-pin { margin-right: -8px; }
+  .rp-planner .itinerary-scroll .result-add-btn {
+    --remove-bg: transparent;
+    --remove-ink: var(--rp-muted);
+    font-size: 22px !important;
+    font-weight: 400;
+  }
+}
+
 @media (max-width: 389px) {
+  .rp-planner .sidebar-tabs { gap: 8px; }
+  .rp-planner .sidebar-tabs button { flex: auto; font-size: 14px; white-space: nowrap; }
+  .rp-planner .rp-trip-dates { flex-direction: column; }
   .rp-planner .rp-day-options { gap: 4px; }
   .rp-planner .rp-day small { font-size: 11px; }
 }
 
-@media (max-height: 560px) {
+/* 가로로 든 휴대폰처럼 낮은 화면: 목록 전체를 스크롤하고 저장 버튼은 아래 한 줄에 둔다 */
+@media (max-height: 600px) {
   .rp-planner .sidebar-tabs button { min-height: 44px; }
-  .rp-planner .rp-days, .rp-planner .rp-actions { padding-block: 6px; }
+  .rp-planner .rp-days { padding-block: 4px; }
+  .rp-planner .rp-trip-edit { min-height: 36px; }
   .rp-planner .rp-day { min-height: 48px; padding-block: 4px; }
   .rp-planner .rp-empty::before { display: none; }
   .sidebar.rp-planner { overflow-y: auto; }
-  .rp-planner .itinerary-tab, .rp-planner .search-tab { min-height: 250px; }
+  .rp-planner .search-tab { min-height: 250px; }
+  /* 검색창은 고정돼 있어 탭까지 스크롤하면 탭을 덮는다. 제목·날짜를 고칠 때만 전체를 스크롤한다. */
+  .sidebar.rp-planner:has(.search-tab):not(:has(.rp-trip-form)) { overflow: hidden; }
+  .rp-planner:not(:has(.rp-trip-form)) .search-tab { min-height: 0; }
+  .rp-planner .itinerary-tab { flex: 1 0 auto; overflow: visible; }
+  .rp-planner .itinerary-scroll { flex: 1 0 auto; overflow: visible; padding-block: 8px; }
+  .rp-planner .rp-note { margin-top: 6px; }
+  .rp-planner .rp-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    padding-block: 6px max(6px, env(safe-area-inset-bottom));
+    background: white;
+  }
+  .rp-planner .rp-actions > * { flex: 1 1 100%; }
+  .rp-planner .rp-actions > :is(.save-dropdown-wrapper, .rp-save, .rp-secondary) { flex: 1 1 0; width: auto; margin: 0; }
+  .rp-planner .rp-actions :is(.rp-primary, .rp-save) { min-height: 44px; font-size: 14px; }
+  .rp-planner .rp-actions .rp-primary { padding-inline: 12px; }
+  .rp-planner .rp-actions .rp-save-reason { order: 1; margin: 4px 0 0; font-size: 12px; }
+  .rp-planner .rp-pin-guide { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-height: 600px) and (min-width: 841px) {
+  .rp-planner .rp-day { display: flex; align-items: center; justify-content: center; flex-basis: 64px; min-height: 40px; }
+  .rp-planner .rp-day-options { padding-top: 0; }
+  .rp-planner .rp-actions .rp-primary { justify-content: center; }
+  .rp-planner .rp-actions .rp-primary::after { display: none; }
 }
 
 /* 일정의 장소별 날짜 고정과 직전 버전 비교 */

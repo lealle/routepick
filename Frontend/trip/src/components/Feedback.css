@@ -55,3 +55,21 @@
   @keyframes rp-arrive { from { opacity: 0; transform: translateY(5px); } }
 }
 
+/* 휴대폰의 일정 화면: 아래에 있는 저장·수정 버튼을 가리지 않게 위에 보인다 */
+@media (max-width: 840px), (max-height: 600px) {
+  body:has(.rp-planner .itinerary-tab, .trip-detail) .rp-notices {
+    bottom: auto;
+    top: max(62px, env(safe-area-inset-top));
+  }
+  body:has(.trip-detail) .rp-notices { top: max(12px, env(safe-area-inset-top)); }
+}
+/* 가로로 들면 목록 대신 지도 위에 보인다 */
+@media (max-height: 600px) and (min-width: 641px) {
+  body:has(.rp-planner .itinerary-tab, .trip-detail) .rp-notices {
+    inset-inline: auto 12px;
+    width: min(400px, calc(50vw - 24px));
+  }
+}
+@media (pointer: coarse) {
+  .rp-notice .rp-notice-close { width: 44px; height: 44px; margin: -6px; }
+}

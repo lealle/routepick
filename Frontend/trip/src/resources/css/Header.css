@@ -71,11 +71,31 @@
   .header-nav-left a,
   .header-nav-right a,
   .logout-button {
+    display: inline-block;
+    padding: 12px 0;
+  }
+
+  .header-nav-left a,
+  .header-nav-right a,
+  .logout-button {
     font-size: 14px;
     white-space: nowrap;
   }
+}
 
+@media (max-width: 359px) {
+  .main-header {
+    padding: 0 10px;
+  }
+
+  .header-nav-left a {
+    margin-right: 8px;
+  }
+
+  .header-nav-left a,
+  .header-nav-right a,
   .logout-button {
-    padding: 0;
+    font-size: 13px;
+    letter-spacing: -0.04em;
   }
 }
