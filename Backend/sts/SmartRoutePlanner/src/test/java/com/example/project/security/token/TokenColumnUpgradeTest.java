@@ -76,6 +76,33 @@ class TokenColumnUpgradeTest {
         });
     }
 
+    /** Oracle용 파일의 문장이 엔티티와 맞는지 봅니다. H2의 Oracle 호환 모드이며 실제 Oracle에서는 실행하지 않았습니다. */
+    @Test
+    void 기한_열은_update나_수동_SQL로_추가되고_기존_행은_남는다() throws java.io.IOException {
+        java.util.List<String> lines = java.nio.file.Files.readAllLines(Path.of("../../../docs/upgrade/N28-token-expires-at.sql"));
+        String apply = lines.stream().filter(line -> line.startsWith("ALTER ")).findFirst().orElseThrow();
+        String undo = lines.stream().filter(line -> line.startsWith("-- ALTER ")).findFirst().orElseThrow().substring(3);
+
+        for (boolean manual : new boolean[] { false, true }) {
+            String value = "old-" + manual;
+            open().run(context -> {
+                JdbcTemplate jdbc = new JdbcTemplate(context.getBean(javax.sql.DataSource.class));
+                TravelUser user = context.getBean(TravelUserRepository.class)
+                        .save(TravelUser.builder().email(value + "@example.invalid").nickname("upgrade").build());
+                context.getBean(TokenRepository.class).save(token(user, value));
+                jdbc.execute(undo);
+                if (manual) {
+                    jdbc.execute(apply);
+                }
+            });
+            open().withPropertyValues("spring.jpa.hibernate.ddl-auto=" + (manual ? "none" : "update")).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context.getBean(TokenRepository.class).findByToken(value))
+                        .hasValueSatisfying(saved -> assertThat(saved.getExpiresAt()).isNull());
+            });
+        }
+    }
+
     /** 스프링 부트의 실제 JPA 자동 설정으로 임시 H2 파일을 엽니다. run()이 끝나면 닫힙니다. */
     private ApplicationContextRunner open() {
         String file = temp.resolve("upgrade").toAbsolutePath().toString().replace('\\', '/');

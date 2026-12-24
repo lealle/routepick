@@ -299,6 +299,34 @@ class AiGenerationJobServiceTest {
     }
 
     @Test
+    @DisplayName("오래 기다린 작업도 시작하면 그때부터 5분을 잰다")
+    void waitingTimeIsNotCountedAsRunningTime() {
+        String id = service.submit(1, seoul).job().getId();
+        clock.now = clock.now.plus(Duration.ofMinutes(4));
+        AiGenerationJob job = jobs.findById(id).orElseThrow();
+        job.markRunning(clock.instant());
+        jobs.saveAndFlush(job);
+
+        clock.now = clock.now.plus(Duration.ofMinutes(4));
+        assertThat(service.get(1, id).getStatus()).isEqualTo(AiJobStatus.RUNNING);
+
+        clock.now = clock.now.plus(Duration.ofMinutes(2));
+        assertThat(service.get(1, id).getErrorCode()).isEqualTo("TIMEOUT");
+    }
+
+    @Test
+    @DisplayName("아무도 조회하지 않아도, 5분 넘게 기다린 작업은 AI를 부르지 않고 TIMEOUT으로 끝난다")
+    void expiredWaitDoesNotCallAi() {
+        String id = service.submit(1, seoul).job().getId();
+        clock.now = clock.now.plus(Duration.ofMinutes(6));
+
+        executor.runAll();
+
+        verify(client, times(0)).generate(any());
+        assertThat(jobs.findById(id).orElseThrow().getErrorCode()).isEqualTo("TIMEOUT");
+    }
+
+    @Test
     @DisplayName("멈춘 작업이 있어도 같은 조건으로 새로 요청할 수 있다")
     void staleJobDoesNotBlockResubmit() {
         String stuck = service.submit(1, seoul).job().getId();

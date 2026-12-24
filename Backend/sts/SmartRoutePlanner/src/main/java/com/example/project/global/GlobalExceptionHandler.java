@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import com.example.project.global.exception.CustomException;
 import com.example.project.global.exception.ExternalApiUnavailableException;
 import com.example.project.global.exception.RouteSaveKeyReusedException;
+import com.example.project.security.auth.LoginRateLimitedException;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -66,6 +67,21 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(response);
+    }
+
+    /** 비밀번호를 너무 자주 틀림 → 429 */
+    @ExceptionHandler(LoginRateLimitedException.class)
+    public ResponseEntity<ErrorResponse> handleLoginRateLimited(LoginRateLimitedException e) {
+
+        ErrorResponse response = ErrorResponse.builder()
+                .success(false)
+                .message(e.getMessage())
+                .code("LOGIN_RATE_LIMITED")
+                .build();
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
                 .body(response);
     }
 

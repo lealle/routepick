@@ -18,6 +18,7 @@ import com.example.project.security.token.Token;
 import com.example.project.security.token.TokenRepository;
 import com.example.project.security.token.TokenType;
 
+import io.jsonwebtoken.Claims;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -70,11 +71,12 @@ public class AuthenticationService {
   private AuthenticationResponse startLogin(TravelUser user) {
     var loginId = UUID.randomUUID().toString();
     var accessToken = jwtService.generateAccessToken(user, loginId);
-    saveUserToken(user, Token.loginKey(loginId));
-    saveUserToken(user, accessToken);
+    var refreshToken = jwtService.generateRefreshToken(user, loginId);
+    saveUserToken(user, Token.loginKey(loginId), refreshToken); // 갱신 토큰과 기한이 같다
+    saveUserToken(user, accessToken, accessToken);
     return AuthenticationResponse.builder()
         .accessToken(accessToken)
-        .refreshToken(jwtService.generateRefreshToken(user, loginId))
+        .refreshToken(refreshToken)
         .userId(user.getId()) // ★ 여기 추가: DB에서 조회한 user의 ID를 넣음
         .build();
   }
@@ -91,10 +93,11 @@ public class AuthenticationService {
     return sameIgnoringCase.size() == 1 ? sameIgnoringCase.get(0).getEmail() : email;
   }
 
-  private void saveUserToken(TravelUser user, String jwtToken) {
+  private void saveUserToken(TravelUser user, String value, String expiresWith) {
     var token = Token.builder()
         .user(user)
-        .token(jwtToken)
+        .token(value)
+        .expiresAt(jwtService.extractClaim(expiresWith, Claims::getExpiration).toInstant())
         .tokenType(TokenType.BEARER)
         .expired(false)
         .revoked(false)
@@ -132,7 +135,7 @@ public class AuthenticationService {
         .orElseThrow(AuthenticationService::loginRequired);
     var accessToken = jwtService.generateAccessToken(user, loginId);
     revokeAccessTokens(user);
-    saveUserToken(user, accessToken);
+    saveUserToken(user, accessToken, accessToken);
     return AuthenticationResponse.builder()
         .accessToken(accessToken)
         .refreshToken(refreshToken)

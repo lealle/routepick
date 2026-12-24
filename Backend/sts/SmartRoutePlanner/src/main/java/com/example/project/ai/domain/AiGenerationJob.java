@@ -123,9 +123,12 @@ public class AiGenerationJob {
         return true;
     }
 
-    /** 서버가 재시작되는 등으로 끝나지 못한 작업은 일정 시간이 지나면 실패로 봅니다. */
+    /**
+     * 서버가 재시작되는 등으로 끝나지 못한 작업은 일정 시간이 지나면 실패로 봅니다.
+     * 기다린 시간과 만드는 시간은 따로 잽니다. 요청이 몰려 늦게 시작한 작업도 만들 시간은 똑같이 받습니다.
+     */
     public boolean isStale(Instant now, Duration staleAfter) {
-        return status.isActive() && createdAt.plus(staleAfter).isBefore(now);
+        return status.isActive() && (startedAt == null ? createdAt : startedAt).plus(staleAfter).isBefore(now);
     }
 
     private void finish(Instant now) {
