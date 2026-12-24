@@ -7,13 +7,13 @@ import { openScreen } from './screenHarness.js';
 const PATH = 'pages/Ranking/RankingComponent.jsx';
 
 // Google 스크립트가 붙는 <head>. 붙은 스크립트는 load가 참이면 지도 SDK를 만들고, 거짓이면 실패합니다.
-function google({ load = true } = {}) {
+function google({ load = true, search = () => {} } = {}) {
   const calls = { scripts: [], searches: [], details: [] };
   const point = { lat: () => 37.5, lng: () => 127 };
   class Place {
     constructor({ id }) { this.id = id; }
     async fetchFields() { calls.details.push(this.id); Object.assign(this, sample(this.id)); }
-    static async searchByText({ textQuery }) { calls.searches.push(textQuery); return { places: [sample('p1'), sample('p2')] }; }
+    static async searchByText({ textQuery }) { calls.searches.push(textQuery); search(textQuery); return { places: [sample('p1'), sample('p2')] }; }
   }
   const sample = (id) => ({ id, displayName: `장소 ${id}`, location: point, rating: 4, userRatingCount: id === 'p1' ? 10 : 500,
     formattedAddress: '대한민국 서울 중구', photos: [], reviews: [{ text: `리뷰 ${id}` }] });
@@ -35,7 +35,7 @@ async function open(viteEnv, options) {
   const ui = await openScreen(PATH, { viteEnv, document, window });
   // 화면은 createStage가 만든 window를 쓰므로 SDK가 생기면 같은 값을 보게 한다
   await ui.settle();
-  return { ui, calls };
+  return { ui, calls, document, window };
 }
 
 for (const [name, viteEnv] of [['키가 정의되지 않음', {}], ['키가 빈 문자열', { VITE_GOOGLE_MAPS_API_KEY: '' }]]) {
@@ -64,4 +64,24 @@ test('키가 있는데 스크립트를 받지 못하면 기존 실패 안내가 
   assert.equal(calls.scripts.length, 1);
   assert.equal(ui.find('error-text').length, 1);
   assert.match(ui.text, /랭킹 데이터를 불러오는 데 실패했습니다/);
+});
+
+test('같은 접속에서 다시 열면 Google을 또 부르지 않고 받은 순위를 그린다', async () => {
+  const viteEnv = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
+  const { ui, calls, document, window } = await open(viteEnv);
+  const before = structuredClone(calls);
+  ui.close();
+  const again = await openScreen(PATH, { viteEnv, document, window });
+  await again.settle();
+  assert.deepEqual(calls, before);
+  assert.equal(again.find('ranking-name').length, 2);
+});
+
+test('검색 하나가 실패해도 나머지로 순위를 그리고, 모두 실패하면 알린다', async () => {
+  const viteEnv = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
+  let first;
+  const some = await open(viteEnv, { search: (query) => { first ??= query; if (query === first) throw new Error('합성 실패'); } });
+  assert.equal(some.ui.find('ranking-name').length, 2);
+  const none = await open(viteEnv, { search: () => { throw new Error('합성 실패'); } });
+  assert.equal(none.ui.find('error-text').length, 1);
 });

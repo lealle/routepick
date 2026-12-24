@@ -357,21 +357,11 @@ const MapPage = ({
     moveToDay({ day: sourceId, index: source.index }, destId, destination.index);
   };
 
-  // 일정 데이터 로깅
-  useEffect(() => {
-    if (scheduleData) {
-      console.log("📦 전달받은 여행 일정:", scheduleData);
-    } else {
-      console.log("데이터가 없습니다.");
-    }
-  }, [scheduleData]);
-
    // 랭킹 페이지 넘어온 장소 처리
   useEffect(() => {
     // location.state에 placeToAdd가 있는지 확인
     if(location.state && location.state.placeToAdd) {
       const receivedPlace = location.state.placeToAdd;
-      console.log("랭킹 페이지에서 장소 도착 : receivedPlace");
 
       // 탭을 '장소 찾기'로 변경
       if (setActiveTab) setActiveTab("search");

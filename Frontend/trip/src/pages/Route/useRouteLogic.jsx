@@ -287,7 +287,6 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
   const handleGetRouteDetail = async (routeId) => {
     // 🛑 [추가] ID가 비어있으면 서버에 요청하지 않고 멈춤!
     if (!routeId) {
-      console.log("⚠️ ID가 없어서 요청을 중단합니다.");
       return false;
     }
     const request = {};

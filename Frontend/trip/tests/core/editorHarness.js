@@ -130,7 +130,7 @@ export async function createStage({ params, state = null, api = {}, user = { mem
       useLocation: () => location, useParams: () => params, useNavigate: () => navigate,
     },
     axios: { default: { create: () => client } },
-    axiosConfig: { default: { get: send('get'), post: send('place', log.place) } }, // 예제 장소 등록과 마이페이지가 쓰는 인증된 공용 클라이언트
+    axiosConfig: { default: { get: send('get'), post: send('place', log.place), delete: send('delete') } }, // 예제 장소 등록, 마이페이지, 하트가 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
     notify: { notify }, 'react-dom': { createPortal: (children) => children },
     AuthContext: { useAuth: () => ({ user, ...session }) },

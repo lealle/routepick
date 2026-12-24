@@ -32,7 +32,6 @@ function SurveyTwoPage() {
         }
 
         // 1. 지역 데이터 저장 (키값: survey_destination)
-        console.log("📍 저장되는 지역 데이터:", selectedTags);
         localStorage.setItem('survey_destination', JSON.stringify(selectedTags));
 
         // 2. 가드 플래그 저장
