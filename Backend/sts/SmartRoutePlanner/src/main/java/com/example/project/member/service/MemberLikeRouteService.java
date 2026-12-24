@@ -34,7 +34,8 @@ public class MemberLikeRouteService {
     // ============================================================
     public MemberLikeRoute like(Integer userId, Long routeId) {
 
-        TravelUser user = userRepo.findById(userId)
+        // 같은 회원의 좋아요는 차례로 처리합니다. 동시에 하면 둘 다 중복 확인을 통과합니다.
+        TravelUser user = userRepo.findByIdForUpdate(userId)
                 .orElseThrow(UserNotFoundException::new);
 
         Route route = routeRepo.findById(routeId)

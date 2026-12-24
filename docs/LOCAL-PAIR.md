@@ -512,7 +512,7 @@ if ($sha -notmatch '^[0-9a-f]{40}$' -or -not $branch) {
 
 개인 설정, 키, DB Wallet, DB 내보내기 파일은 `.gitignore`가 막는다. 이름이 다르면 막지 못하므로 `git add .` 대신 경로를 지정하고 커밋 전에 목록을 확인한다. `git add -f`로 무시된 파일을 넣지 않는다.
 
-`src/main/resources`도 비공개 설정 때문에 막혀 있다. 예외로 `src/main/resources/db/migration` 바로 아래의 `V번호__설명.sql`과 `R__설명.sql`만 추적할 수 있다. 접속 정보나 실제 사용자 데이터를 넣지 않는다. 현재 마이그레이션 도구가 없고 Docker 이미지에도 이 폴더가 복사되지 않으므로, 파일을 추가해도 자동으로 실행되지 않는다.
+`src/main/resources`도 비공개 설정 때문에 막혀 있다. 예외는 두 가지다. `routepick-defaults.properties`에는 비밀값이 없는 공용 기본 설정만 적는다. 또 `src/main/resources/db/migration` 바로 아래의 `V번호__설명.sql`과 `R__설명.sql`만 추적할 수 있다. 접속 정보나 실제 사용자 데이터를 넣지 않는다. 현재 마이그레이션 도구가 없고 Docker 이미지에도 이 폴더가 복사되지 않으므로, 파일을 추가해도 자동으로 실행되지 않는다.
 
 ```powershell
 # 새 파일이 무시되는지 확인. 출력이 있으면 적용된 규칙이고, 없으면 커밋될 수 있다

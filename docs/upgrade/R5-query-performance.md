@@ -39,7 +39,7 @@
   - 단건 연관(ManyToOne)은 `@EntityGraph`/`JOIN FETCH`로 한 쿼리에 붙이는 게 가장 확실합니다.
   - 컬렉션(사진 목록)을 fetch join하면 행이 곱해지고 컬렉션 두 개 이상은 MultipleBagFetchException이 나서, batch size로 IN 묶음 조회를 택했습니다.
 - **일정별 "첫 장소"를 DB에서 1개씩 고르지 않은 이유**: 일정마다 최솟값 서브쿼리를 쓰면 JPQL이 복잡해지고 DB마다 다릅니다. 일정당 장소가 수십 개 수준이라 전부 가져와 메모리에서 고르는 편이 단순합니다. 일정당 장소가 수백 개로 늘면 대표 장소 ID를 Route에 저장(비정규화)하는 쪽으로 바꾸는 게 맞습니다.
-- **OSIV(open-in-view)는 이번에 끄지 않음**: 처음에는 `GET /api/user/likes`, `GET /api/user/routes`가 엔티티를 그대로 응답해서, 끄면 직렬화 중 지연 로딩 오류가 났습니다. 지금은 두 API 모두 요약 DTO로 응답합니다(`LikeRouteResponse`, `RouteListItemDto`). 엔티티의 순환 참조로 JSON이 깨지고 이메일이 섞이던 문제도 함께 없어졌습니다. OSIV를 끄는 것은 다른 API의 지연 로딩을 확인한 뒤 따로 진행합니다.
+- **OSIV(open-in-view)는 나중에 끔**: 처음에는 `GET /api/user/likes`, `GET /api/user/routes`가 엔티티를 그대로 응답해서, 끄면 직렬화 중 지연 로딩 오류가 났습니다. 지금은 두 API 모두 요약 DTO로 응답합니다(`LikeRouteResponse`, `RouteListItemDto`). 엔티티의 순환 참조로 JSON이 깨지고 이메일이 섞이던 문제도 함께 없어졌습니다. 다른 API의 지연 로딩까지 확인한 뒤 `routepick-defaults.properties`에서 껐습니다. 트랜잭션 밖에서 지연 로딩하는 코드를 새로 쓰면 오류가 납니다.
 
 ## 테스트
 - `QueryCountTest` (7, H2 실제 DB)

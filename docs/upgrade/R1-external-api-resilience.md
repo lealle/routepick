@@ -31,7 +31,7 @@ cd Backend/sts/SmartRoutePlanner
 - `GlobalExceptionHandlerExternalApiTest`: 503 + Retry-After, 잘못된 장소는 400
 
 ## 아직 남은 것
-- `spring.jpa.open-in-view`가 기본값(true)이면 요청 내내 EntityManager가 열려 있습니다. 트랜잭션 밖 지연 로딩 때 커넥션을 다시 잡을 수 있으니 운영에서는 false를 검토(R5에서 다룸).
+- (해결) `spring.jpa.open-in-view`를 `routepick-defaults.properties`에서 껐습니다. 켜져 있으면 Google 응답을 기다리는 요청이 DB 연결을 놓지 않아, 느린 저장 10건이 다른 회원의 조회까지 막습니다(`ConcurrentRequestsTest`).
 - 같은 장소를 두 요청이 동시에 처음 저장하면 중복 행이 생길 수 있습니다. `google_place_id` 유니크 제약 + 중복 시 재조회가 다음 단계입니다.
 - AI 서버(FastAPI) 호출은 프론트가 직접 하고 있어 이번 범위가 아닙니다(R3·R4).
 - 실제 Google API·DB로 돌리는 통합 테스트는 하지 않았습니다(키·DB 설정 없음).

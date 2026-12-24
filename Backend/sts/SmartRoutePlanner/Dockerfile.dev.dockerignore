@@ -4,6 +4,7 @@
 !build.gradle
 !settings.gradle
 !src/main/java/
+!src/main/resources/routepick-defaults.properties
 **/.env*
 **/application-local*
 **/application-prod*
