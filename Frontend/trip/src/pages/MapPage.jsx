@@ -568,6 +568,8 @@ const MapPage = ({
   const notice = getNotice();
 
   const getNote = () => {
+    // 고친 뒤 바로 저장하다 거절된 때도 이유와 다음 선택지를 먼저 보여 준다.
+    if (editConflict) return "이 일정을 다른 곳에서 먼저 고쳤습니다. 덮어쓰면 그 내용은 사라집니다.";
     if (pending) return demo
       ? "날짜로 끌어 놓거나 예제로 나눠 보세요. 실제 경로 계산이 아닙니다."
       : "날짜로 끌어 놓거나 코스 최적화로 전체를 배치하세요.";
@@ -580,7 +582,6 @@ const MapPage = ({
     if (saveKeyReused) {
       return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
     }
-    if (editConflict) return "이 일정을 다른 곳에서 먼저 고쳤습니다. 덮어쓰면 그 내용은 사라집니다.";
     return {
       optimized: demo
         ? "예제 규칙으로 나눈 결과입니다. 실제 이동 경로는 계산하지 않았습니다."
@@ -741,7 +742,7 @@ const MapPage = ({
                 )}
                 {!notice && <p className={pending || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
                   {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
-                  {reviewing && editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
+                  {editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
                 <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
                     <div className="rp-empty" role={notice.role}>
@@ -826,8 +827,8 @@ const MapPage = ({
                       <button type="button" className="rp-secondary" disabled={isBusy}
                         onClick={firstClick(() => onSaveClick(true))}>새 일정으로 저장</button>
                     )}
-                    {reviewing && editConflict && (
-                      <button type="button" className="rp-secondary" disabled={isBusy}
+                    {editConflict && (
+                      <button type="button" className="rp-secondary" disabled={isBusy || pending}
                         onClick={firstClick(() => onUpdateClick(true))}>내 내용으로 덮어쓰기</button>
                     )}
                     {!pending && (
