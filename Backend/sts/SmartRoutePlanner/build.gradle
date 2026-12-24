@@ -62,8 +62,7 @@ dependencies {
     implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.2.0'
     implementation 'io.github.resilience4j:resilience4j-retry:2.2.0'
 
-    // 5. 장소 정보 캐시 (Spring Cache + Caffeine) - 설정은 CacheConfig
-    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    // 5. 로그인 시도 횟수 보관 (LoginAttemptLimiter)
     implementation 'com.github.ben-manes.caffeine:caffeine'
 
     // [R4] 사용자별 AI 호출 횟수 제한 (토큰 버킷)

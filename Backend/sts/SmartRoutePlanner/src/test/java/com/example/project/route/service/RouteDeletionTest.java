@@ -67,7 +67,6 @@ class RouteDeletionTest {
         other = users.save(TravelUser.builder().email("other@example.invalid").password("x").build());
         place = new Place();
         place.setGooglePlaceId("deletion-1");
-        place.setName("place");
         place = places.save(place);
 
         target = route("target");

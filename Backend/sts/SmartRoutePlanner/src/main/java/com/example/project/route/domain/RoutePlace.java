@@ -41,10 +41,6 @@ public class RoutePlace {
     @JoinColumn(name = "place_id", nullable = false)
     private Place place;
 
-    /** 조회 속도 향상을 위해 placeName도 저장 */
-    @Column(name = "place_name")
-    private String placeName;
-
     /** 몇 일차인지 (1일부터 시작) */
     private int dayIndex;
 

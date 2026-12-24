@@ -10,9 +10,7 @@ import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
-import com.example.project.global.exception.PlaceApiException;
 import com.example.project.place.domain.Place;
-import com.example.project.place.dto.PlaceRequestDto;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,12 +22,11 @@ import lombok.RequiredArgsConstructor;
  * 지금은 순서를 이렇게 나눕니다.
  * <ol>
  *   <li>DB에 이미 있는 장소를 IN 쿼리 한 번으로 조회 (짧은 읽기 트랜잭션)</li>
- *   <li>없는 장소만 Google에서 조회 (트랜잭션 없음, 타임아웃·재시도·서킷 브레이커 적용)</li>
+ *   <li>없는 장소만 Google에 있는지 확인 (트랜잭션 없음, 타임아웃·재시도·서킷 브레이커 적용)</li>
  *   <li>새 장소를 저장 (장소별 짧은 쓰기 트랜잭션)</li>
  * </ol>
  * 같은 placeId가 일정에 여러 번 나와도 Google 호출은 한 번입니다.
- * Google 응답은 {@link GooglePlacesClient}에서 잠깐 캐시되고, 동시에 같은 새 장소를 저장하는 경우는
- * DB 유니크 제약으로 한 줄만 남깁니다.
+ * 동시에 같은 새 장소를 저장하는 경우는 DB 유니크 제약으로 한 줄만 남깁니다.
  */
 @Component
 @RequiredArgsConstructor
@@ -56,11 +53,7 @@ public class PlaceResolver {
             if (resolved.containsKey(id)) {
                 continue;
             }
-            PlaceRequestDto dto = googlePlacesClient.fetchPlaceDetails(id);
-            if (dto == null || dto.getLat() == 0 || dto.getLng() == 0) {
-                throw new PlaceApiException("Google Place Details 좌표 정보 없음 placeId=" + id);
-            }
-            resolved.put(id, saveOrReuse(dto));
+            resolved.put(id, saveOrReuse(googlePlacesClient.fetchPlaceId(id)));
         }
         return resolved;
     }
@@ -70,11 +63,11 @@ public class PlaceResolver {
      * 그때는 먼저 저장된 줄을 다시 읽어 그대로 씁니다. 이 클래스는 트랜잭션이 없어서
      * 실패한 저장 트랜잭션만 롤백되고, 다시 읽는 쿼리는 새 트랜잭션에서 돕니다.
      */
-    public Place saveOrReuse(PlaceRequestDto dto) {
+    public Place saveOrReuse(String googlePlaceId) {
         try {
-            return placeService.savePlace(dto);
+            return placeService.savePlace(googlePlaceId);
         } catch (DataIntegrityViolationException e) {
-            return placeService.findByGooglePlaceIds(Collections.singleton(dto.getGooglePlaceId())).stream()
+            return placeService.findByGooglePlaceIds(Collections.singleton(googlePlaceId)).stream()
                     .findFirst()
                     .orElseThrow(() -> e);
         }

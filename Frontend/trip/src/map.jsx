@@ -9,6 +9,7 @@ import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } f
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
+import { hasPosition } from './lib/placeDetails.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -183,6 +184,11 @@ const handleOptimize = async () => {
   // 전체 장소 합치기 (동적 처리)
     const rawPlaces = sortedDayKeys(itineraryByDay).flatMap(day => itineraryByDay[day]);
     if (rawPlaces.length === 0) return;
+    const unknown = rawPlaces.filter((place) => !hasPosition(place)).length;
+    if (unknown > 0) {
+      notify(`위치를 알 수 없는 장소가 ${unknown}곳 있어 최적화할 수 없습니다. 그 장소를 빼거나 일정을 다시 열어주세요.`, 'warning');
+      return;
+    }
     const dayCount = dayCountOf(itineraryByDay); // 빈 날을 포함한 현재 일수 (예: 5)
 
     // 🔥 [핵심 수정] 백엔드로 보내기 전에 '함수'를 '문자열'로 변환 (Pre-processing)

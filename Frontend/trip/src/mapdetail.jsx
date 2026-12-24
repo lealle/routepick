@@ -6,6 +6,7 @@ import useRouteLogic from './pages/Route/useRouteLogic.jsx';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 import { daySpan, fromDays } from './lib/itinerary.js';
+import { hasPosition } from './lib/placeDetails.js';
 import { loginPath } from './lib/loginReturn.js';
 import { useAuth } from './pages/Login/AuthContext';
 
@@ -72,7 +73,7 @@ const App = () => {
     : null;
   const itineraryByDay = useMemo(() => fromDays(hookSchedule.map((day) => day.map(toSavedPlace))), [hookSchedule]);
   const mapCenter = useMemo(() => {
-    const first = itineraryByDay.day1?.[0];
+    const first = Object.values(itineraryByDay).flat().find(hasPosition);
     return first ? { lat: first.lat, lng: first.lng } : DEFAULT_CENTER;
   }, [itineraryByDay]);
 

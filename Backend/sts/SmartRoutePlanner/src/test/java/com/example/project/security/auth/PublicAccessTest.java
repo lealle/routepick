@@ -24,8 +24,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.example.project.ai.domain.AiGenerationJob;
 import com.example.project.ai.repository.AiGenerationJobRepository;
 import com.example.project.global.cleanup.ExpiredDataCleanup;
-import com.example.project.place.domain.Place;
-import com.example.project.place.repository.PlaceRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -54,7 +52,6 @@ class PublicAccessTest {
     @Autowired JdbcTemplate db;
     @Autowired ExpiredDataCleanup cleanup;
     @Autowired AiGenerationJobRepository jobs;
-    @Autowired PlaceRepository places;
 
     // ---- 로그인 시도 제한 ----
 
@@ -183,26 +180,20 @@ class PublicAccessTest {
                 .contains(recent.getId(), running.getId()).doesNotContain(old.getId(), abandoned.getId());
     }
 
-    // ---- 저장된 장소 검색 ----
-
+    /** 결과에는 저장할 수 없는 Google 장소 내용이 들어 있습니다. */
     @Test
-    void 저장된_장소를_이름_주소_종류로_찾고_없으면_빈_목록이다() {
-        Place palace = new Place();
-        palace.setGooglePlaceId("search-1");
-        palace.setName("경복궁");
-        palace.setFormattedAddress("서울 종로구");
-        palace.setTypes(List.of("tourist_attraction"));
-        Place plain = new Place();
-        plain.setGooglePlaceId("search-2");
-        plain.setName("해운대");
-        plain.setFormattedAddress("부산 해운대구");
-        places.saveAll(List.of(palace, plain));
+    void 받아_갈_시간이_지난_AI_결과는_비우고_작업_기록은_남긴다() {
+        Instant now = Instant.now();
+        AiGenerationJob read = AiGenerationJob.create(1, "e", "{}", now.minus(12, ChronoUnit.MINUTES));
+        read.markDone("{\"name\":\"합성\"}", now.minus(11, ChronoUnit.MINUTES));
+        AiGenerationJob fresh = AiGenerationJob.create(1, "f", "{}", now.minus(2, ChronoUnit.MINUTES));
+        fresh.markDone("{\"name\":\"합성\"}", now.minus(1, ChronoUnit.MINUTES));
+        jobs.saveAll(List.of(read, fresh));
 
-        assertThat(places.searchByKeyword("복궁")).extracting(Place::getName).containsExactly("경복궁");
-        assertThat(places.searchByKeyword("종로")).extracting(Place::getName).containsExactly("경복궁");
-        assertThat(places.searchByKeyword("tourist")).extracting(Place::getName).containsExactly("경복궁");
-        assertThat(places.searchByKeyword("해운대")).extracting(Place::getName).containsExactly("해운대");
-        assertThat(places.searchByKeyword("제주")).isEmpty();
+        cleanup.clearResults();
+
+        assertThat(jobs.findById(read.getId()).orElseThrow().getResultJson()).isNull();
+        assertThat(jobs.findById(fresh.getId()).orElseThrow().getResultJson()).contains("합성");
     }
 
     private int tokenRows(String email) {

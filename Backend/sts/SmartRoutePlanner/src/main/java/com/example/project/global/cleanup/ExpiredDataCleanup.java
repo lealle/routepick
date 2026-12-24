@@ -25,8 +25,11 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class ExpiredDataCleanup {
 
-    /** 끝난 작업은 문제를 살펴볼 수 있게 일주일 동안 둡니다. 화면은 만든 직후에만 결과를 읽습니다. */
+    /** 끝난 작업은 문제를 살펴볼 수 있게 일주일 동안 둡니다. 결과는 먼저 비웁니다. */
     static final Duration KEEP_JOBS = Duration.ofDays(7);
+
+    /** 화면은 작업이 끝나면 몇 초 안에 결과를 받아 갑니다. 응답을 놓치고 다시 물을 때를 위해 잠깐만 둡니다. */
+    static final Duration KEEP_RESULTS = Duration.ofMinutes(10);
 
     private final TokenRepository tokens;
     private final AiGenerationJobRepository jobs;
@@ -39,6 +42,12 @@ public class ExpiredDataCleanup {
         int removedTokens = tokens.deleteFinished(now);
         int removedJobs = jobs.deleteCreatedBefore(now.minus(KEEP_JOBS));
         log.info("끝난 기록 정리: 로그인 {}건, AI 작업 {}건", removedTokens, removedJobs);
+    }
+
+    @Scheduled(initialDelayString = "PT10M", fixedDelayString = "PT10M")
+    @Transactional
+    public void clearResults() {
+        jobs.clearResultsFinishedBefore(Instant.now().minus(KEEP_RESULTS));
     }
 
     @Scheduled(initialDelayString = "PT10M", fixedDelayString = "PT1H")

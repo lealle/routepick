@@ -94,7 +94,6 @@ public class RouteService {
                 
                 rp.setRoute(saved);
                 rp.setPlace(place);
-                rp.setPlaceName(place.getName());
                 rp.setDayIndex(dayIndex);
                 rp.setOrderIndex(orderIndex);
 
@@ -152,19 +151,9 @@ public class RouteService {
                             
                             // Place 정보를 담을 DTO 생성
                             PlaceSummaryDto dto = new PlaceSummaryDto();
-                         // 1. Types
-                            dto.setTypes(new ArrayList<>(p.getTypes())); 
-
-                            // [Place 객체 데이터 복사] 
-                            // PlaceResponseDto에 있는 모든 필드를 그대로 옮겨 담습니다.
+                            // 이름, 주소, 좌표, 평점은 저장하지 않는다. 화면이 googlePlaceId로 새로 받는다.
                             dto.setId(p.getId());
                             dto.setGooglePlaceId(p.getGooglePlaceId());
-                            dto.setName(p.getName());
-                            dto.setFormattedAddress(p.getFormattedAddress());
-                            dto.setLat(p.getLat());
-                            dto.setLng(p.getLng());
-                            dto.setRating(p.getRating());
-                            dto.setUserRatingsTotal(p.getUserRatingsTotal());
                             dto.setOrderIndex(rp.getOrderIndex());
 
                             return dto;
@@ -263,7 +252,6 @@ public class RouteService {
                 RoutePlace rp = new RoutePlace();
                 rp.setRoute(route);
                 rp.setPlace(place);
-                rp.setPlaceName(place.getName());
                 rp.setDayIndex(dayIndex);
                 rp.setOrderIndex(orderIndex);
 

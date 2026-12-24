@@ -16,6 +16,11 @@ public interface AiGenerationJobRepository extends JpaRepository<AiGenerationJob
 
     Optional<AiGenerationJob> findByIdAndUserId(String id, Integer userId);
 
+    /** 결과에는 저장할 수 없는 Google 장소 내용이 들어 있어, 화면이 받아 갈 시간이 지나면 비운다. */
+    @Modifying
+    @Query("update AiGenerationJob j set j.resultJson = null where j.resultJson is not null and j.finishedAt < :time")
+    int clearResultsFinishedBefore(@Param("time") Instant time);
+
     @Modifying
     @Query("delete from AiGenerationJob j where j.createdAt < :time")
     int deleteCreatedBefore(@Param("time") Instant time);

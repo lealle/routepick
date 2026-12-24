@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { observePhoto, photoFor } from '../lib/displayedPhotos';
+import { hasPosition } from '../lib/placeDetails';
 import { registerPin } from '../lib/pinLayout';
 import GoogleCredit from './GoogleCredit';
 import './PlacePin.css';
@@ -48,7 +49,7 @@ export default function PlacePin({ place, day, order, color = '#155CC5', onClick
   const { lat, lng } = place;
 
   useEffect(() => {
-    if (!map || !maps) return;
+    if (!map || !maps || !hasPosition({ lat, lng })) return; // 없어진 장소는 위치를 모른다
     slot.current = registerPin(map, setThumb, ({ dx, dy, peek, covered }) => {
       host.style.setProperty('--pin-x', dx + 'px');
       host.style.setProperty('--pin-y', dy + 'px');

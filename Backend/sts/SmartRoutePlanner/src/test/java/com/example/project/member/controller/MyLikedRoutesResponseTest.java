@@ -155,7 +155,7 @@ class MyLikedRoutesResponseTest {
         route.setTitle(title);
         for (int i = 1; i <= places; i++) {
             Place place = new Place();
-            place.setName("place" + i);
+            place.setGooglePlaceId("place" + i);
             RoutePlace link = new RoutePlace();
             link.setRoute(route);
             link.setPlace(place);

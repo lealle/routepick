@@ -237,9 +237,9 @@ class RouteDayPreservationTest {
         }
     }
 
-    /** Google 정책상 사진 이름은 저장할 수 없습니다. 화면은 장소 ID로 사진을 새로 받습니다. */
+    /** Google 정책상 장소 ID 말고는 저장할 수 없습니다. 화면은 장소 ID로 나머지를 새로 받습니다. */
     @Test
-    void 사진_이름을_보내도_돌려주지_않고_목록은_첫_장소의_ID를_준다() throws Exception {
+    void 장소_내용을_보내도_돌려주지_않고_목록은_첫_장소의_ID를_준다() throws Exception {
         String photo = "places/synthetic-창덕궁/photos/1";
         JsonNode place = ok(send(post("/api/place"), Map.of("googlePlaceId", placeId("창덕궁"), "name", "창덕궁",
                 "lat", 37.5, "lng", 127.0, "types", List.of("park"),
@@ -255,6 +255,9 @@ class RouteDayPreservationTest {
             assertThat(body.findValue("htmlAttributions")).isNull();
             assertThat(body.findValue("photoUrl")).isNull();
             assertThat(body.toString()).doesNotContain(photo);
+            for (String field : List.of("name", "formattedAddress", "lat", "lng", "rating", "types", "mainPlaceName")) {
+                assertThat(body.findValue(field)).as(field).isNull();
+            }
         }
         assertThat(list.path(0).path("mainPlaceGoogleId").asText()).isEqualTo(placeId("창덕궁"));
     }
@@ -363,8 +366,7 @@ class RouteDayPreservationTest {
         for (JsonNode day : saved.path("places")) {
             List<String> dayNames = new ArrayList<>();
             for (JsonNode place : day) {
-                dayNames.add(place.path("name").asText());
-                assertThat(place.path("googlePlaceId").asText()).isEqualTo(placeId(place.path("name").asText()));
+                dayNames.add(place.path("googlePlaceId").asText().substring(placeId("").length()));
                 assertThat(place.path("orderIndex").asInt()).isEqualTo(dayNames.size());
             }
             names.add(dayNames);
