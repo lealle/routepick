@@ -325,6 +325,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
             lng: dto.lng,
             rating: dto.rating,
             user_ratings_total: dto.userRatingsTotal,
+            reviews: dto.userRatingsTotal, // 장소 목록은 이 이름으로 리뷰 수를 읽는다
             types: dto.types,
             
             // 사진은 DB에 저장하지 않는다. PlacePhoto가 place_id로 새로 받는다.
