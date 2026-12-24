@@ -132,3 +132,19 @@
   background: #ccc;
   cursor: not-allowed;
 }
+
+@media (max-width: 840px) {
+  .mytravel-content-area {
+    width: calc(100% - 32px);
+  }
+}
+
+@media (max-width: 840px), (pointer: coarse) {
+  .account-list > li {
+    padding: 0;
+  }
+
+  .account-list > li > button {
+    min-height: 44px;
+  }
+}

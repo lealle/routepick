@@ -196,6 +196,11 @@
   .history-title {
     padding: 0 20px;
     font-size: 24px;
+    text-wrap: balance;
+  }
+
+  .custom-modal h2 {
+    font-size: 24px;
   }
 
   .history-wrapper {

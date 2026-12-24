@@ -176,7 +176,10 @@
 ============================ */
 .map-container {
   flex: 1;
+  min-width: 0;
   position: relative;
+  /* 휴대폰에서 목록을 펼치면 지도 칸이 거의 없다. 지도 위 안내가 화면 밖으로 나가지 않게 한다. */
+  overflow: hidden;
 }
 
 .rp-route-legend {
@@ -699,4 +702,65 @@
   display: flex;
   gap: 16px;
   font-size: 14px;
+}
+
+/* 목록을 펼친 휴대폰에서는 지도 칸이 몇 px뿐이라 안내 글자를 숨긴다 */
+@media (max-width: 600px) {
+  .sidebar-container.open ~ .map-container :is(.rp-map-tip, .demo-map > *) {
+    visibility: hidden;
+  }
+}
+
+/* 저장한 일정 */
+.trip-detail .itinerary-tab {
+  flex: 1;
+  overflow: auto;
+}
+
+@media (max-width: 840px) {
+  .trip-detail {
+    height: 100dvh;
+  }
+  .trip-detail .sidebar {
+    flex: none;
+    width: min(400px, 50vw);
+  }
+  .detail-links {
+    margin-block: -12px;
+  }
+  .detail-links a {
+    padding-block: 12px;
+  }
+}
+
+/* 좁거나 낮은 화면: 제목과 목록을 함께 스크롤하고 수정하기는 아래에 둔다 */
+@media (max-width: 700px) and (orientation: portrait), (max-height: 600px) {
+  .trip-detail .sidebar {
+    overflow-y: auto;
+  }
+  .trip-detail .itinerary-tab {
+    flex: none;
+    overflow: visible;
+  }
+  .trip-detail .btn-optimize {
+    position: sticky;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    flex: none;
+    z-index: 1;
+  }
+}
+
+/* 세로로 든 휴대폰: 위에 지도, 아래에 목록 */
+@media (max-width: 700px) and (orientation: portrait) {
+  .trip-detail {
+    flex-direction: column-reverse;
+  }
+  .trip-detail .map-container {
+    flex: 0 0 40%;
+  }
+  .trip-detail .sidebar {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+  }
 }
