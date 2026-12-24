@@ -125,3 +125,27 @@
 .copyright {
     margin-top: 10px;
 }
+.login-withdrawn {
+  margin-bottom: 15px;
+  padding: 12px;
+  border-radius: 6px;
+  background: #fff4e5;
+}
+
+.login-withdrawn p {
+  margin: 0 0 10px;
+}
+
+.login-withdrawn button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #b35c00;
+  color: #fff;
+  font-weight: 700;
+}
+
+.login-withdrawn button:disabled {
+  background: #767676;
+  cursor: not-allowed;
+}

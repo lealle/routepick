@@ -1,6 +1,7 @@
 package com.example.project.member.domain;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 
@@ -37,6 +38,10 @@ import lombok.ToString;
 @Entity
 @Table(name = "TRAVEL_USER")
 public class TravelUser implements UserDetails {
+
+    /** 탈퇴한 날부터 이 날수가 지난 날의 끝까지 복구할 수 있고, 그 뒤에는 모두 지웁니다. */
+    public static final int RESTORE_DAYS = 3;
+    private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "seq_member_id_gen")
@@ -99,6 +104,30 @@ public class TravelUser implements UserDetails {
     @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "user")
     private List<MemberLikeRoute> likedRoutes;
+
+    /** 탈퇴와 복구 기한에 쓰는 오늘 날짜. 서버의 시간대와 관계없이 화면에 알린 날짜와 같습니다. */
+    public static LocalDate today() {
+        return LocalDate.now(ZONE);
+    }
+
+    public void withdraw() {
+        delflag = "Y";
+        deletedate = today();
+    }
+
+    public void restore() {
+        delflag = "N";
+        deletedate = null;
+    }
+
+    /** 복구할 수 있는 마지막 날. 탈퇴한 회원에게만 씁니다. */
+    public LocalDate lastRestoreDay() {
+        return deletedate.plusDays(RESTORE_DAYS);
+    }
+
+    public boolean canRestore() {
+        return !isEnabled() && deletedate != null && !today().isAfter(lastRestoreDay());
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

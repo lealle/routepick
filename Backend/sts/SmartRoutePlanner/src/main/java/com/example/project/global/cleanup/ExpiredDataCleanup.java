@@ -10,14 +10,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.ai.repository.AiGenerationJobRepository;
+import com.example.project.member.service.WithdrawnAccountRemover;
 import com.example.project.security.token.TokenRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 다시 쓰이지 않는 로그인 기록과 AI 작업을 하루에 한 번 지웁니다.
- * 개발 PC처럼 자주 껐다 켜는 곳에서도 돌도록, 정해진 시각이 아니라 서버를 켠 뒤 10분부터 하루 간격으로 실행합니다.
+ * 다시 쓰이지 않는 로그인 기록과 AI 작업은 하루에 한 번, 복구 기한이 지난 탈퇴 회원은 한 시간에 한 번 지웁니다.
+ * 개발 PC처럼 자주 껐다 켜는 곳에서도 돌도록, 정해진 시각이 아니라 서버를 켠 뒤 10분부터 일정한 간격으로 실행합니다.
  */
 @Slf4j
 @Component
@@ -29,6 +30,7 @@ public class ExpiredDataCleanup {
 
     private final TokenRepository tokens;
     private final AiGenerationJobRepository jobs;
+    private final WithdrawnAccountRemover withdrawn;
 
     @Scheduled(initialDelayString = "PT10M", fixedDelayString = "P1D")
     @Transactional
@@ -37,6 +39,11 @@ public class ExpiredDataCleanup {
         int removedTokens = tokens.deleteFinished(now);
         int removedJobs = jobs.deleteCreatedBefore(now.minus(KEEP_JOBS));
         log.info("끝난 기록 정리: 로그인 {}건, AI 작업 {}건", removedTokens, removedJobs);
+    }
+
+    @Scheduled(initialDelayString = "PT10M", fixedDelayString = "PT1H")
+    public void removeWithdrawn() {
+        withdrawn.removeExpired();
     }
 
     @Configuration

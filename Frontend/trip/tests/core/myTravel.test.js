@@ -12,7 +12,9 @@ const ROUTES = [{ routeId: 1 }, { routeId: 2 }];
 async function openScreen(path, { get, post = () => 'ok', session = {} } = {}) {
   const sent = [];
   const calls = { login: [], logout: 0 };
+  const notices = [];
   const ui = await open(path, {
+    modules: { notify: { notify: (...args) => { notices.push(args); } } },
     api: {
       get: get ?? ((url) => ({ '/sts/api/user/me': ME, '/sts/api/user/routes': ROUTES })[url]),
       place: (url, body) => { sent.push([url, body]); return post(url, body); },
@@ -25,7 +27,7 @@ async function openScreen(path, { get, post = () => 'ok', session = {} } = {}) {
   const button = (label) => ui.find((node) => node.type === 'button' && [node.props.children].flat().join('') === label)[0];
   const type = (id, value) => { ui.find((node) => node.props.id === id)[0].props.onChange({ target: { id, value } }); ui.refresh(); };
   const submit = async () => { ui.find('form')[0].props.onSubmit({ preventDefault() {} }); ui.refresh(); await ui.settle(); };
-  return Object.assign(ui, { sent, calls, button, type, submit });
+  return Object.assign(ui, { sent, calls, notices, button, type, submit });
 }
 
 async function openPasswordForm(options) {
@@ -123,31 +125,49 @@ test('비밀번호 변경을 연달아 눌러도 한 번만 보낸다', async ()
   assert.equal(ui.sent.length, 1);
 });
 
+async function openLeaving(post) {
+  const ui = await openScreen(PATH, { post });
+  await ui.press(ui.button('회원 탈퇴'));
+  ui.find((node) => node.props.type === 'checkbox')[0].props.onChange({ target: { checked: true } });
+  ui.refresh();
+  ui.type('leavePassword', 'fixture-pass');
+  return ui;
+}
+
 test('탈퇴는 결과를 알리고 확인한 뒤에만 한 번 보내고 로그아웃한다', async () => {
-  const ui = await openScreen(PATH);
+  const ui = await openScreen(PATH, { post: () => ({ restorableUntil: '2027-01-02' }) });
   await ui.press(ui.button('회원 탈퇴'));
   assert.deepEqual(ui.sent, []);
-  assert.match(ui.text, /같은 이메일로 다시 가입할 수 없/);
-  assert.match(ui.text, /일정은 지워지지 않/);
+  assert.match(ui.text, /3일 안에 로그인하면 복구/);
+  assert.match(ui.text, /공유한 링크/);
+  assert.match(ui.text, /3일이 지나면.*되돌릴 수 없/);
   const leave = ui.button('탈퇴하기');
   assert.equal(leave.props.disabled, true);
   ui.find((node) => node.props.type === 'checkbox')[0].props.onChange({ target: { checked: true } });
   ui.refresh();
-  const ready = ui.button('탈퇴하기');
-  assert.equal(ready.props.disabled, false);
-  ready.props.onClick({});
-  ready.props.onClick({});
+  assert.equal(ui.button('탈퇴하기').props.disabled, true); // 비밀번호도 있어야 한다
+  ui.type('leavePassword', 'fixture-pass');
+  assert.equal(ui.button('탈퇴하기').props.disabled, false);
+  const form = ui.find('form')[0];
+  form.props.onSubmit({ preventDefault() {} });
+  form.props.onSubmit({ preventDefault() {} });
   await ui.settle();
-  assert.deepEqual(ui.sent.map(([url]) => url), ['/sts/api/user/delete']);
+  assert.deepEqual(ui.sent, [['/sts/api/user/delete', { password: 'fixture-pass' }]]);
   assert.equal(ui.calls.logout, 1);
+  assert.deepEqual(ui.notices, [['탈퇴했습니다. 1월 2일까지 로그인하면 계정을 복구할 수 있습니다.', 'success', { carry: true }]]);
+});
+
+test('탈퇴할 때 비밀번호가 틀리면 로그인을 유지하고 다시 넣게 한다', async () => {
+  const ui = await openLeaving(() => { throw httpError(400, { code: 'WRONG_PASSWORD' }); });
+  await ui.submit();
+  assert.equal(ui.calls.logout, 0);
+  assert.match(ui.text, /비밀번호가 틀렸습니다/);
+  assert.equal(ui.button('탈퇴하기').props.disabled, false);
 });
 
 test('탈퇴하지 못하면 로그인을 유지하고 이유를 보인다', async () => {
-  const ui = await openScreen(PATH, { post: () => { throw httpError(500); } });
-  await ui.press(ui.button('회원 탈퇴'));
-  ui.find((node) => node.props.type === 'checkbox')[0].props.onChange({ target: { checked: true } });
-  ui.refresh();
-  await ui.press(ui.button('탈퇴하기'));
+  const ui = await openLeaving(() => { throw httpError(500); });
+  await ui.submit();
   assert.equal(ui.calls.logout, 0);
   assert.match(ui.text, /탈퇴하지 못했습니다/);
 });

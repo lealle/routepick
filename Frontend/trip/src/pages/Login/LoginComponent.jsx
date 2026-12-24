@@ -6,7 +6,7 @@ import '../../resources/css/Login.css';
 
 import LoginImg from '../../resources/img/login.webp';
 
-const LoginComponent = ({ onLogin, error, isSending, signupPath = '/signup' }) => {
+const LoginComponent = ({ onLogin, error, withdrawn, onRestore, isSending, signupPath = '/signup' }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -66,6 +66,12 @@ const LoginComponent = ({ onLogin, error, isSending, signupPath = '/signup' }) =
           </div>
         </div>
 
+        {withdrawn && (
+          <div className="login-withdrawn" role="alert">
+            <p>{withdrawn}</p>
+            <button type="button" disabled={isSending} onClick={onRestore}>계정 복구하기</button>
+          </div>
+        )}
         {error && <p className="error-message" role="alert">{error}</p>}
 
         <button type="submit" className="login-button" disabled={isSending}>

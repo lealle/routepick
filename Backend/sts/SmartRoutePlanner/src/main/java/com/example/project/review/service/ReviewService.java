@@ -78,6 +78,7 @@ public class ReviewService {
         return reviewRepository
                 .findByRoute_IdAndDayIndexOrderByCreatedAtAsc(routeId, dayIndex)
                 .stream()
+                .filter(review -> review.getUser().isEnabled()) // 탈퇴한 회원의 리뷰는 복구할 때까지 숨긴다
                 .map(ReviewResponseDto::new)
                 .toList();
     }

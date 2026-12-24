@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -41,4 +42,8 @@ public interface RoutePlaceRepository extends JpaRepository<RoutePlace, Long> {
             + "WHERE rp.route.id IN :routeIds "
             + "ORDER BY rp.route.id ASC, rp.dayIndex ASC, rp.orderIndex ASC")
     List<RoutePlace> findAllWithPlaceByRouteIds(@Param("routeIds") List<Long> routeIds);
+
+    @Modifying
+    @Query("DELETE FROM RoutePlace rp WHERE rp.route.id IN (SELECT r.id FROM Route r WHERE r.user.id = :userId)")
+    void deleteAllByMember(@Param("userId") Integer userId);
 }

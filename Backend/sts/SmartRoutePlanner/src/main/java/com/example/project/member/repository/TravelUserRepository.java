@@ -1,5 +1,6 @@
 package com.example.project.member.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,14 @@ public interface TravelUserRepository extends JpaRepository<TravelUser, Integer>
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select u from TravelUser u where u.email = :email")
 	public Optional<TravelUser> findByEmailForUpdate(@Param("email") String email);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from TravelUser u where u.id = :id")
+	public Optional<TravelUser> findByIdForUpdate(@Param("id") Integer id);
+
+	/** 이 날보다 먼저 탈퇴한 회원. */
+	@Query("select u.id from TravelUser u where u.delflag = 'Y' and u.deletedate < :day")
+	public List<Integer> findIdsWithdrawnBefore(@Param("day") LocalDate day);
 
 	public List<TravelUser> findAllByEmailIgnoreCase(String email);
 

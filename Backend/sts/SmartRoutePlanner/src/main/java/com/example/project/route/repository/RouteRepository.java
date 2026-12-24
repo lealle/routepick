@@ -5,6 +5,7 @@ import com.example.project.route.domain.Route;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -33,4 +34,8 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Route r WHERE r.id = :id")
     Optional<Route> findByIdForUpdate(@Param("id") Long id);
+
+    @Modifying
+    @Query("DELETE FROM Route r WHERE r.user.id = :userId")
+    void deleteAllByMember(@Param("userId") Integer userId);
 }
