@@ -31,11 +31,6 @@ const App = () => {
   const location = useLocation();
   const detailId = id || location.state?.detailId;
 
-  // 🔍 [로그] 진입 시 ID 확인
-  console.log("🚀 [App 진입] URL 파라미터 id:", id);
-  console.log("🚀 [App 진입] location.state:", location.state);
-  console.log("🚀 [App 진입] 결정된 detailId:", detailId);
-
   // 🔥 [Hook 사용] useRouteLogic에서 필요한 함수와 상태를 가져옵니다.
   const { 
     handleGetRouteDetail, 
@@ -49,10 +44,6 @@ const App = () => {
 
   const { user } = useAuth();
   const isOwner = Boolean(user?.memberId) && currentRoute?.memberId === user.memberId; // 저장은 서버도 작성자에게만 허락한다
-
-  // 🔍 [로그] 훅에서 가져온 초기 상태 확인
-  // (이 로그는 렌더링 될 때마다 찍히므로 데이터 들어오기 전/후 비교 가능)
-  // console.log("🎣 [Hook 상태 모니터링]", { hookTitle, hookStartDate, scheduleLength: hookSchedule?.length });
 
   const [attempt, setAttempt] = useState(0);
   // 조회 결과는 요청별로 구분한다. 일정이나 시도가 바뀌면 새 결과가 올 때까지 로딩이다.

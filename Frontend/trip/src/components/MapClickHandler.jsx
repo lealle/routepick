@@ -1,12 +1,16 @@
 // components/MapClickHandler.jsx
 import { getDetails } from '../lib/mapsPlaces';
 import { notify } from '../lib/notify';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 
 const MapClickHandler = ({ onPlaceSelect }) => {
   const map = useMap();
   const placesLib = useMapsLibrary("places");
+
+  // 화면이 다시 그려져도 진행 중인 장소 조회를 버리지 않고, 끝나면 최신 일정에 추가한다.
+  const select = useRef(onPlaceSelect);
+  useEffect(() => { select.current = onPlaceSelect; }, [onPlaceSelect]);
 
   useEffect(() => {
     if (!map || !placesLib) return;
@@ -24,7 +28,7 @@ const MapClickHandler = ({ onPlaceSelect }) => {
         try {
           const place = await getDetails(placesLib, event.placeId);
           if (!active || !place) return;
-          const added = onPlaceSelect({
+          const added = select.current({
             id: place.place_id, name: place.name,
             lat: place.geometry.location.lat(), lng: place.geometry.location.lng(),
             formatted_address: place.formatted_address, rating: place.rating || 0,
@@ -40,7 +44,6 @@ const MapClickHandler = ({ onPlaceSelect }) => {
       // 케이스 B: 빈 땅 클릭
       // -------------------------------------------------
       else if (event.latLng) {
-        console.log("빈 땅 클릭됨");
         const lat = event.latLng.lat();
         const lng = event.latLng.lng();
 
@@ -65,14 +68,14 @@ const MapClickHandler = ({ onPlaceSelect }) => {
           isPOI: false
         };
 
-        onPlaceSelect(customPlace);
+        select.current(customPlace);
       }
     });
 
     // 컴포넌트 사라질 때 리스너 제거 (필수)
     return () => { active = false; listener.remove(); };
 
-  }, [map, placesLib, onPlaceSelect]);
+  }, [map, placesLib]);
 
   return null; // 화면에 아무것도 그리지 않음 (로직만 담당)
 };

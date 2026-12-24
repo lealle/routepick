@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  fetchSeasonCandidates,
-  sortAndSelectTop10,
-  enrichPlaces,
+  loadRanking,
   getSeason
 } from "../../lib/rankingUtils";
 
@@ -80,18 +78,14 @@ const RankingComponent = () => {
     // 키가 없으면 Google을 부르지 않고 안내만 한다.
     if (!API_KEY) return;
 
-    const loadRanking = async () => {
+    const showRanking = async () => {
       try {
         setLoading(true);
         setError("");
 
         await loadGoogleScript();
 
-        const candidates = await fetchSeasonCandidates();
-        const top10 = sortAndSelectTop10(candidates);
-        const detailed = await enrichPlaces(top10);
-
-        setPlaces(detailed);
+        setPlaces(await loadRanking());
       } catch (err) {
         console.error(err);
         setError("랭킹 데이터를 불러오는 데 실패했습니다.");
@@ -100,7 +94,7 @@ const RankingComponent = () => {
       }
     };
 
-    loadRanking();
+    showRanking();
   }, []);
 
   // 리뷰 클릭 시(... 클릭 시) 펼침/접힘 토글 함수

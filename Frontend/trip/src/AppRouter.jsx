@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Link, Routes, Route } from "react-router-dom";
 
 // 페이지 컴포넌트
 import SurveyPage from './pages/survey/SurveyFirstPage.jsx';
@@ -13,13 +13,6 @@ import LoginPage from './pages/Login/LoginPage.jsx';
 import SignupPage from './pages/SignUp/SignupPage.jsx';
 import MapPage from './map.jsx';
 import MapDetailPage from './mapdetail.jsx';
-//
-import TestConnection from './TestConnection.jsx';
-import TestPage from './pages/Route/Test-api.jsx';
-
-import PrivateRoute from './pages/Login/PrivateRoute.jsx';
-import DashboardPage from './pages/Login/DashboardPage.jsx';
-
 
 function AppRouter() {
   return (
@@ -40,16 +33,8 @@ function AppRouter() {
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/mapdetail/:id" element={<MapDetailPage />} />
 
-      <Route path="/test-spring" element={<TestConnection />} />
-      <Route path="/test-page" element={<TestPage/>} />
-
-      {/* 인증 필요 페이지 */}
-      <Route element={<PrivateRoute />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-      </Route>
-
       {/* 404 */}
-      <Route path="*" element={<div>404 Not Found</div>} />
+      <Route path="*" element={<div className="not-found"><p>찾는 화면이 없습니다.</p><Link to="/">홈으로 가기</Link></div>} />
     </Routes>
   );
 }

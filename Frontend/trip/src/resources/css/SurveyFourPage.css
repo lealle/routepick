@@ -70,7 +70,8 @@
 /* 이전 버튼 */
 .survey4-back-btn {
   display: block;
-  width: 330px;
+  width: 100%;
+  max-width: 330px;
   padding: 15px 0;
   margin: 20px auto 0;
   font-size: 22px;
@@ -84,7 +85,8 @@
 /* 완료 버튼 */
 .survey4-next-btn {
   display: block;
-  width: 330px;
+  width: 100%;
+  max-width: 330px;
   padding: 15px 0;
   margin: 20px auto 0;
   font-size: 22px;
@@ -95,4 +97,30 @@
   text-align: center;
 }
 
+/* 휴대폰: 제목 아래로 그림을 내린다 */
+@media (max-width: 700px) {
+  .survey4-content {
+    padding: 0 16px;
+    word-break: keep-all;
+  }
 
+  .survey4-title-box {
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .survey4-title-box img {
+    width: 160px;
+  }
+
+  .survey4-tag {
+    padding: 12px 16px;
+    font-size: 16px;
+  }
+
+  .survey4-back-btn,
+  .survey4-next-btn {
+    font-size: 18px;
+  }
+}

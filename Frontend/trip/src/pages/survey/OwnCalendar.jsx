@@ -9,10 +9,9 @@ import moment from 'moment';
 import { notify } from '../../lib/notify';
 
 const OwnCalendar = ({onDateSelectComplete}) => {
-  // 1. 상태를 기간 선택 [시작일, 종료일] 배열로 변경
-  // 초기값은 현재 날짜 (today)를 포함한 배열로 설정하거나, [null, null]로 설정할 수 있습니다.
+  // 고른 기간 [시작일, 종료일]. 아직 고르지 않았으면 null
   const today = new Date();
-  const [dateRange, setDateRange] = useState([today, today]); 
+  const [dateRange, setDateRange] = useState(null);
   
   // activeStartDate는 월(Month) 포커스를 위해 유지
   const [activeStartDate, setActiveStartDate] = useState(today);
@@ -26,18 +25,15 @@ const OwnCalendar = ({onDateSelectComplete}) => {
     // 만약 기간 선택이 완료되면 (배열 길이가 2이면)
     // 부모 컴포넌트에 기간을 전달하는 로직을 여기에 추가할 수 있습니다.
     if (newDateRange && newDateRange.length === 2 && newDateRange[1] ) {
-        console.log(moment(newDateRange[0]).format('YYYY-MM-DD'));
-        console.log(moment(newDateRange[1]).format('YYYY-MM-DD'));
         const start = moment(newDateRange[0]);
         const end = moment(newDateRange[1]);
 
 
         const daysDifference = moment(newDateRange[1]).diff(moment(newDateRange[0]), 'days');
-        console.log(daysDifference);
-        localStorage.setItem('total-date', daysDifference+1);
 
         if(daysDifference > MAX_DAY){
           notify("최대 5일까지만 선택이 가능해요", 'warning');
+          setDateRange(null); // 받지 않은 기간이 고른 것처럼 남지 않게 한다
           onDateSelectComplete(false);
           return;
         }

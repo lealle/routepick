@@ -86,7 +86,8 @@
 /* 뒤로가기 버튼 */
 .back-button {
   display: block;
-  width: 330px;
+  width: 100%;
+  max-width: 330px;
   padding: 15px 0;
   margin: 20px auto 0;
   font-size: 22px;
@@ -100,7 +101,8 @@
 /* 다음으로 버튼 */
 .next-button2 {
   display: block;
-  width: 330px;
+  width: 100%;
+  max-width: 330px;
   padding: 15px 0;
   margin: 20px auto 0;
   font-size: 22px;
@@ -119,4 +121,59 @@
 .survey-regions .survey-grid {
   margin: 16px 30px;
   gap: 16px 24px;
+}
+
+.survey-center > img {
+  max-width: 100%;
+}
+
+/* 휴대폰: 제목 아래로 그림을 내리고 지역을 두 칸으로 */
+@media (max-width: 700px) {
+  .survey-center {
+    padding: 0 16px;
+    word-break: keep-all;
+  }
+
+  .survey-center h1 {
+    font-size: 32px;
+  }
+
+  .survey-center h3 {
+    font-size: 18px;
+    line-height: 1.6;
+  }
+
+  .k2 {
+    word-break: keep-all;
+    width: calc(100% - 32px);
+  }
+
+  .k1,
+  .k3 {
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .k1 img,
+  .k3 img {
+    width: 160px;
+  }
+
+  .survey-regions h4 {
+    margin: 24px 0 0;
+  }
+
+  .survey-regions .survey-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 12px 0;
+    gap: 12px;
+  }
+
+  .back-button,
+  .next-button2 {
+    font-size: 18px;
+  }
 }

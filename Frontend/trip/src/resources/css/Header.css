@@ -53,3 +53,29 @@
 .logout-button:hover {
   text-decoration: underline;
 }
+
+/* 휴대폰: 메뉴가 화면을 넘지 않게 좁힌다 */
+@media (max-width: 700px) {
+  .main-header {
+    padding: 0 12px;
+  }
+
+  .header-nav-left > a:first-child {
+    display: none;
+  }
+
+  .header-nav-left a {
+    margin-right: 12px;
+  }
+
+  .header-nav-left a,
+  .header-nav-right a,
+  .logout-button {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .logout-button {
+    padding: 0;
+  }
+}

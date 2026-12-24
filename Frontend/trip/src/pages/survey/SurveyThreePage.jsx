@@ -19,7 +19,6 @@ function SurveyThreePage() {
 
     // [추가] OwnCalendar에서 데이터를 받아오는 콜백 함수
     const handleDateSelect = (data) => {
-        console.log("캘린더 선택 데이터:", data); // 확인용 로그
         setScheduleData(data);
     };
 
@@ -57,8 +56,7 @@ function SurveyThreePage() {
                 <OwnCalendar onDateSelectComplete={handleDateSelect} />
 
                 <div className='survey-grid3'>
-                    <Link to="/survey/SurveyTwoPage" className="back-button"
-                        onClick={handleNextClick}>
+                    <Link to="/survey/SurveyTwoPage" className="back-button">
                         뒤로가기
                     </Link>
                     <Link to="/survey/SurveyFourPage" className="next-button2"

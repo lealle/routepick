@@ -23,16 +23,16 @@ const LoginPage = () => {
     setIsSending(true);
     setError('');
 
-    let rejected = false;
-    const success = await login(email, password, () => { rejected = true; });
+    let rejected; // 서버가 거절한 상태 코드
+    const success = await login(email, password, (status) => { rejected = status; });
     sending.current = false;
     setIsSending(false);
 
     if (success) {
       navigate(next, { replace: true }); // 뒤로 가기로 로그인 화면이 다시 나오지 않게 한다
     } else {
-      setError(rejected
-        ? "이메일 또는 비밀번호가 틀렸습니다."
+      setError(rejected === 429 ? "로그인을 여러 번 틀렸습니다. 1분 뒤에 다시 시도해주세요."
+        : rejected ? "이메일 또는 비밀번호가 틀렸습니다."
         : "서버에 연결하지 못했거나 서버에 문제가 생겨 로그인하지 못했습니다. 잠시 뒤 다시 시도해주세요.");
     }
   };

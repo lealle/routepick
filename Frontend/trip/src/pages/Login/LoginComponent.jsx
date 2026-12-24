@@ -1,6 +1,7 @@
 // src/pages/Login/LoginComponent.jsx
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import '../../resources/css/Login.css';
 
 import LoginImg from '../../resources/img/login.webp';
@@ -54,11 +55,14 @@ const LoginComponent = ({ onLogin, error, isSending, signupPath = '/signup' }) =
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            <div
+            <button
+              type="button"
               className="password-toggle"
               onClick={() => setShowPassword(!showPassword)}
-              role="button"
-            />
+              aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
+            >
+              {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
+            </button>
           </div>
         </div>
 
