@@ -10,7 +10,9 @@
 }
 .legal-page h1 { font-size: 30px; font-weight: 700; line-height: 1.3; }
 .legal-page h2 { margin: 36px 0 10px; font-size: 19px; font-weight: 700; }
-.legal-page ul { margin: 0; padding-left: 20px; }
+.legal-page p { margin: 0 0 12px; }
+.legal-page table { margin-bottom: 12px; }
+.legal-page ul { margin: 0 0 12px; padding-left: 20px; }
 .legal-page li { margin-bottom: 6px; list-style: disc; }
 .legal-page a { color: #155cc5; text-decoration: underline; }
 .legal-page table { width: 100%; border-collapse: collapse; }
