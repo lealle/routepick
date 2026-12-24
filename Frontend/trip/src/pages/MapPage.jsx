@@ -19,6 +19,7 @@ import MapRecenter from '../components/MapRecenter';
 import HandleMapIdle from '../components/HandleMapIdle';
 import NearbySearch from '../components/SearchPlaceButton';
 import PlacePin from '../components/PlacePin';
+import RouteLegend from '../components/RouteLegend';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
 import { useAuth } from './Login/AuthContext';
@@ -670,6 +671,7 @@ const MapPage = ({
                           isDropDisabled={dropDay !== key}>
                           {(provided, snapshot) => (
                             <button type="button" className="rp-day" aria-pressed={key === addDay}
+                              style={isOptimized && itineraryByDay[key]?.length ? { '--day-color': DAY_COLORS[i % DAY_COLORS.length] } : undefined}
                               ref={provided.innerRef} {...provided.droppableProps}
                               data-drop-target={snapshot.isDraggingOver || undefined}
                               onMouseEnter={event => { if (event.buttons === 1) setDropDay(key); }}
@@ -928,7 +930,7 @@ const MapPage = ({
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setNearbyGoogleRestaurants} />
             )}
-            <MapRecenter center={mapCenter} />
+            <MapRecenter center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (
@@ -941,7 +943,7 @@ const MapPage = ({
             ))}
 
             {activeTab === "itinerary" && !isOptimized && mergedBeforeOptimize.map((place, index) => (
-                <PlacePin key={place.id} place={place} order={index + 1} onClick={() => handleSelectPlaceForFood(place)} action="주변 맛집 보기" />
+                <PlacePin key={place.id} place={place} showPhotos={showPhotos} order={index + 1} onClick={() => handleSelectPlaceForFood(place)} action="주변 맛집 보기" />
             ))}
 
             {activeTab === "itinerary" && isOptimized && DAY_KEYS.map((dayKey, dayIndex) => {
@@ -950,7 +952,7 @@ const MapPage = ({
                 return (
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
-                      <PlacePin key={place.id} place={place} day={dayIndex + 1} order={idx + 1}
+                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} day={dayIndex + 1} order={idx + 1}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="주변 맛집 보기" onClick={() => {
                           const pos = findPlacePosition(place);
                           if (pos) handleSelectPlaceForFood(place, pos.dayKey, pos.index);
@@ -969,6 +971,9 @@ const MapPage = ({
                 <Marker key={r.id || r.place_id} position={{ lat: r.lat, lng: r.lng }} icon={FOOD_MARKER_ICON} />
             ))}
           </Map>}
+          {!demo && activeTab === 'itinerary' && isOptimized && (
+            <RouteLegend days={DAY_KEYS} itinerary={itineraryByDay} colors={DAY_COLORS} />
+          )}
         </div>
       </div>
     </Provider>

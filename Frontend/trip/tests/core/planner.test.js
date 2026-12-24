@@ -8,6 +8,7 @@ import { httpError, lostConnection, openScreen } from './screenHarness.js';
 const REAL = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
 const DEMO = { DEV: true, MODE: 'docker', SSR: true, ROUTEPICK_LOCAL_API: true };
 const nested = {
+  RouteLegend: 'components/RouteLegend.jsx',
   TabButton: 'components/TabButton.jsx', ItineraryListNormal: 'components/ItineraryListNormal.jsx',
   ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', TripInfoForm: 'components/TripInfoForm.jsx', MapPage: 'pages/MapPage.jsx',
 };
@@ -802,4 +803,19 @@ test('접힌 사이드바는 키보드로 들어갈 수 없고 버튼이 상태�
   assert.deepEqual([fold().props['aria-expanded'], fold().props['aria-label'], only(ui, 'sidebar-container').props.inert], [true, '사이드바 접기', false]);
   await ui.press(fold());
   assert.deepEqual([fold().props['aria-expanded'], fold().props['aria-label'], only(ui, 'sidebar-container').props.inert], [false, '사이드바 열기', true]);
+});
+
+test('경로가 있는 날짜는 달력과 범례에서 실제 선과 같은 색을 쓴다', async t => {
+  const ui = await build(t);
+  await press(ui, '현재 순서 유지');
+  assert.equal(ui.find('rp-legend-day').length, 0);
+  await press(ui, '경로 보기');
+  const colors = ui.find('directions').map(n => n.props.color);
+  assert.notEqual(colors[0], colors[1]);
+  const swatches = ui.find('rp-legend-day');
+  assert.deepEqual(swatches.map(labelOf), ['1일차', '2일차', '4일차', '5일차']);
+  for (const [i, j, k] of [[0, 0, 0], [3, 2, 1]]) {
+    assert.equal(days(ui)[i].props.style?.['--day-color'], colors[k]);
+    assert.equal(swatches[j].props.style?.['--day-color'], colors[k]);
+  }
 });
