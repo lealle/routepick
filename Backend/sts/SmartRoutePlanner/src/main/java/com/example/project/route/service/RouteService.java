@@ -138,6 +138,9 @@ public class RouteService {
         for (int i = 1; i <= route.getTotalDays(); i++) {
             Map<String, List<PlaceSummaryDto>> plans = byDay.getOrDefault(i, new TreeMap<>());
             RouteDay info = dayInfo.getOrDefault(i, new RouteDay(route, i));
+            for (String plan : info.getPlans().split("")) {
+                plans.putIfAbsent(plan, List.of()); // 장소가 없는 안
+            }
             places2d.add(Objects.requireNonNullElse(plans.remove(info.getPlan()), List.of()));
             List<PlaceSummaryDto> spare = Objects.requireNonNullElse(plans.remove(RoutePlace.SPARE), List.of());
             days.add(new RouteDayDto<>(info.getStartTime(), info.getEndTime(), lodgingOf(info), info.getPlan(),
@@ -279,6 +282,7 @@ public class RouteService {
                 row.setStartTime(day.startTime());
                 row.setEndTime(day.endTime());
                 row.setPlan(day.plan());
+                row.setPlans(day.plans());
                 row.setLodgingPlace(day.lodging() == null ? null : placeOf(day.lodging(), places));
                 row.setLodgingCustom(day.lodging() == null ? null : day.lodging().custom());
             }

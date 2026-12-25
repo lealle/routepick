@@ -41,6 +41,7 @@ class TripDetailUpgradeTest {
                 assertThat(context).hasNotFailed();
                 assertOldRouteReads(context.getBean(RouteService.class));
                 assertCustomPlaceFits(context.getBean(JdbcTemplate.class));
+                assertEmptyPlanFits(context.getBean(JdbcTemplate.class), context.getBean(RouteService.class));
             });
         }
     }
@@ -63,6 +64,7 @@ class TripDetailUpgradeTest {
             JdbcTemplate db = context.getBean(JdbcTemplate.class);
             assertOldRouteReads(context.getBean(RouteService.class));
             assertCustomPlaceFits(db);
+            assertEmptyPlanFits(db, context.getBean(RouteService.class));
             db.update("INSERT INTO route_day (route_id, day_index, plan, lodging_name, lodging_lat, lodging_lng, start_time)"
                     + " SELECT id, 1, 'B', '숙소', 35.5, 139, '09:00' FROM route");
             RouteDetailResponseDto detail = context.getBean(RouteService.class).getRouteDetail(routeId(db), 1);
@@ -99,6 +101,16 @@ class TripDetailUpgradeTest {
         db.update("INSERT INTO route_place (route_id, day_index, order_index, custom_name, custom_lat, custom_lng, plan)"
                 + " SELECT id, 2, 1, '전망대', 35.5, 139, 'S' FROM route");
         db.update("DELETE FROM route_place WHERE place_id IS NULL");
+    }
+
+    /** 장소가 없는 B안은 그날의 안 목록에만 남습니다. */
+    private static void assertEmptyPlanFits(JdbcTemplate db, RouteService routes) {
+        db.update("INSERT INTO route_day (route_id, day_index, plans) SELECT id, 1, 'AB' FROM route");
+        assertThat(routes.getRouteDetail(routeId(db), 1).getDays().get(0).otherPlans()).singleElement().satisfies(other -> {
+            assertThat(other.plan()).isEqualTo("B");
+            assertThat(other.places()).isEmpty();
+        });
+        db.update("DELETE FROM route_day");
     }
 
     private static long routeId(JdbcTemplate db) {

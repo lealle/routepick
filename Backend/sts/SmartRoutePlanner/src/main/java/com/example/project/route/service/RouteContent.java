@@ -2,12 +2,12 @@ package com.example.project.route.service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.example.project.global.exception.CustomException;
@@ -38,19 +38,27 @@ record RouteContent(List<Day> days) {
     record Stop(Spot spot, Integer stayMin, boolean optional, Travel travel, Travel returnTravel) {
     }
 
-    /** @param stops 안의 글자(어느 안에도 없는 장소는 S)마다 장소 목록. 장소가 없는 안은 넣지 않습니다. */
+    /** @param stops 안의 글자마다 장소 목록. 장소가 없는 안도 빈 목록으로 있습니다. 어느 안에도 없는 장소는 S이고 있을 때만 넣습니다. */
     record Day(String startTime, String endTime, Spot lodging, String plan, SortedMap<String, List<Stop>> stops) {
 
-        static final Day EMPTY = new Day(null, null, null, RoutePlace.FIRST_PLAN, new TreeMap<>());
+        /** A안 하나만 있고 나머지가 빈 값인 날 */
+        static Day empty() {
+            return new Day(null, null, null, RoutePlace.FIRST_PLAN, emptyPlans(RoutePlace.FIRST_PLAN));
+        }
 
         /** 장소 말고는 저장할 값이 없는지 */
         boolean isPlain() {
-            return startTime == null && endTime == null && lodging == null && RoutePlace.FIRST_PLAN.equals(plan);
+            return startTime == null && endTime == null && lodging == null && RoutePlace.FIRST_PLAN.equals(plans());
+        }
+
+        /** 있는 안의 글자를 이어 쓴 것. 예: AB */
+        String plans() {
+            return stops.keySet().stream().filter(PLANS::contains).collect(Collectors.joining());
         }
 
         private Day withChosen(List<Stop> chosen, boolean last) {
             SortedMap<String, List<Stop>> changed = new TreeMap<>(stops);
-            put(changed, plan, chosen);
+            changed.put(plan, chosen);
             return new Day(startTime, endTime, last ? null : lodging, plan, changed);
         }
     }
@@ -70,7 +78,7 @@ record RouteContent(List<Day> days) {
         List<Day> days = new ArrayList<>();
         for (int i = 0; i < places.size(); i++) {
             List<Stop> chosen = stops(places.get(i));
-            days.add(sent == null ? Day.EMPTY.withChosen(chosen, false) : day(sent.get(i), chosen, i == places.size() - 1));
+            days.add(sent == null ? Day.empty().withChosen(chosen, false) : day(sent.get(i), chosen, i == places.size() - 1));
         }
         return new RouteContent(days);
     }
@@ -79,7 +87,7 @@ record RouteContent(List<Day> days) {
     static RouteContent of(int totalDays, List<RoutePlace> places, List<RouteDay> routeDays) {
         List<Day> days = new ArrayList<>();
         for (int i = 0; i < totalDays; i++) {
-            days.add(new Day(null, null, null, RoutePlace.FIRST_PLAN, new TreeMap<>()));
+            days.add(Day.empty());
         }
         for (RouteDay day : routeDays) {
             if (day.getDayIndex() > totalDays) {
@@ -87,7 +95,8 @@ record RouteContent(List<Day> days) {
             }
             Spot lodging = day.getLodgingPlace() == null && day.getLodgingCustom() == null
                     ? null : spot(day.getLodgingPlace(), day.getLodgingCustom());
-            days.set(day.getDayIndex() - 1, new Day(day.getStartTime(), day.getEndTime(), lodging, day.getPlan(), new TreeMap<>()));
+            days.set(day.getDayIndex() - 1, new Day(day.getStartTime(), day.getEndTime(), lodging, day.getPlan(),
+                    emptyPlans(day.getPlans())));
         }
         for (RoutePlace rp : places) {
             if (rp.getDayIndex() < 1 || rp.getDayIndex() > totalDays) {
@@ -106,7 +115,7 @@ record RouteContent(List<Day> days) {
         int size = request.days.size();
         for (int i = 0; i < size; i++) {
             List<Stop> chosen = request.days.get(i).stops().getOrDefault(RoutePlace.FIRST_PLAN, List.of());
-            merged.add((i < days.size() ? days.get(i) : Day.EMPTY).withChosen(chosen, i == size - 1));
+            merged.add((i < days.size() ? days.get(i) : Day.empty()).withChosen(chosen, i == size - 1));
         }
         return new RouteContent(merged);
     }
@@ -146,8 +155,10 @@ record RouteContent(List<Day> days) {
             require(stops.put(other.plan(), stops(orEmpty(other.places()))) == null, "같은 글자의 안이 두 개 있습니다.");
         }
         require(PLANS.containsAll(stops.keySet()), "안은 A, B, C만 쓸 수 있습니다.");
-        stops.values().removeIf(List::isEmpty);
-        put(stops, RoutePlace.SPARE, stops(orEmpty(sent.spare())));
+        List<Stop> spare = stops(orEmpty(sent.spare()));
+        if (!spare.isEmpty()) {
+            stops.put(RoutePlace.SPARE, spare);
+        }
         return new Day(sent.startTime(), sent.endTime(), lodging, plan, stops);
     }
 
@@ -216,11 +227,11 @@ record RouteContent(List<Day> days) {
         return list == null ? List.of() : list;
     }
 
-    private static void put(Map<String, List<Stop>> stops, String plan, List<Stop> places) {
-        if (places.isEmpty()) {
-            stops.remove(plan);
-        } else {
-            stops.put(plan, places);
+    private static SortedMap<String, List<Stop>> emptyPlans(String plans) {
+        SortedMap<String, List<Stop>> stops = new TreeMap<>();
+        for (String plan : plans.split("")) {
+            stops.put(plan, new ArrayList<>());
         }
+        return stops;
     }
 }

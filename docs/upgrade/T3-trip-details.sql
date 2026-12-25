@@ -28,7 +28,7 @@ CREATE TABLE route_day (
     route_id NUMBER(19,0) NOT NULL REFERENCES route (id),
     day_index NUMBER(10,0) NOT NULL,
     start_time VARCHAR2(5 CHAR), end_time VARCHAR2(5 CHAR),
-    plan VARCHAR2(1 CHAR) DEFAULT 'A' NOT NULL,
+    plan VARCHAR2(1 CHAR) DEFAULT 'A' NOT NULL, plans VARCHAR2(3 CHAR) DEFAULT 'A' NOT NULL,
     lodging_place_id NUMBER(19,0) REFERENCES place (id),
     lodging_name VARCHAR2(100 CHAR), lodging_lat FLOAT(53), lodging_lng FLOAT(53),
     CONSTRAINT uk_route_day UNIQUE (route_id, day_index));

@@ -166,6 +166,31 @@ class RouteTripDetailTest {
     }
 
     @Test
+    void 장소가_없는_안도_고른_안이든_아니든_남는다() throws Exception {
+        String route = create(withEmptyPlans());
+        assertSaved(route, withEmptyPlans());
+
+        ObjectNode onlyPlaces = withEmptyPlans();
+        onlyPlaces.remove("days");
+        assertThat(update(route, onlyPlaces).getStatus()).isEqualTo(200);
+        assertSaved(route, withEmptyPlans());
+
+        assertThat(update(route, trip()).getStatus()).isEqualTo(200);
+        assertSaved(route, trip());
+        assertThat(update(route, withEmptyPlans()).getStatus()).isEqualTo(200);
+        assertSaved(route, withEmptyPlans());
+    }
+
+    /** 1일차는 고른 B안과 C안이, 다른 값이 없는 3일차는 B안이 비어 있습니다. */
+    private static ObjectNode withEmptyPlans() {
+        ObjectNode body = trip();
+        ((ArrayNode) body.at("/places/0")).removeAll();
+        ((ArrayNode) body.at("/days/0/otherPlans/1/places")).removeAll();
+        ((ArrayNode) body.at("/days/2/otherPlans")).addObject().put("plan", "B").putArray("places");
+        return body;
+    }
+
+    @Test
     void days가_없는_수정은_고른_안의_장소만_바꾼다() throws Exception {
         String route = create(trip());
         ObjectNode edited = trip();
@@ -201,6 +226,7 @@ class RouteTripDetailTest {
     void 장소가_없어도_다른_안이나_시각이_저장된_날이_빠지면_거절한다() throws Exception {
         for (Consumer<ObjectNode> fill : java.util.List.<Consumer<ObjectNode>>of(
                 last -> last.put("startTime", "08:00"),
+                last -> ((ArrayNode) last.get("otherPlans")).addObject().put("plan", "B").putArray("places"),
                 last -> last.set("spare", trip().at("/days/0/spare")))) {
             ObjectNode body = trip();
             ((ArrayNode) body.at("/places/2")).removeAll();
@@ -262,6 +288,7 @@ class RouteTripDetailTest {
                 body -> day(body, 0).putNull("lodging"),
                 body -> ((ObjectNode) body.at("/days/1/lodging/custom")).put("name", "다른 집"),
                 body -> day(body, 1).put("plan", "B"),
+                body -> ((ArrayNode) day(body, 2).get("otherPlans")).addObject().put("plan", "B").putArray("places"),
                 body -> ((ObjectNode) body.at("/days/0/otherPlans/0/places/0")).put("placeId", "c"),
                 body -> ((ArrayNode) body.at("/days/0/spare")).removeAll());
     }
