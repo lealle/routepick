@@ -105,6 +105,15 @@ const rows = (ui) => ui.find('day-box').map((box) => {
 });
 const status = (ui) => textOf(ui.find('rp-info-actions')[0].props.children[0]);
 
+test('안을 바꿨다 돌아와 일정 객체가 달라도, 목록이 같으면 확인한 상태로 남는다', () => {
+  const day1 = [{ ...searched(1), returnTravel: bus }];
+  const itinerary = { day1, day2: [], day3: [], day4: [] };
+  const now = { ...state({ day1: H }, itinerary), review: { source: 'optimized', itinerary: { ...itinerary } } };
+  const after = changeLodging(now, 1, G, 4);
+  assert.equal(after.itinerary.day1[0].returnTravel, null);
+  assert.equal(after.review.itinerary, after.itinerary);
+});
+
 test('정보 창에서 정한 숙소가 모든 밤에 들어가고, 목록 양 끝과 지도에 번호 없이 보이고, 저장된다', async (t) => {
   const ui = await open(t, { api: { post: () => 55 } });
   await ui.press(ui.find('rp-day')[0]);

@@ -10,6 +10,7 @@ import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf,
 import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
+import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
@@ -27,6 +28,7 @@ import NearbyAlternatives from '../components/NearbyAlternatives';
 import LodgingAction from '../components/LodgingAction';
 import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
+import DayPlans from '../components/DayPlans';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
 import { useAuth } from './Login/AuthContext';
@@ -79,7 +81,7 @@ const AutoSearcher = ({ keyword, onPlaceFound }) => {
     📍 MapPage 컴포넌트
 ============================================================ */
 // 직전 편집본과 현재 결과를 읽기 전용으로 비교한다. 지도와 사진은 다시 요청하지 않는다.
-const PlanComparison = ({ before, after, calendar, period, demo, onRestore, onClose }) => {
+const PlanComparison = ({ before, after, dayInfo, calendar, period, demo, onRestore, onClose }) => {
   const dialog = useRef(null);
   useEffect(() => {
     dialog.current?.showModal?.();
@@ -110,7 +112,7 @@ const PlanComparison = ({ before, after, calendar, period, demo, onRestore, onCl
         })}</ol>;
     return (
       <tr key={key}>
-        <th scope="row">{n ? `${n}일차` : '미지정'}
+        <th scope="row">{n ? `${n}일차${plansOf(dayInfo, key).length > 1 ? ` ${dayInfo[key].plan}안` : ''}` : '미지정'}
           {n > 0 && <small>{calendar[n - 1]?.stamp} {calendar[n - 1]?.weekday}</small>}
         </th>
         <td>{list(before.itinerary[key], false)}</td>
@@ -526,7 +528,7 @@ const MapPage = ({
   const draftTitle = useRef("나의 멋진 여행");
   const onSaveClick = (asNew = false) => {
     if (saving.current) return;
-    if (totalItineraryCount === 0) {
+    if (totalItineraryCount === 0 && !otherPlanCount(dayInfo)) {
       notify("장소를 한 곳 이상 추가한 뒤 저장해주세요.", 'warning');
       return;
     }
@@ -571,12 +573,13 @@ const MapPage = ({
     && contentOf(itineraryByDay, dayInfo, trip) !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, savedDayInfo, null));
   useEffect(() => (unsaved ? warnBeforeLeave(window) : undefined), [unsaved]);
   // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
-  const reviewing = isReady && !pending && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
+  const reviewing = isReady && !pending && totalItineraryCount > 0 && sameItinerary(review?.itinerary, itineraryByDay);
   const isBusy = isOptimizing || isSaving;
   // 경로 조회는 구간마다 Google 요청을 쓰므로, 직접 정한 순서는 누를 때만 지도에 잇는다.
   const canShowRoutes = reviewing && !isOptimized && !demo && DAY_KEYS.some((key) => itineraryByDay[key]?.length > 1);
   const [comparing, setComparing] = useState(false);
-  const before = reviewing && review.before;
+  // 다른 안을 보는 동안 복원하면 최적화한 안에는 결과가 남으므로, 그때 고른 안일 때만 비교하고 되돌린다.
+  const before = reviewing && review.before?.plans === chosenPlans(dayInfo) && review.before;
   const restore = () => {
     if (!before || isBusy) return;
     setComparing(false);
@@ -590,8 +593,26 @@ const MapPage = ({
     setIsOptimized(before.isOptimized);
     setReview(before.source ? { source: before.source, itinerary: before.itinerary } : null);
   };
+  const changePlan = (change, day, plan) => {
+    const next = change({ itinerary: itineraryByDay, dayInfo, locks: lockedIds }, day, plan);
+    setDayInfo(next.dayInfo);
+    if (next.itinerary === itineraryByDay) return; // 복사했거나 보고 있지 않은 안을 지웠다
+    setItineraryByDay(next.itinerary);
+    setLockedIds(next.locks);
+    if (reviewing && review.source === 'saved') setReview({ source: 'saved', itinerary: next.itinerary }); // 저장된 다른 안이다
+    setShowFoodPanel(false);
+    setFoodInsertTarget(null);
+    const repeated = alsoOnOtherDays(next.itinerary, day);
+    if (repeated.length) notify(`다른 날에도 있는 장소예요: ${repeated.join(', ')}. 한 번만 가려면 한쪽에서 빼주세요.`, 'info');
+  };
+  const askRemovePlan = (day, plan) => {
+    if (window.confirm(`${day.slice(3)}${plan}안을 지울까요? 이 안에 담은 장소 ${itineraryByDay[day]?.length ?? 0}곳도 함께 지워져요.`)) changePlan(removePlan, day, plan);
+  };
   const [editingTrip, setEditingTrip] = useState(false);
   const applyTrip = (info, days) => {
+    const question = droppedDaysQuestion(dayInfo, days);
+    if (question && !window.confirm(question)) return;
+    setDayInfo(keepDays(dayInfo, days));
     setTrip(info);
     setEditingTrip(false);
     if (days === dayCount) return;
@@ -616,7 +637,7 @@ const MapPage = ({
           action: detailError.canRetry && { label: "다시 불러오기", run: () => handleGetRouteDetail(routeId) } }
         : { role: "status", title: "일정을 불러오는 중입니다", text: "잠시만 기다려주세요." };
     }
-    if (totalItineraryCount > 0) return null;
+    if (totalItineraryCount > 0 || otherPlanCount(dayInfo) > 0) return null; // 비운 안에서도 다른 안으로 돌아갈 수 있어야 한다
     if (isLoading) return { role: "status", title: "AI 일정을 만드는 중입니다", text: "완성되면 여기에 표시합니다." };
     if (generationError) {
       return { role: "alert", title: "AI 일정을 만들지 못했습니다", text: `${generationError} 장소를 직접 찾아 담을 수도 있습니다.`, action: findPlaces };
@@ -628,6 +649,7 @@ const MapPage = ({
   const getNote = () => {
     // 고친 뒤 바로 저장하다 거절된 때도 이유와 다음 선택지를 먼저 보여 준다.
     if (editConflict) return "이 일정을 다른 곳에서 먼저 고쳤습니다. 덮어쓰면 그 내용은 사라집니다.";
+    if (totalItineraryCount === 0) return "이 안에는 장소가 없습니다. 장소를 담거나 다른 안을 골라주세요.";
     if (pending) return demo
       ? "날짜로 끌어 놓거나 예제로 나눠 보세요. 실제 경로 계산이 아닙니다."
       : "날짜로 끌어 놓거나 코스 최적화로 전체를 배치하세요.";
@@ -803,10 +825,10 @@ const MapPage = ({
                   </div>
                 )}
                 {comparing && before && (
-                  <PlanComparison before={before} after={itineraryByDay} calendar={calendar} period={period}
+                  <PlanComparison before={before} after={itineraryByDay} dayInfo={dayInfo} calendar={calendar} period={period}
                     demo={demo} onClose={() => setComparing(false)} onRestore={restore} />
                 )}
-                {!notice && <p className={pending || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
+                {!notice && <p className={pending || !totalItineraryCount || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
                   {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
                   {editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
                 <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
@@ -835,6 +857,8 @@ const MapPage = ({
                       onAssignDay={assignDay}
                       lockedIds={lockedIds}
                       onToggleLock={toggleLock}
+                      renderPlans={(day) => <DayPlans day={day} dayInfo={dayInfo} busy={isBusy} onAdd={(key) => changePlan(addPlan, key)}
+                        onSwitch={(key, plan) => changePlan(switchPlan, key, plan)} onRemove={askRemovePlan} />}
                       busy={isBusy}
                       dayInfo={dayInfo}
                       onPickLodging={pickLodging}
@@ -858,7 +882,7 @@ const MapPage = ({
                           : `날짜 고정 ${lockedIds.size}곳 · 나머지 장소만 날짜를 바꿔요.`}
                       </p>
                     )}
-                    <div className="save-dropdown-wrapper">
+                    {totalItineraryCount > 0 && <div className="save-dropdown-wrapper">
                       <button type="button" className="rp-primary" disabled={isBusy}
                         onClick={firstClick(!reviewing ? handleOptimize : routeId ? onUpdateClick : onSaveClick)}>
                         {primaryLabel}
@@ -879,7 +903,7 @@ const MapPage = ({
                           </button>
                         </div>
                       )}
-                    </div>
+                    </div>}
                     {!reviewing && (
                       <>
                         <button type="button" className="rp-save" disabled={isBusy || pending}
@@ -901,7 +925,7 @@ const MapPage = ({
                       <button type="button" className="rp-secondary" disabled={isBusy || pending}
                         onClick={firstClick(() => onUpdateClick(true))}>내 내용으로 덮어쓰기</button>
                     )}
-                    {!pending && (
+                    {!pending && totalItineraryCount > 0 && (
                       <button type="button" className="rp-secondary" disabled={isBusy}
                         onClick={firstClick(reviewing ? handleOptimize : onKeepOrder)}>
                         {!reviewing ? "현재 순서 유지" : demo ? "예제로 다시 나누기" : "다시 최적화"}

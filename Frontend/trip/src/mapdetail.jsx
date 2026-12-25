@@ -6,7 +6,7 @@ import useRouteLogic from './pages/Route/useRouteLogic.jsx';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 import { mapDayInfo } from './lib/dayInfo.js';
-import { daySpan, fromDays } from './lib/itinerary.js';
+import { daySpan, distinctDays, fromDays } from './lib/itinerary.js';
 import { hasPosition } from './lib/placeDetails.js';
 import { loginPath } from './lib/loginReturn.js';
 import { useAuth } from './pages/Login/AuthContext';
@@ -78,7 +78,7 @@ const App = () => {
   const scheduleData = hookStartDate && hookEndDate
     ? { title: hookTitle, startDate: hookStartDate, endDate: hookEndDate, diffDays: daySpan(hookStartDate, hookEndDate) - 1 }
     : null;
-  const itineraryByDay = useMemo(() => fromDays(hookSchedule.map((day) => day.map(toSavedPlace))), [hookSchedule]);
+  const itineraryByDay = useMemo(() => fromDays(distinctDays(hookSchedule.map((day) => day.map(toSavedPlace)))), [hookSchedule]);
   const dayInfo = useMemo(() => mapDayInfo(savedDayInfo, toSavedPlace), [savedDayInfo]);
   const mapCenter = useMemo(() => {
     const first = Object.values(itineraryByDay).flat().find(hasPosition);

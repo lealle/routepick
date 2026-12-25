@@ -53,6 +53,11 @@ public class RouteDay {
     @ColumnDefault("'A'")
     private String plan = RoutePlace.FIRST_PLAN;
 
+    /** 그날에 있는 안의 글자를 이어 쓴 것(예: AB). 장소가 하나도 없는 안은 여기에만 남습니다. */
+    @Column(length = 3, nullable = false)
+    @ColumnDefault("'A'")
+    private String plans = RoutePlace.FIRST_PLAN;
+
     /** 그날 밤 숙소. Google 장소면 lodgingPlace, 직접 찍은 곳이면 lodgingCustom */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "lodging_place_id")

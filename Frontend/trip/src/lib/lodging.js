@@ -2,6 +2,7 @@
 // count는 여행 일수다. 마지막 날에는 밤이 없다. 원본은 바꾸지 않는다.
 import { orderDay } from './dayOrder.js';
 import { emptyDayInfo } from './dayInfo.js';
+import { sameItinerary } from './dayPlans.js';
 import { googlePlaceIdOf } from './itinerary.js';
 import { hasPosition } from './placeDetails.js';
 
@@ -81,7 +82,7 @@ export function changeLodging({ dayInfo, itinerary, review }, night, place, coun
 
   const next = clearNightTravel(itinerary, moved);
   // 순서는 그대로이므로 확인한 일정은 확인한 상태로 둔다. 복원할 일정에도 옛 숙소의 이동을 남기지 않는다.
-  const nextReview = review?.itinerary !== itinerary ? review : { ...review, itinerary: next,
+  const nextReview = !sameItinerary(review?.itinerary, itinerary) ? review : { ...review, itinerary: next,
     ...(review.before && { before: { ...review.before, itinerary: clearNightTravel(review.before.itinerary, moved) } }) };
   return { dayInfo: nextInfo, itinerary: next, review: nextReview };
 }

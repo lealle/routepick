@@ -122,7 +122,7 @@ export function moveInMergedList(itinerary, from, to) {
 }
 
 // DB 번호·시각으로 만든 번호, AI 식당(dining_), 지도에서 직접 찍은 장소(custom-)는 Google 장소 ID가 아닙니다.
-const INTERNAL_ID = /^(\d+$|dining_|custom-)/;
+const INTERNAL_ID = /^(\d+~*$|dining_|custom-)/;
 
 /** 장소의 Google 장소 ID. 없으면 null. id에는 내부 번호나 합성 ID도 들어오므로 마지막에 봅니다. */
 export function googlePlaceIdOf(place) {
@@ -130,6 +130,30 @@ export function googlePlaceIdOf(place) {
     .find((id) => typeof id === 'string' && id && !INTERNAL_ID.test(id));
   return found ?? null;
 }
+
+/**
+ * places 중 id가 used의 장소와 겹치는 것에 새 id를 붙입니다. 같은 장소가 두 날에 있어도 하나씩 옮기고 지우기 위해서입니다.
+ * Google 장소 ID는 place_id에 남깁니다. 겹치는 것이 없으면 places를 그대로 돌려줍니다.
+ * dropStaleTravel은 이동 값 객체로 구간을 알아보므로, 다른 날의 것과 섞이지 않게 이동 값도 새로 만듭니다.
+ */
+export function distinctIds(used, places) {
+  const taken = new Set(used.map(({ id }) => id));
+  if (!places.some(({ id }) => taken.has(id))) return places;
+  places.forEach(({ id }) => taken.add(id));
+  return places.map((place) => {
+    if (!used.some(({ id }) => id === place.id)) return place;
+    let id = place.id;
+    while (taken.has(id)) id = `${id}~`;
+    taken.add(id);
+    const googleId = googlePlaceIdOf(place);
+    const { travel, returnTravel } = place;
+    return { ...place, ...(googleId && { place_id: googleId }), id,
+      ...(travel && { travel: { ...travel } }), ...(returnTravel && { returnTravel: { ...returnTravel } }) };
+  });
+}
+
+/** 날짜별 장소 목록에서 여러 날에 있는 장소의 id를 서로 다르게 합니다. */
+export const distinctDays = (days) => days.reduce((done, places) => [...done, distinctIds(done.flat(), places)], []);
 
 /** 같은 장소가 이미 있는지. 출처마다 id가 달라도 Google 장소 ID가 같으면 같은 장소입니다. */
 export function hasPlace(itinerary, place) {
