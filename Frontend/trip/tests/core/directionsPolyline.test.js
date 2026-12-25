@@ -7,6 +7,7 @@ import { setImmediate } from 'node:timers';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadScreen } from './screenHarness.js';
+import { forgetTimes, timeBetween } from '../../src/lib/routeTimes.js';
 
 // src/utils 안의 확장자 없는 import를 Vite처럼 .js로 찾는다
 registerHooks({
@@ -207,4 +208,37 @@ test('지도가 없거나 두 곳의 좌표가 같거나 좌표가 빠졌으면 
   await show([{ origin: A, destination: B }]);
   assert.equal(calls.length, 0);
   assert.deepEqual([lines, notices], [[], []]);
+});
+
+const TOKYO = { lat: 35.681, lng: 139.767 };
+const NUMAZU = { lat: 35.103, lng: 138.86 };
+
+test('일본 안의 구간은 늘 비어 있는 대중교통을 묻지 않고 도보만 한 번 조회한다', async () => {
+  answer = () => found(TOKYO, NUMAZU);
+  const [FUKUOKA, NAHA, SAPPORO] = [{ lat: 33.59, lng: 130.4 }, { lat: 26.21, lng: 127.68 }, { lat: 43.06, lng: 141.35 }];
+  await show([[TOKYO, NUMAZU], [FUKUOKA, TOKYO], [NAHA, SAPPORO]].map(([origin, destination]) => ({ origin, destination })));
+  assert.deepEqual(modes(), ['WALKING', 'WALKING', 'WALKING']);
+});
+
+test('한국의 끝에 있는 곳은 지금처럼 대중교통을 먼저 조회한다', async () => {
+  answer = () => found(A, B);
+  const [BUSAN, JEJU, ULLEUNG] = [{ lat: 35.16, lng: 129.16 }, { lat: 33.25, lng: 126.56 }, { lat: 37.48, lng: 130.9 }];
+  await show([[BUSAN, A], [JEJU, A], [ULLEUNG, A], [BUSAN, { lat: 35.54, lng: 129.33 }]].map(([origin, destination]) => ({ origin, destination })));
+  assert.deepEqual(modes(), ['TRANSIT', 'TRANSIT', 'TRANSIT', 'TRANSIT']);
+});
+
+test('선을 그리며 받은 이동 시간을 넘기고, 실패하거나 경로가 없으면 넘기지 않는다', async () => {
+  forgetTimes();
+  answer = ({ travelMode }) => (travelMode === 'WALKING' ? found(TOKYO, NUMAZU) : NONE);
+  await show([{ origin: TOKYO, destination: NUMAZU }]);
+  assert.deepEqual(timeBetween(TOKYO, NUMAZU), { mode: 'WALK', min: 1 });
+  answer = ({ travelMode }) => (travelMode === 'TRANSIT' ? found(A, B) : NONE);
+  await show([{ origin: A, destination: B }]);
+  assert.deepEqual(timeBetween(A, B), { mode: 'TRANSIT', min: 1 });
+  answer = () => NONE;
+  await show([{ origin: B, destination: C }]);
+  answer = () => { throw new Error('fail'); };
+  await show([{ origin: C, destination: A }]);
+  assert.deepEqual([timeBetween(B, C), timeBetween(C, A)], [null, null]);
+  assert.equal(calls.length, 5, '시간을 보이려고 더 묻지 않는다');
 });
