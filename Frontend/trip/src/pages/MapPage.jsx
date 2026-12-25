@@ -12,7 +12,7 @@ import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternat
 import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
 import { hasOptional, setOptional } from '../lib/needs';
-import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
+import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, moveDay, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
 import { buildPlans, fillTimes, forgetSpare, insertStop, keepRemoved } from '../lib/planBuilder';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
@@ -332,22 +332,8 @@ const MapPage = ({
     // ✅ 1. Day(일차) 자체를 드래그해서 순서 변경 (type === 'DAY')
     if (type === 'DAY') {
       // 미지정 목록은 날짜 순서를 바꿀 때도 항상 맨 위에 남는다.
-      const dayKeys = DAY_KEYS;
-
-      // (2) 현재 각 Day에 들어있는 "내용물(배열)"을 추출
-      const dayValues = dayKeys.map(key => itineraryByDay[key]);
-
-      // (3) 내용물 배열 순서 변경 (Day 1의 내용을 Day 2 자리로 등등)
-      const [movedContent] = dayValues.splice(source.index, 1);
-      dayValues.splice(destination.index, 0, movedContent);
-
-      // (4) 변경된 순서대로 다시 객체 생성 (키는 day1, day2... 고정)
-      const newItinerary = { ...itineraryByDay };
-      dayKeys.forEach((key, index) => {
-        newItinerary[key] = dayValues[index];
-      });
-
-      commitMove(newItinerary);
+      const next = moveDay({ itinerary: itineraryByDay, dayInfo }, DAY_KEYS, source.index, destination.index);
+      if (commitMove(next.itinerary)) setDayInfo(next.dayInfo);
       return;
     }
 

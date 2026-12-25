@@ -1,6 +1,6 @@
 // 하루에 여러 안(A, B, C). 고른 안의 장소는 일정(itinerary)에, 나머지는 dayInfo[day].otherPlans에 둔다.
 // 바꾸는 함수는 { itinerary, dayInfo, locks }를 받아 같은 모양을 돌려준다. 원본은 바꾸지 않고, 바꿀 것이 없으면 그대로 돌려준다.
-import { emptyDayInfo } from './dayInfo.js';
+import { dropStaleTravel, emptyDayInfo } from './dayInfo.js';
 import { distinctIds, findPlace } from './itinerary.js';
 
 const PLANS = ['A', 'B', 'C'];
@@ -79,6 +79,24 @@ export function removePlan(state, day, plan) {
   const others = info.otherPlans.filter((other) => other !== target);
   if (plan === info.plan) return choose(state, day, target, others);
   return { ...state, dayInfo: { ...state.dayInfo, [day]: { ...info, otherPlans: others } } };
+}
+
+/** days의 from번째 날을 to번째로 옮긴다. 모든 안과 남겨 둔 장소는 장소와 함께 가고, 시각과 숙소는 날짜에 남는다. */
+export function moveDay(state, days, from, to) {
+  const order = [...days];
+  order.splice(to, 0, ...order.splice(from, 1));
+  const itinerary = { ...state.itinerary };
+  const dayInfo = { ...state.dayInfo };
+  order.forEach((source, i) => {
+    const day = days[i];
+    if (source === day) return;
+    itinerary[day] = state.itinerary[source];
+    const { plan, otherPlans, spare } = infoOf(state.dayInfo, source);
+    dayInfo[day] = { ...infoOf(state.dayInfo, day), plan, spare, otherPlans: otherPlans.map((other) => ({
+      ...other, places: dropStaleTravel({ [source]: other.places }, { [day]: other.places })[day],
+    })) };
+  });
+  return { ...state, itinerary, dayInfo };
 }
 
 /** 그날의 장소 중 다른 날에도 있는 것의 이름. */

@@ -304,3 +304,34 @@ test('저장한 일정과 공유 화면에서도 안을 바꿔 보고, 저장 �
     assert.deepEqual([ui.log.put, ui.log.post, ui.log.alerts], [[], [], []]);
   }
 });
+
+test('날짜 순서를 바꾸면 그날의 모든 안과 남겨 둔 장소가 함께 가고, 시각과 숙소는 날짜에 남는다', async () => {
+  const { addPlan, moveDay } = await load();
+  const [first, last] = [{ ...a, travel: { mode: 'BUS', min: 5, source: 'manual' } }, { ...b, travel: { mode: 'WALK', min: 9, source: 'manual' }, returnTravel: { mode: 'BUS', min: 7, source: 'manual' } }];
+  const two = addPlan(start({ day0: [], day1: [first, last], day2: [c], day3: [] }), 'day1');
+  const dayInfo = { day1: { ...two.dayInfo.day1, startTime: '09:30', endTime: '20:00', lodging: d, spare: [d] }, day2: { startTime: '11:00' } };
+  const state = { itinerary: { ...two.itinerary, day1: [last] }, dayInfo };
+  const copy = JSON.stringify(state);
+  const moved = moveDay(state, ['day1', 'day2', 'day3'], 0, 2);
+  assert.deepEqual(Object.entries(moved.itinerary).map(([day, places]) => [day, names(places)]), [['day0', []], ['day1', [3]], ['day2', []], ['day3', [2]]]);
+  assert.deepEqual([moved.dayInfo.day3.plan, moved.dayInfo.day3.otherPlans.map(({ plan, places }) => [plan, names(places)]), names(moved.dayInfo.day3.spare)], ['B', [['A', [1, 2]]], [4]]);
+  assert.deepEqual([moved.dayInfo.day1.plan, moved.dayInfo.day1.otherPlans, moved.dayInfo.day1.spare], ['A', [], []]);
+  assert.deepEqual([moved.dayInfo.day1.startTime, moved.dayInfo.day1.endTime, moved.dayInfo.day1.lodging, moved.dayInfo.day2.startTime, moved.dayInfo.day3.startTime], ['09:30', '20:00', d, '11:00', null]);
+  const [from, to] = moved.dayInfo.day3.otherPlans[0].places;
+  assert.deepEqual([from.travel, to.travel?.min, to.returnTravel], [null, 9, null], '다른 날 숙소와 이어진 이동만 버린다');
+  assert.equal(JSON.stringify(state), copy, '원본은 바꾸지 않는다');
+});
+
+test('날짜 묶음을 끌면 다른 안도 옮겨져 저장되고, 옮긴 날에서 안을 바꿀 수 있다', async (t) => {
+  const ui = await open(t, { route: saved([[1, 2], [3]]) });
+  await press(ui, '안 추가');
+  await removeCard(ui, 0);
+  assert.deepEqual(cards(ui), [2, 3]);
+  ui.find('drag-context')[0].props.onDragEnd({ type: 'DAY', source: { droppableId: 'all-days', index: 0 }, destination: { droppableId: 'all-days', index: 1 } });
+  ui.refresh();
+  await ui.settle();
+  assert.deepEqual(cards(ui), [3, 2]);
+  assert.deepEqual(tabs(ui), [['2A', false], ['2B', true]]);
+  await press(ui, '2A');
+  assert.deepEqual(cards(ui), [3, 1, 2]);
+});
