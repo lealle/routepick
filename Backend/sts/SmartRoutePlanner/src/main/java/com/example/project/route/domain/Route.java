@@ -91,4 +91,8 @@ public class Route {
 
     @OneToMany(mappedBy = "route", cascade = CascadeType.ALL)
     private List<RoutePlace> routePlaces = new ArrayList<>();
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "route", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<RouteDay> routeDays = new ArrayList<>();
 }
