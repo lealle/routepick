@@ -41,7 +41,6 @@
   font-size: 16px;
 }
 .rp-time-form input { width: 76px; }
-.rp-time-form p { flex: 1 1 100%; color: #142138; }
 .rp-time-form iframe { flex: 1 1 100%; width: 100%; height: 340px; border: 0; }
 
 .rp-day-total { padding: 8px 0 4px; }

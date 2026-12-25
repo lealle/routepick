@@ -56,7 +56,7 @@ test('걸어서 20분 안이면 도보, 넘으면 전철이 기본이고 긴 도
   assert.deepEqual(leg(1, { mode: 'BUS', min: null, source: null }, walk(12)), ['BUS', null, null]);
   assert.deepEqual(leg(9, null, { mode: 'TRANSIT', min: 34 }), ['TRANSIT', 34, 'auto'], '한국에서 받은 대중교통 시간');
   assert.deepEqual(leg(1, manual('WALK', 0), walk(12)), ['WALK', 0, 'manual'], '직접 적은 값이 먼저다');
-  assert.deepEqual(leg(9, { mode: 'TRANSIT', min: 59, source: 'transitous' }), ['TRANSIT', 59, 'transitous']);
+  assert.deepEqual(leg(9, { mode: 'TRANSIT', min: 59, source: 'transitous' }), ['TRANSIT', 59, 'auto']);
   assert.deepEqual(leg(0), ['WALK', 0, 'auto'], '같은 자리면 이동이 없다');
   assert.equal(dayTime({ places: [at('a', 0), { id: 'x', lat: null, lng: null }] }).missing, 1, '위치를 몰라도 멈추지 않는다');
 });

@@ -44,18 +44,12 @@ export function clockText(min) {
   return `${min >= DAY ? '다음 날 ' : ''}${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
 }
 
-/** 여행 day일차(1부터)의 clock분을 서버에 보내는 현지 시각 '2026-12-28T09:30'으로 바꾼다. clock이 null이면 09:00, 시작일을 모르면 null. */
-export function departAt(startDate, day, clock) {
-  const [, year, month, date] = /^(\d{4})-(\d{2})-(\d{2})/.exec(startDate ?? '') ?? [];
-  return year ? new Date(Date.UTC(year, month - 1, Number(date) + day - 1, 0, clock ?? 540)).toISOString().slice(0, 16) : null;
-}
-
 function legOf(from, to, travel, timeBetween) {
   const located = hasPosition(from) && hasPosition(to);
   const meters = located ? calcDistance(from.lat, from.lng, to.lat, to.lng) : Infinity;
   const found = located ? (meters === 0 ? { mode: 'WALK', min: 0 } : timeBetween(from, to)) : null;
   if (travel && Number.isFinite(travel.min)) {
-    return { from, to, mode: travel.mode, min: travel.min, source: travel.source };
+    return { from, to, mode: travel.mode, min: travel.min, source: travel.source === 'manual' ? 'manual' : 'auto' };
   }
   const isWalk = found?.mode === 'WALK' ? found.min <= WALK_LIMIT_MIN : meters <= WALK_LIMIT_M;
   const mode = travel?.mode ?? (found && found.mode !== 'WALK' ? found.mode : isWalk ? 'WALK' : 'TRANSIT');
@@ -69,9 +63,7 @@ function legOf(from, to, travel, timeBetween) {
  *
  * stops: [{ place, leg, stayMin, isUsual, arrive, leave, rest }]. leg는 앞에서 오는 이동이고 그날 처음이면 null,
  *        rest는 그곳에 머무는 시간부터 하루가 끝날 때까지 { min, missing }이다.
- * leg, back: { from, to, mode, min, source, depart }. back은 숙소로 돌아가는 이동이다.
- *        source는 'manual', 'transitous', Google에서 받아 저장하지 않는 'auto', 모르면 null(min도 null)이다.
- *        depart는 떠나는 시각이고, 모르면 그날 시작 시각이다. 둘 다 없으면 null.
+ * leg, back: { from, to, mode, min, source }. source는 'manual', 'auto', 모르면 null(min도 null). back은 숙소로 돌아가는 이동이다.
  * missing: 시간을 모르는 구간 수. travelMin, stayMin, totalMin, leftMin에는 이 구간이 빠져 있다.
  * arrive, leave, finish: 그날 0시부터 센 분. 시작 시각이 없거나 앞에 모르는 구간이 있으면 null.
  * leftMin: 돌아갈 시각까지 남는 시간. 음수면 초과한 시간이고, 두 시각이 모두 있어야 한다.
@@ -89,12 +81,10 @@ export function dayTime({ places, start = null, end = null, startTime = null, en
   const stops = places.map((place, i) => {
     const isUsual = !Number.isFinite(place.stayMin);
     const stayMin = isUsual ? usualStay(place) : place.stayMin;
-    if (legs[i]) legs[i].depart = clock ?? begin;
     const arrive = after(clock, legs[i]);
     clock = arrive === null ? null : arrive + stayMin;
     return { place, leg: legs[i], stayMin, isUsual, arrive, leave: clock };
   });
-  if (back) back.depart = clock ?? begin;
   const finish = places.length ? after(clock, back) : null;
 
   let rest = { min: back?.min ?? 0, missing: back?.min === null ? 1 : 0 };

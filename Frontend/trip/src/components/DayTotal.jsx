@@ -7,7 +7,6 @@ import './DayTime.css';
  */
 const DayTotal = ({ time, day, startTime, endTime, onChange, busy }) => {
   if (!time.stops.length) return null;
-  const isTransitous = [time.back, ...time.stops.map(({ leg }) => leg)].some((leg) => leg?.source === 'transitous');
   const { travelMin, stayMin, totalMin, missing, leftMin, finish } = time;
   const field = (key, label, value) => (
     <label>{label}<input type="time" aria-label={`${day}일차 ${label}`} value={value ?? ''} disabled={busy}
@@ -26,10 +25,6 @@ const DayTotal = ({ time, day, startTime, endTime, onChange, busy }) => {
           {finish !== null && `${clockText(finish)}에 끝남`}{finish !== null && leftMin !== null && ' · '}
           {leftMin !== null && <strong className={leftMin < 0 ? 'rp-over' : undefined}>{durationText(Math.abs(leftMin))} {leftMin < 0 ? '초과' : '남음'}</strong>}
         </p>
-      )}
-      {isTransitous && (
-        <p>전철 시간 <a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer">Transitous</a>, <a
-          href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap 기여자</a></p>
       )}
     </div>
   );
