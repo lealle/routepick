@@ -558,6 +558,8 @@ test('전체 순서에서 장소를 누르면 그 장소의 날짜와 자리에 
   ui.refresh();
   assert.deepEqual(ui.log.alerts, []);
   assert.deepEqual(planOf(ui), [[1, 2], [3], [], [4, 8, 5], [6]]);
+  const locked = ui.find('rp-pin').map(({ props }) => props['aria-pressed']);
+  assert.deepEqual(locked, [false, false, false, false, true, false, false], '넣은 음식점은 고른 날짜에 남는다');
 });
 
 test('lock date during optimization', async (t) => {
