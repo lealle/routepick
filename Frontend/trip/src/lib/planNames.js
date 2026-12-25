@@ -25,12 +25,12 @@ export function planNames(state, day) {
 
   const nameOf = (plan) => {
     const { places, keys } = plan;
-    if (!places.length) return '빈 안';
+    if (!places.length) return '빈 플랜';
     if (filled.length === 1) return placeName(places.toSorted(byWeight)[0]);
     if (filled.every(hasAll)) { // 장소가 모두 같다
       const starts = filled.map((other) => placeKey(other.places[0]));
       if (new Set(starts).size > 1) return `${placeName(places[0])}부터`;
-      return plan === filled[0] ? '처음 안' : '복사한 안';
+      return plan === filled[0] ? '처음 플랜' : '복사한 플랜';
     }
     if (hasAll(plan)) return '모두 들르기';
     const rivals = filled.filter((other) => !hasAll(other) && !isSame(other, plan));

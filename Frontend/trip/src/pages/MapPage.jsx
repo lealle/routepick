@@ -628,7 +628,7 @@ const MapPage = ({
     setLastSwap(null);
     setShowFoodPanel(false);
     setFoodInsertTarget(null);
-    notify(plans > 1 ? `${day.slice(3)}일차 안 ${plans}개를 짰어요. 안을 눌러 비교해보세요.` : `${day.slice(3)}일차는 가능한 안이 하나라 순서만 다시 정했어요.`, 'success');
+    notify(plans > 1 ? `${day.slice(3)}일차 플랜 ${plans}개를 짰어요. 플랜을 눌러 비교해보세요.` : `${day.slice(3)}일차는 가능한 플랜이 하나라 순서만 다시 정했어요.`, 'success');
   };
   const addMissed = (day, place) => {
     if (!canEdit()) return;
@@ -653,7 +653,7 @@ const MapPage = ({
     const places = itineraryByDay[day] ?? [];
     const kept = places.some((place) => place.optional) ? ' 선택 장소는 ‘들를 수 있는 곳’ 목록에 남아요.' : '';
     const name = planNames(plansState, day)[plan];
-    if (!window.confirm(`이 안을 지울까요? ${day.slice(3)}일차 ‘${name}’에 담은 장소 ${places.length}곳도 함께 지워져요.${kept}`)) return;
+    if (!window.confirm(`이 플랜을 지울까요? ${day.slice(3)}일차 ‘${name}’에 담은 장소 ${places.length}곳도 함께 지워져요.${kept}`)) return;
     changePlan((state, key, letter) => keepRemoved(state, removePlan(state, key, letter), key), day, plan);
   };
   const [editingTrip, setEditingTrip] = useState(false);
@@ -697,7 +697,7 @@ const MapPage = ({
   const getNote = () => {
     // 고친 뒤 바로 저장하다 거절된 때도 이유와 다음 선택지를 먼저 보여 준다.
     if (editConflict) return "이 일정을 다른 곳에서 먼저 고쳤습니다. 덮어쓰면 그 내용은 사라집니다.";
-    if (totalItineraryCount === 0) return "이 안에는 장소가 없습니다. 장소를 담거나 다른 안을 골라주세요.";
+    if (totalItineraryCount === 0) return "이 플랜에는 장소가 없습니다. 장소를 담거나 다른 플랜을 골라주세요.";
     if (pending) return demo
       ? "날짜로 끌어 놓거나 예제로 나눠 보세요. 실제 경로 계산이 아닙니다."
       : "날짜로 끌어 놓거나 코스 최적화로 전체를 배치하세요.";
@@ -716,7 +716,7 @@ const MapPage = ({
         : `${dayCount}일 코스로 최적화한 결과입니다. 확인한 뒤 저장해주세요.`,
       manual: isOptimized ? "직접 정한 순서입니다. 지도에 이동 경로를 표시했습니다." : "직접 정한 순서입니다. 이동 경로는 계산하지 않았습니다.",
       saved: "저장된 일정입니다. 지금 순서로 수정할 수 있습니다.",
-      built: `시간에 맞춰 만든 안입니다. 모르는 이동 시간은 거리로 어림했습니다.${demo ? '' : ' 경로 보기를 누르면 받은 시간으로 다시 계산합니다.'}`,
+      built: `시간에 맞춰 만든 플랜입니다. 모르는 이동 시간은 거리로 어림했습니다.${demo ? '' : ' 경로 보기를 누르면 받은 시간으로 다시 계산합니다.'}`,
       ai: "AI가 만든 일정입니다. 확인한 뒤 저장해주세요.",
     }[review.source];
   };
@@ -857,7 +857,7 @@ const MapPage = ({
                   <div className="rp-review-row">
                     <span className="rp-review-label" aria-hidden="true">{{
                       optimized: demo ? '예제 일정' : '최적화 완료', manual: '현재 순서 유지',
-                      saved: '저장된 일정', ai: 'AI 추천 일정', built: '자동으로 짠 안'
+                      saved: '저장된 일정', ai: 'AI 추천 일정', built: '자동으로 짠 플랜'
                     }[review.source]}</span>
                     {before && (
                       <button type="button" className="rp-compare-link" aria-haspopup="dialog" disabled={isBusy}

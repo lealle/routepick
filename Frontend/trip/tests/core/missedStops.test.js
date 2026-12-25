@@ -140,7 +140,7 @@ test('안에서 뺀 선택 장소는 목록에 남고, 목록에서 지우면 �
 test('안을 지워도 그 안에만 있던 선택 장소는 남는다', async (t) => {
   const ui = await openEditor(t);
   await ui.press(ui.find('day-plan')[1]);
-  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '이 안 지우기')[0]);
+  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '이 플랜 지우기')[0]);
   assert.match(ui.asked[0], /선택 장소는/);
   assert.deepEqual(cards(ui), [1, 2]);
   assert.deepEqual(rows(ui).map((text) => text.match(/장소 \d/)[0]).sort(), ['장소 3', '장소 4']);

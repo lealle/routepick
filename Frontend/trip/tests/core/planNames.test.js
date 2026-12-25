@@ -32,11 +32,11 @@ test('한 곳이 빠진 안은 그곳을 빼고라고 부르고, 여러 곳이�
 
 test('장소가 같으면 처음 가는 곳으로, 그것도 같으면 복사한 안으로 부른다', () => {
   assert.deepEqual(named([at('식당'), at('수족관')], [at('수족관'), at('식당')]), ['식당부터', '수족관부터']);
-  assert.deepEqual(named([at('식당'), at('수족관')], [at('식당'), at('수족관')]), ['처음 안', '복사한 안']);
+  assert.deepEqual(named([at('식당'), at('수족관')], [at('식당'), at('수족관')]), ['처음 플랜', '복사한 플랜']);
 });
 
 test('빈 안과 이름 없는 장소가 있어도 이름이 겹치지 않는다', () => {
-  assert.deepEqual(named([at('식당')], [], []), ['식당', '빈 안', '빈 안 2']);
+  assert.deepEqual(named([at('식당')], [], []), ['식당', '빈 플랜', '빈 플랜 2']);
   assert.deepEqual(named([at('')], [at(' ')]).length, 2);
   const [one, two] = named([{ ...at('x'), name: '' }], [{ ...at('y'), name: undefined }]);
   assert.deepEqual([one, two], ['이름 없는 장소', '이름 없는 장소 2']);
@@ -46,5 +46,5 @@ test('어느 안을 보고 있든 이름은 같다', () => {
   const [a, b] = [[at('식당'), at('수족관')], [at('식당'), at('시장')]];
   const seeing = (plan, places, other) => planNames({ itinerary: { day1: places }, dayInfo: { day1: { plan, otherPlans: [other] } } }, 'day1');
   assert.deepEqual(seeing('A', a, { plan: 'B', places: b }), seeing('B', b, { plan: 'A', places: a }));
-  assert.deepEqual(planNames({ itinerary: {}, dayInfo: {} }, 'day1'), { A: '빈 안' });
+  assert.deepEqual(planNames({ itinerary: {}, dayInfo: {} }, 'day1'), { A: '빈 플랜' });
 });

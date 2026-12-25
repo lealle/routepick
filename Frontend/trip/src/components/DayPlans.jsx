@@ -34,7 +34,7 @@ const DayPlans = ({ day, state, count, busy, onSwitch, onAdd, onBuild, onRemove 
   return (
     <div className="day-plans">
       {several && (
-        <div role="group" aria-label={`${number}일차에 고를 수 있는 안`}>
+        <div role="group" aria-label={`${number}일차에 고를 수 있는 플랜`}>
           {rows.map(({ plan, places, time }) => (
             <button key={plan} type="button" className="day-plan" aria-pressed={plan === chosen} disabled={busy}
               onClick={() => { if (plan !== chosen) onSwitch(day, plan); }}>
@@ -51,13 +51,13 @@ const DayPlans = ({ day, state, count, busy, onSwitch, onAdd, onBuild, onRemove 
       {onAdd && (
         <div className="day-plan-edits">
           {onBuild && (
-            <button type="button" className="day-plan-edit" title="필수와 선택 장소로 시간에 맞는 안을 짭니다" disabled={busy} onClick={() => onBuild(day)}>자동으로 짜기</button>
+            <button type="button" className="day-plan-edit" title="필수와 선택 장소로 시간에 맞는 플랜을 짭니다" disabled={busy} onClick={() => onBuild(day)}>자동으로 플랜 짜기</button>
           )}
           {canAddPlan(state.dayInfo, day) && (
-            <button type="button" className="day-plan-edit" title="지금 안을 복사해 새 안을 만듭니다" disabled={busy} onClick={() => onAdd(day)}>안 추가</button>
+            <button type="button" className="day-plan-edit" title="지금 플랜을 복사해 새 플랜을 만듭니다" disabled={busy} onClick={() => onAdd(day)}>플랜 추가</button>
           )}
           {several && onRemove && (
-            <button type="button" className="day-plan-edit" data-quiet disabled={busy} onClick={() => onRemove(day, chosen)}>이 안 지우기</button>
+            <button type="button" className="day-plan-edit" data-quiet disabled={busy} onClick={() => onRemove(day, chosen)}>이 플랜 지우기</button>
           )}
         </div>
       )}
