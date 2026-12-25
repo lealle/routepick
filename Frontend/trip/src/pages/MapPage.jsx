@@ -849,6 +849,7 @@ const MapPage = ({
                       onRemoveLodging={(night) => setLodging(night, null)}
                       onChangeTime={changeTime}
                       onChangeDayTime={changeDayTime}
+                      startDate={firstDate}
                       inEditor
                     />
                   )}

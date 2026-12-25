@@ -6,7 +6,7 @@ import LodgingStop from "./LodgingStop";
 import LegTime from "./LegTime";
 import StayTime from "./StayTime";
 import DayTotal from "./DayTotal";
-import { dayTime } from "../lib/dayTime";
+import { dayTime, departAt } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
@@ -29,6 +29,7 @@ const ItineraryListOptimized = ({
   onRemoveLodging,
   onChangeTime, // (dayKey, index, { travel | returnTravel | stayMin }). 없으면 시간을 읽기만 한다
   onChangeDayTime, // (dayKey, { startTime | endTime })
+  startDate, // 여행 시작일. 전철 시간을 조회할 때 쓴다
   inEditor = false,
 }) => {
   useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 다시 그린다
@@ -85,6 +86,7 @@ const ItineraryListOptimized = ({
                 >
                   {time?.stops[index].leg && (
                     <LegTime key={time.stops[index].leg.from.id} leg={time.stops[index].leg} busy={busy}
+                      departAt={departAt(startDate, Number(dayKey.slice(3)), time.stops[index].leg.depart)}
                       onChange={onChangeTime && (travel => onChangeTime(dayKey, index, { travel }))} />
                   )}
                   <SearchResultItem
@@ -211,6 +213,7 @@ const ItineraryListOptimized = ({
                       {renderPlaces(dayKey, dayPlaces, time)}
                       {time.back && (
                         <LegTime key={`${time.back.from.id}-${end.id}`} leg={time.back} busy={busy}
+                          departAt={departAt(startDate, night, time.back.depart)}
                           onChange={onChangeTime && (returnTravel => onChangeTime(dayKey, dayPlaces.length - 1, { returnTravel }))} />
                       )}
                       <LodgingStop place={end} label="돌아갈 숙소" busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
