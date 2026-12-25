@@ -54,10 +54,11 @@ const MapClickHandler = ({ onPlaceSelect }) => {
         if (userInput === null) return;
 
         // 🔥 3. 입력값이 없으면 기본값 사용, 있으면 입력값 사용
-        const placeName = userInput.trim() === "" ? "사용자 지정 위치" : userInput;
+        const placeName = userInput.trim() === "" ? "사용자 지정 위치" : userInput.slice(0, 100); // 서버가 받는 최대 길이
 
         const customPlace = {
           id: `custom-${Date.now()}`,
+          isCustom: true,
           name: placeName,
           lat: lat,
           lng: lng,

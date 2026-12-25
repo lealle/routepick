@@ -46,3 +46,18 @@ test('화면을 떠난 뒤 온 응답은 버린다', async () => {
   assert.deepEqual(added, []);
   assert.equal(listeners.size, 0);
 });
+
+test('빈 곳을 찍으면 저장할 수 있는 길이의 이름으로 직접 찍은 장소를 담는다', async () => {
+  const listeners = [];
+  const map = { addListener: (_, run) => { listeners.push(run); return { remove() {} }; } };
+  const added = [];
+  await openScreen('components/MapClickHandler.jsx', {
+    props: { onPlaceSelect: (place) => added.push(place) },
+    window: { prompt: () => '가'.repeat(120) },
+    modules: { 'react-google-maps': { useMap: () => map, useMapsLibrary: () => ({}) }, mapsPlaces: {} },
+  });
+  listeners[0]({ stop() {}, latLng: { lat: () => 35, lng: () => 138 } });
+  assert.equal(added[0].isCustom, true);
+  assert.match(added[0].id, /^custom-/);
+  assert.equal(added[0].name, '가'.repeat(100));
+});

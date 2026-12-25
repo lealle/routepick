@@ -5,7 +5,8 @@ import { useAuth } from '../Login/AuthContext';
 import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
-import { daySpan, fitDays, googlePlaceIdOf } from '../../lib/itinerary';
+import { fromResponse, placeIdsOf, toPayload, unsavablePlaces } from '../../lib/dayInfo';
+import { daySpan, fitDays, fromDays } from '../../lib/itinerary';
 import { createFailure, detailFailure, isEditConflict, isSaveKeyReused, listFailure, LOGIN_REQUIRED, updateFailure } from '../../lib/routeError';
 import { loadPlaceDetails, PlaceDetailsError } from '../../lib/placeDetails';
 import { newSaveKey } from '../../lib/saveKey';
@@ -90,6 +91,7 @@ const useRouteLogic = () => {
   // schedule[1] -> 2일차 장소 목록 배열
   // 초기값: [ [] ] (1일차만 있고 장소는 없는 상태)
   const [savedSchedule, setSchedule] = useState([ [] ]);
+  const [savedDayInfo, setSavedDayInfo] = useState({}); // 조회한 날짜별 시각, 숙소, 다른 안(lib/dayInfo.js)
   
   // 목록 조회 시 받아온 리스트 데이터 저장소
   const [myRoutes, setMyRoutes] = useState([]);
@@ -139,14 +141,16 @@ const useRouteLogic = () => {
   // -------------------------------------------------------------------
   // 백엔드 API(DTO) 스펙에 맞춰 데이터를 가공하는 함수입니다.
   // 프론트엔드의 googlePlace 객체는 너무 방대하므로, DB 저장에 필요한 핵심만 추립니다.
-const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
+const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDayInfo) => {
     const finalTitle = paramTitle || title;
     const finalStart = paramStart || startDate;
     const finalEnd = paramEnd || endDate;
     const finalSchedule = paramSchedule || schedules;
+    const finalDayInfo = paramDayInfo || savedDayInfo;
 
-    // Google 장소 ID가 없으면 서버가 장소를 찾지 못하므로 다른 번호를 대신 보내지 않는다.
-    const unknown = finalSchedule.flat().filter((place) => !googlePlaceIdOf(place));
+    // Google 장소 ID도 직접 찍은 위치도 없으면 서버가 장소를 찾지 못하므로 다른 번호를 대신 보내지 않는다.
+    const itinerary = fromDays(finalSchedule);
+    const unknown = unsavablePlaces(itinerary, finalDayInfo);
     if (unknown.length > 0) {
       const names = unknown.map((place) => place.name || place.placeName || "이름 없는 장소").join(", ");
       notify(`Google 장소 정보가 없어 저장할 수 없습니다: ${names}`, 'error');
@@ -158,27 +162,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
       title: finalTitle,
       startDate: finalStart,
       endDate: finalEnd,
-      places: finalSchedule.map((dayList) =>
-        dayList.map((place, index) => {
-          return {
-            placeId: googlePlaceIdOf(place),
-            
-            placeName: place.name || place.placeName, // name이 없으면 placeName 확인
-            
-            // 주소도 formatted_address, vicinity, address 등 다양할 수 있음
-            formattedAddress: place.formatted_address || place.vicinity || place.address || "주소 정보 없음", 
-            
-            // 좌표 처리
-            lat: typeof place.lat === 'function' ? place.lat() : 
-                 (place.geometry?.location?.lat ? place.geometry.location.lat() : place.lat),
-            lng: typeof place.lng === 'function' ? place.lng() : 
-                 (place.geometry?.location?.lng ? place.geometry.location.lng() : place.lng),
-            
-            reviews: place.rating || 0,
-            orderIndex: index
-          };
-        })
-      )
+      ...toPayload(itinerary, finalDayInfo, finalSchedule.length)
     };
   };
   // 데이터 받고 저장할 준비하는 객체
@@ -219,7 +203,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         customData.title,
         customData.startDate,
         customData.endDate,
-        customData.schedule
+        customData.schedule,
+        customData.dayInfo
       );
     } else {
       // 없다면 useRouteLogic 내부 state 사용 (기존 방식)
@@ -263,7 +248,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         customData.title,
         customData.startDate,
         customData.endDate,
-        customData.schedule
+        customData.schedule,
+        customData.dayInfo
       );
     } else {
       // 현재 hook의 state(title, schedule 등)를 사용하는 경우
@@ -310,7 +296,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         }
 
         // 서버에는 장소 ID만 있다. 이름과 위치는 열 때마다 Google에서 새로 받는다.
-        const details = await loadPlaceDetails(data.places.flat().map((dto) => dto.googlePlaceId),
+        const details = await loadPlaceDetails(placeIdsOf(data),
           import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
         if (latestDetailRequest.current !== request) return false; // 장소 정보를 받는 사이 다른 일정을 열었다
         const count = (status) => [...details.values()].filter((place) => place.status === status).length;
@@ -325,27 +311,9 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
         setEndDate(data.endDate);
 
         // ★ [복원 로직] 백엔드 DTO -> 프론트엔드 객체 변환
-        const restoredSchedule = data.places.map(dayList => 
-          dayList.map((dto) => {
-            const { name, address, lat, lng, rating, reviews, types } = details.get(dto.googlePlaceId);
-            return {
-              place_id: dto.googlePlaceId,       // Google ID
-              id: dto.id,                        // DB ID
-              name,
-              formatted_address: address,
-              lat,
-              lng,
-              rating,
-              user_ratings_total: reviews,
-              reviews, // 장소 목록은 이 이름으로 리뷰 수를 읽는다
-              types,
-              // 사진도 DB에 저장하지 않는다. PlacePhoto가 place_id로 새로 받는다.
-              orderIndex: dto.orderIndex
-            };
-          })
-        );
-        
-        setSchedule(restoredSchedule);
+        const restored = fromResponse(data, details);
+        setSchedule(restored.schedule);
+        setSavedDayInfo(restored.dayInfo);
         setLoadedRouteId(routeId);
         return true;
       })
@@ -439,6 +407,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule) => {
     title, setTitle,
     startDate, setStartDate,
     endDate, setEndDate,
+    savedDayInfo,    // 조회한 날짜별 값
     schedules,       // 현재 작성/조회 중인 일정 (2차원 배열)
     myRoutes,       // 내 여행 목록 리스트
     listLoad,       // 목록 조회 상태와 실패 안내

@@ -7,6 +7,7 @@ import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
+import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
@@ -152,6 +153,8 @@ const MapPage = ({
   recommendedRestaurants,
   itineraryByDay,
   setItineraryByDay,
+  dayInfo, // 날짜별 시각, 숙소, 다른 안. 모양은 lib/dayInfo.js에 있다
+  setDayInfo,
   handleManualSearch,
   addToItinerary,
   handleMapClick,
@@ -377,7 +380,7 @@ const MapPage = ({
   }, [location, setActiveTab, setSearchResults]);
   
   // 12/16 저장 로직
-  const { schedules, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, editConflict, title,
+  const { schedules, savedDayInfo, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, editConflict, title,
     startDate, endDate } = useRouteLogic();
   const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
 
@@ -437,13 +440,13 @@ const MapPage = ({
   useEffect(() => {
     currentRoute?.places.flat().forEach((place) => storedPlaces.current.add(place.googlePlaceId));
   }, [currentRoute]);
-  // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소, 고친 제목과 날짜. 핀과 보기 방식은 저장하지 않으므로 뺀다.
-  const contentOf = (itinerary, info) => JSON.stringify([info, ...[itinerary.day0 ?? [], ...toDays(itinerary, dayCount)]
-    .map((places) => places.map((place) => googlePlaceIdOf(place) ?? place.id))]);
+  // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소, 날짜별 값, 고친 제목과 날짜. 핀과 보기 방식은 저장하지 않으므로 뺀다.
+  const contentOf = (itinerary, days, info) => JSON.stringify([info, (itinerary.day0 ?? []).map((place) => googlePlaceIdOf(place) ?? place.id),
+    savedValues(itinerary, days, dayCount)]);
   const [savedContent, setSavedContent] = useState(null); // 이 화면에서 마지막으로 저장한 내용
   const submitRoute = async (send) => {
     if (saving.current || pending) return;
-    const demoPlaces = mergedBeforeOptimize.filter(isDemoPlace);
+    const demoPlaces = mergedBeforeOptimize.concat(dayInfoPlaces(dayInfo)).filter(isDemoPlace);
     if (demoPlaces.length > 0 && !demo) {
       notify("예제 장소는 실제 일정으로 저장할 수 없습니다. 예제 장소를 빼고 다시 시도해주세요.", 'warning');
       return;
@@ -459,7 +462,7 @@ const MapPage = ({
         return;
       }
       // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
-      if (await send()) setSavedContent(contentOf(itineraryByDay, trip));
+      if (await send()) setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
       else storedPlaces.current.clear();
     } finally {
       saving.current = false;
@@ -482,7 +485,8 @@ const MapPage = ({
       title: newTitle,
       startDate: schedule.startDate,
       endDate: schedule.endDate,
-      schedule: toDays(itineraryByDay, dayCount)
+      schedule: toDays(itineraryByDay, dayCount),
+      dayInfo
     }, asNew));
   };
   // 1. 페이지 들어오면 기존 데이터 불러와서 채워넣기
@@ -497,7 +501,7 @@ const MapPage = ({
   const onUpdateClick = (overwrite = false) => {
     if (!canEdit()) return;
     submitRoute(() => handleUpdateRoute(routeId, {
-      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount) }, overwrite));
+      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount), dayInfo }, overwrite));
   };
 
   // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
@@ -505,13 +509,14 @@ const MapPage = ({
     if (!currentRoute) return;
     const saved = fromDays(schedules);
     setItineraryByDay(saved);
+    setDayInfo(savedDayInfo);
     setReview({ source: 'saved', itinerary: saved });
-  }, [currentRoute, schedules, setItineraryByDay, setReview]);
+  }, [currentRoute, schedules, savedDayInfo, setItineraryByDay, setDayInfo, setReview]);
 
   // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다.
   const isReady = !routeId || (loadedRouteId === routeId && review !== null);
   const unsaved = isReady
-    && contentOf(itineraryByDay, trip) !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, null));
+    && contentOf(itineraryByDay, dayInfo, trip) !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, savedDayInfo, null));
   useEffect(() => (unsaved ? warnBeforeLeave(window) : undefined), [unsaved]);
   // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
   const reviewing = isReady && !pending && totalItineraryCount > 0 && review?.itinerary === itineraryByDay;
