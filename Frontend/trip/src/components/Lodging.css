@@ -2,17 +2,16 @@
 .rp-lodging {
   display: flex;
   align-items: center;
-  gap: 12px;
   min-height: 44px;
   padding: 4px 0;
   color: #142138;
   font-size: 15px;
   line-height: 1.4;
 }
-.rp-lodging svg { flex: none; }
+.rp-lodging svg { position: relative; flex: none; margin-right: 11px; }
 .rp-lodging path { fill: #2b3d52; }
 .rp-lodging-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-.rp-lodging-text small { display: block; color: #566579; font-size: 12px; font-weight: 500; }
+.rp-lodging-text small { display: block; color: #566579; font-size: 13px; font-weight: 500; }
 
 /* 목록 안의 단추는 MapPage.css가 24px로 묶으므로 여기서 다시 정한다. */
 .itinerary-scroll .rp-lodging .rp-lodging-remove {

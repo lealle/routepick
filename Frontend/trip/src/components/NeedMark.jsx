@@ -1,22 +1,21 @@
-import { NEED_NAMES, NEED_SHAPES } from '../lib/needs';
+import { NEED_SHAPES } from '../lib/needs';
 import './NeedMark.css';
 
-/** 필수(별)와 선택(세모) 표시. 누르면 서로 바뀐다. onChange(optional)가 없으면 읽기 전용이다. */
+/** 선택 장소 표시(세모). 필수 장소에는 아무것도 적지 않는다. onChange(optional)가 있으면 누를 때마다 선택과 필수가 바뀐다. */
 const NeedMark = ({ place, onChange, busy }) => {
-  const need = place.optional === true ? 'optional' : 'must';
-  const other = need === 'must' ? 'optional' : 'must';
-  const mark = (
+  const isOptional = place.optional === true;
+  const mark = isOptional ? (
     <>
-      <svg className="rp-need-shape" data-need={need} viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d={NEED_SHAPES[need]} /></svg>
-      {NEED_NAMES[need]}
+      <svg className="rp-need-shape" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d={NEED_SHAPES.optional} /></svg>
+      선택
     </>
-  );
-  if (!onChange) return <span className="rp-need-mark">{mark}</span>;
-  const hint = `${NEED_NAMES[other]} 장소로 바꾸기`;
+  ) : '선택으로';
+  if (!onChange) return isOptional ? <span className="rp-need-mark" data-optional>{mark}</span> : null;
+  const [now, hint] = isOptional ? ['선택', '필수 장소로 바꾸기'] : ['필수', '선택 장소로 바꾸기'];
   return (
-    <button type="button" className="rp-need-mark" disabled={busy} title={hint}
-      aria-label={`${place.name?.trim() || place.placeName || '이름 없는 장소'}, ${NEED_NAMES[need]}. ${hint}`}
-      onClick={(event) => { event.stopPropagation(); onChange(other === 'optional'); }}>{mark}</button>
+    <button type="button" className="rp-need-mark" data-optional={isOptional || undefined} disabled={busy} title={hint}
+      aria-label={`${place.name?.trim() || place.placeName || '이름 없는 장소'}, ${now}. ${hint}`}
+      onClick={(event) => { event.stopPropagation(); onChange(!isOptional); }}>{mark}</button>
   );
 };
 

@@ -1,0 +1,97 @@
+/*
+ * 날짜별 목록의 시간선. 편집 화면과 저장한 일정이 함께 쓴다.
+ * 왼쪽부터 시각(--rail), 번호 동그라미(24px), 내용이다. 시작 시각이 없는 날은 시각 칸을 두지 않는다.
+ */
+.itinerary-wrapper { --rail: 0px; --soft: #b8ceef; }
+.itinerary-wrapper .day-box[data-timed] { --rail: 50px; }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .itinerary-wrapper .day-box { --soft: color-mix(in srgb, var(--day-color, #1565c0) 32%, white); }
+}
+
+.rp-clock {
+  flex: none;
+  width: var(--rail);
+  margin: 0;
+  color: #142138;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+  line-height: 24px;
+}
+.rp-clock > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* '도착'은 읽어 주기만 한다 */
+
+/* 선은 줄마다 나눠 그린다. 첫 번호 위와 마지막 번호 아래에는 숙소로 이어질 때만 있다. */
+.itinerary-wrapper :is(.rp-leg, .rp-stop-card, .rp-stop-row, .rp-lodging) { position: relative; }
+.itinerary-wrapper .place-item:not(.dragging) > :is(.rp-leg, .rp-stop-card, .rp-stop-row)::before,
+.itinerary-wrapper .day-box > .rp-leg::before,
+.itinerary-wrapper .rp-lodging:has(+ .day-places .place-item)::before,
+.itinerary-wrapper .rp-leg + .rp-lodging::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail) + 11px);
+  width: 2px;
+  background: var(--soft);
+}
+.itinerary-wrapper .rp-lodging:has(+ .day-places .place-item)::before { top: 50%; }
+.itinerary-wrapper .rp-leg + .rp-lodging::before { bottom: 50%; }
+.itinerary-wrapper .place-item:first-child > .rp-stop-card:first-child::before { top: 18px; }
+.itinerary-wrapper .day-places:not(:has(+ .rp-leg)) .place-item:not(:has(+ .place-item)) > .rp-stop-card::before { bottom: auto; height: 18px; }
+.itinerary-wrapper .day-places:not(:has(+ .rp-leg)) .place-item:not(:has(+ .place-item)) > .rp-stop-row::before { display: none; }
+
+.itinerary-wrapper .place-item { margin: 0; }
+.itinerary-wrapper .place-item.dragging { background: white; box-shadow: 0 5px 20px #1421381a; }
+.itinerary-wrapper .rp-stop-card { display: flex; padding-top: 6px; }
+.itinerary-wrapper .rp-stop-card > .result-card:first-child, .rp-lodging > svg:first-child { margin-left: var(--rail); } /* 도착 시각을 모르는 곳 */
+
+/* 장소 한 곳. 번호와 이름, 단추를 첫 줄에 놓고 사진과 주소는 그 아래에 둔다. */
+.itinerary-wrapper .place-item .rp-stop-card > .result-card {
+  --stop-size: 13px;
+  --stop-ink: #fff;
+  --stop-gap: 0;
+  --remove-bg: transparent;
+  --remove-ink: #566579;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 34px auto minmax(0, 1fr) auto auto auto;
+  align-items: start;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  margin-block: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.itinerary-wrapper .rp-stop-card .result-card .result-index {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50%;
+  background: var(--day-color, #1565c0);
+  font-family: Arial, sans-serif;
+}
+.itinerary-wrapper .place-item .rp-stop-card .result-info { display: contents; }
+.itinerary-wrapper .place-item .rp-stop-card .result-title { grid-area: 1 / 2 / auto / 4; min-width: 0; color: #142138; font-size: 16px; font-weight: 700; line-height: 24px; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.itinerary-wrapper .place-item .rp-stop-card .result-photo { grid-area: 2 / 2 / span 2 / auto; width: 72px; margin: 4px 10px 2px 0; }
+.itinerary-wrapper .place-item .rp-stop-card .result-thumb { display: block; width: 100%; height: 54px; border-radius: 5px; }
+.itinerary-wrapper .place-item .rp-stop-card .result-photo:has(img[src="/noimage.svg"]) { display: none; }
+.itinerary-wrapper .place-item .rp-stop-card .result-sub { grid-area: 2 / 3 / auto / -1; min-width: 0; margin: 2px 0; color: #566579; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.itinerary-wrapper .place-item .rp-stop-card .result-rating { grid-area: 3 / 3 / auto / -1; gap: 4px; color: #566579; font-size: 13px; }
+.itinerary-wrapper .place-item .rp-stop-card .result-rating[data-unrated] { display: none; }
+.itinerary-wrapper .rp-stop-card .result-card > .rp-pin { grid-area: 1 / 4; margin-left: 8px; }
+.itinerary-wrapper .rp-stop-card .result-card::after { grid-area: 1 / 5; width: 10px; margin: 5px 6px 0; }
+.itinerary-wrapper .rp-stop-card .result-card > .result-add-btn { grid-area: 1 / 6; }
+
+@media (max-width: 840px) {
+  .itinerary-wrapper .day-box[data-timed] { --rail: 46px; }
+  /* 손가락으로 누르는 자리는 넓게 두고 이름 줄의 높이는 늘리지 않는다 */
+  .itinerary-wrapper .place-item .rp-stop-card .result-card > :is(.rp-pin, .result-add-btn) { margin: -10px 0; }
+  .itinerary-wrapper .place-item .rp-stop-card .result-card > .rp-pin { margin-right: -8px; }
+}
