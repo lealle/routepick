@@ -7,7 +7,7 @@ import Hashids from 'hashids';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
 import { fromResponse, placeIdsOf, toPayload, unsavablePlaces } from '../../lib/dayInfo';
 import { daySpan, fitDays, fromDays } from '../../lib/itinerary';
-import { createFailure, detailFailure, isEditConflict, isSaveKeyReused, listFailure, LOGIN_REQUIRED, updateFailure } from '../../lib/routeError';
+import { createFailure, detailFailure, isEditConflict, isResponseLost, isSaveKeyReused, listFailure, LOGIN_REQUIRED, updateFailure } from '../../lib/routeError';
 import { loadPlaceDetails, PlaceDetailsError } from '../../lib/placeDetails';
 import { newSaveKey } from '../../lib/saveKey';
 import { notify } from '../../lib/notify';
@@ -110,7 +110,9 @@ const useRouteLogic = () => {
   // 작성 중인 새 일정의 저장 키. 처음 저장할 때 만들고 성공할 때까지 바꾸지 않습니다. 메모리에만 있어 새로고침하면 사라집니다.
   const saveKey = useRef(null);
   const [saveKeyReused, setSaveKeyReused] = useState(false); // 그 키로 만든 일정이 이미 있어 저장이 거절됐는지
-  const [editConflict, setEditConflict] = useState(false); // 일정을 연 뒤 다른 곳에서 먼저 고쳐 수정이 거절됐는지
+  // 일정을 연 뒤 다른 곳에서 먼저 고쳐 수정이 거절됐는지. 응답을 받지 못한 내 저장 때문일 수도 있으면 'unsure'
+  const [editConflict, setEditConflict] = useState(false);
+  const updateLost = useRef(false); // 마지막 수정 요청의 응답을 받지 못했는지
 
 
   // -------------------------------------------------------------------
@@ -272,8 +274,10 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
       const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
       navigate(`/mapdetail/${hashedId}`);
     }, (err) => {
-      setEditConflict(isEditConflict(err));
-      return updateFailure(err);
+      const unsure = updateLost.current;
+      updateLost.current = isResponseLost(err) || (unsure && isEditConflict(err));
+      setEditConflict(isEditConflict(err) && (unsure ? 'unsure' : true));
+      return updateFailure(err, unsure);
     });
   };
 

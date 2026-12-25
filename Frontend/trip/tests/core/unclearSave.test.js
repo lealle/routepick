@@ -56,10 +56,13 @@ for (const [name, error, message] of [
   });
 }
 
-test('같은 일정을 고치는 요청은 다시 보내도 늘지 않으므로 기존 안내를 유지한다', async () => {
+test('같은 일정을 고치는 요청은 다시 보내도 늘지 않으므로 목록 확인 없이 다시 저장하게 한다', async () => {
   const ui = await openEditor({ routeId: 'hash-55', api: { get: () => savedRoute([[1], [2]]), put: () => { throw lostConnection(); } } });
   await ui.settle();
   await ui.act(() => ui.update());
-  assert.deepEqual(ui.log.alerts, ['수정 중 오류가 발생했습니다.']);
+  assert.equal(ui.log.alerts.length, 1);
+  assert.match(ui.log.alerts[0], UNCLEAR);
+  assert.match(ui.log.alerts[0], /다시 저장해주세요/);
+  assert.doesNotMatch(ui.log.alerts[0], /나의 여행지/);
   assert.deepEqual(ui.log.navigate, []);
 });

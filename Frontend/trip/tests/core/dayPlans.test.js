@@ -164,7 +164,7 @@ test('안을 바꾸면 지도와 저장 요청에 고른 안이 담기고, 되�
   await pick(ui, '장소 1');
   assert.equal(warns(ui), false);
   await pick(ui, '장소 4');
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   const { body } = ui.log.put[0];
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[4], [3]]));
   assert.equal(body.days[0].plan, 'B');
@@ -181,7 +181,7 @@ test('장소를 다른 날로 옮기면 고른 안에서만 옮겨지고, 다시
   assert.match(ui.log.alerts.at(-1), /다른 날에도.*장소 1\./);
   await removeCard(ui, 0);
   assert.deepEqual(cards(ui), [2, 3, 1]);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[2], [3, 1]]));
 });
 
@@ -189,7 +189,7 @@ test('같은 장소가 두 날에 저장된 일정도 한 곳만 지운다', asy
   const ui = await open(t, { route: saved([[1, 2], [1]]) });
   await removeCard(ui, 2);
   assert.deepEqual(cards(ui), [1, 2]);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[1, 2], []]));
 });
 
@@ -212,10 +212,10 @@ test('고른 안을 모두 비워도 다른 안으로 돌아갈 수 있고, 빈 
   await removeCard(ui, 0);
   assert.deepEqual([tabs(ui), cards(ui)], [[['장소 1', false], ['빈 플랜', true]], []]);
   assert.match(ui.text, /이 플랜에는 장소가 없습니다/);
-  assert.deepEqual([ui.find('rp-primary').length, buttons(ui, '수정하기').length], [0, 1], '최적화할 장소가 없어 저장만 할 수 있다');
+  assert.deepEqual([buttons(ui, '저장').length, buttons(ui, /최적화/).length], [1, 0], '최적화할 장소가 없어 저장만 할 수 있다');
   await pick(ui, '장소 1');
   assert.deepEqual(cards(ui), [1]);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.deepEqual(ui.log.put[0].body.days[0].otherPlans, [{ plan: 'B', places: [] }]);
 });
 
@@ -223,6 +223,7 @@ const SPREAD = ({ places }) => ({ optimized_places: [[places[1], places[0]], [pl
 test('최적화는 고른 안만 바꾸고, 전후 비교와 복원은 최적화한 안을 볼 때만 할 수 있다', async (t) => {
   const sent = [];
   const ui = await open(t, { route: saved([[1, 2], [3]], [{ otherPlans: [other('B', [4])] }]), ai: { optimize: (body) => { sent.push(body); return SPREAD(body); } } });
+  await press(ui, '날짜 고정 모두 풀기'); // 저장한 일정은 날짜와 첫 장소를 지킨다
   await press(ui, '다시 최적화');
   assert.deepEqual(names(sent[0].places), [1, 2, 3]);
   assert.deepEqual(cards(ui), [2, 1, 3]);
@@ -247,13 +248,12 @@ test('최적화는 고른 안만 바꾸고, 전후 비교와 복원은 최적화
 test('고정은 안마다 따로다', async (t) => {
   const ui = await open(t, { route: saved([[1], [3]]) });
   const pins = () => ui.find('rp-pin').map((node) => node.props['aria-pressed']);
-  await ui.press(ui.find('rp-pin')[0]);
+  assert.deepEqual(pins(), [true, true], '저장한 날짜는 고정돼 있다');
   await press(ui, '플랜 추가');
-  assert.deepEqual(pins(), [true, false]);
   await ui.press(ui.find('rp-pin')[0]);
-  assert.deepEqual(pins(), [false, false]);
+  assert.deepEqual(pins(), [false, true]);
   await pick(ui, '처음 플랜');
-  assert.deepEqual(pins(), [true, false]);
+  assert.deepEqual(pins(), [true, true]);
 });
 
 test('없어지는 날의 다른 안이나 남겨 둔 장소는 기간을 줄이기 전에 묻는다', async (t) => {
@@ -276,7 +276,7 @@ test('없어지는 날의 다른 안이나 남겨 둔 장소는 기간을 줄이
     answer = true;
     await shorten();
     assert.equal(ui.find('day-box').length, 1);
-    await press(ui, '수정하기');
+    await press(ui, '저장');
     assert.equal(ui.log.put[0].body.days.length, 1);
   }
 });
@@ -288,7 +288,7 @@ test('새 일정에서도 안을 만들어 함께 저장한다', async (t) => {
   await press(ui, '플랜 추가');
   addFromMap(ui, b);
   ui.refresh();
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   const { places, days } = ui.log.post[0].body;
   assert.deepEqual([places[0].map((p) => p.placeId), days[0].plan, days[0].otherPlans[0].places.map((p) => p.placeId)], [[a.id, b.id], 'B', [a.id]]);
 });

@@ -39,7 +39,7 @@ export async function resolveImports(source, path, fakes) {
 export const evaluate = (scope, code) => new Function(...Object.keys(scope), code)(...Object.values(scope));
 
 // useState·useEffect·useRef의 순서와 의존성 비교만 구현한 최소 렌더러.
-function createHooks() {
+export function createHooks() {
   let slots; let cursor; let dirty; let effects;
   const mounted = new Set();
   const next = (init) => {
@@ -215,9 +215,9 @@ export async function openEditor({ routeId, state, api, optimize, generate, near
     list: wired(/<ItineraryListNormal\s+list=\{(\w+)\}/),
     drag: wired(/<DragDropContext onDragEnd=\{(\w+)\}/),
     add: wired(/<PlaceInfo onAdd=\{(\w+)\}/),
-    optimize: wired(/className="rp-primary"[^>]*?firstClick\(!reviewing \? (\w+)/),
-    save: wired(/className="rp-primary"[^>]*?routeId \? \w+ : (\w+)\)/),
-    update: wired(/className="rp-primary"[^>]*?routeId \? (\w+) : \w+\)/),
+    optimize: wired(/const optimizeProps = [\s\S]*?(\w+)\(\);\s*\}\) \};/),
+    save: wired(/const save = \(\) => \(routeId \? \w+\(\) : (\w+)\(\)\)/),
+    update: wired(/const save = \(\) => \(routeId \? (\w+)\(\)/),
     remove: 'removeFromItinerary', nearby: 'handleNearby', itinerary: 'itineraryByDay', isOptimized: 'isOptimized', dayCount: 'dayCount',
   };
   if (pageSource.includes('[targetDay, setTargetDay]')) outputs.chooseDay = 'setTargetDay';

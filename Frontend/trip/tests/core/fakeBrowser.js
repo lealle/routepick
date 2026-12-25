@@ -5,10 +5,10 @@ export function fakeWindow({ entries = [{ url: '/', state: { idx: 0 } }], confir
   let at = stack.length - 1;
   const listeners = [];
   const same = (type, run, options) => (item) => item.type === type && item.run === run && item.capture === Boolean(options?.capture ?? options);
-  const fire = (type) => {
+  const fire = (type, detail = {}) => {
     let stopped = false;
     const event = {
-      type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; },
+      ...detail, type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; },
       stopImmediatePropagation() { stopped = true; },
     };
     for (const { run } of listeners.filter((item) => item.type === type)) {

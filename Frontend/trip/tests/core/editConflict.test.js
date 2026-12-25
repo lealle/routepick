@@ -26,7 +26,7 @@ async function open(put) {
 
 test('일정을 열 때 받은 버전을 함께 보낸다', async () => {
   const ui = await open(() => null);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.equal(ui.log.put[0].body.editVersion, 3);
   assert.deepEqual(ui.log.navigate, ['/mapdetail/hash-55']);
 });
@@ -35,7 +35,7 @@ test('다른 창에서 먼저 고쳤으면 저장하지 않고, 최신 일정 �
   let respond = conflict;
   const ui = await open(() => respond());
   assert.equal(button(ui, OVERWRITE), undefined);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.match(ui.log.alerts.join(), /다른 곳에서 먼저 고쳤/);
   assert.deepEqual(ui.log.navigate, []);
   const [link] = ui.find((node) => node.type === 'a' && node.props.href === '/mapdetail/hash-55');
@@ -54,7 +54,7 @@ test('장소를 지우고 바로 저장하다 거절돼도 최신 일정 링크�
   const [card] = ui.find('place-card');
   card.props.onDelete(card.props.place.id);
   ui.refresh();
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.deepEqual(ui.log.navigate, []);
   assert.match(ui.text, /다른 곳에서 먼저 고쳤습니다/);
   assert.equal(ui.find((node) => node.type === 'a' && node.props.href === '/mapdetail/hash-55')[0]?.props.target, '_blank');
@@ -67,7 +67,7 @@ test('장소를 지우고 바로 저장하다 거절돼도 최신 일정 링크�
 
 test('날짜를 정하지 않은 장소가 있으면 덮어쓰기를 누를 수 없다', async () => {
   const ui = await open(conflict);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   addFromMap(ui, searched(3));
   ui.refresh();
   await ui.settle();
@@ -76,7 +76,8 @@ test('날짜를 정하지 않은 장소가 있으면 덮어쓰기를 누를 수 
 
 test('다른 이유로 실패하면 덮어쓰기를 권하지 않는다', async () => {
   const ui = await open(() => { throw lostConnection(); });
-  await press(ui, '수정하기');
-  assert.deepEqual(ui.log.alerts, ['수정 중 오류가 발생했습니다.']);
+  await press(ui, '저장');
+  assert.equal(ui.log.alerts.length, 1);
+  assert.match(ui.log.alerts[0], /저장됐는지 확인하지 못했습니다/);
   assert.equal(button(ui, OVERWRITE), undefined);
 });

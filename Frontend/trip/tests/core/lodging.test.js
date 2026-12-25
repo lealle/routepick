@@ -131,7 +131,7 @@ test('정보 창에서 정한 숙소가 모든 밤에 들어가고, 목록 양 �
   assert.equal(pins(ui, 'lodging').length, 1, '같은 숙소의 핀은 하나다');
   assert.deepEqual([pins(ui, 'lodging')[0].props.day, pins(ui, 'lodging')[0].props.order], [undefined, undefined]);
 
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   const { places, days } = ui.log.post[0].body;
   assert.deepEqual(places.map((day) => day.map(({ placeId }) => placeId)), [[searched(1).id, H.id], [], [], []]);
   assert.deepEqual(days.map(({ lodging }) => lodging), [...Array(3).fill({ placeId: H.id, custom: null }), null]);
@@ -206,7 +206,7 @@ test('저장된 일정의 숙소를 바꾸면 이어진 이동을 비워 저장�
   await press(ui, '숙소로 정하기');
   await press(ui, '1일차 밤');
   await press(ui, /나의 일정/);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   const { places, days } = ui.log.put[0].body;
   assert.deepEqual(days.map(({ lodging }) => lodging?.placeId ?? null), ['test-place-08', 'test-place-07', null]);
   assert.deepEqual(places.map((day) => day.map(({ travel, returnTravel }) => [travel?.min ?? null, returnTravel?.min ?? null])),
@@ -228,7 +228,7 @@ test('기간을 줄이면 마지막 날의 숙소를 숨기고 보내지 않으�
   };
   await resize('2026-12-02');
   assert.deepEqual(rows(ui), [['돌아갈 숙소장소 7'], ['출발 숙소장소 7']]);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   const [{ body }] = ui.log.put;
   assert.deepEqual(body.days.map(({ lodging }) => lodging?.placeId ?? null), ['test-place-07', null]);
   assert.equal(body.places[1].at(-1).returnTravel, null, '없는 숙소로 가는 이동은 보내지 않는다');
@@ -245,6 +245,7 @@ test('최적화하면 숙소가 있는 날은 숙소를 시작과 끝으로 정�
   await press(ui, '묵는 밤 바꾸기');
   await press(ui, '✓ 1일차 밤');
   await press(ui, /나의 일정/);
+  await press(ui, '날짜 고정 모두 풀기'); // 저장한 일정은 첫날의 첫 장소와 마지막 날의 끝 장소를 지킨다
   await press(ui, '다시 최적화');
   const order = ui.find('place-card').map((node) => Number(node.props.place.name.slice(3)));
   assert.deepEqual(order.slice(0, 3), [2, 1, 3], '숙소가 없는 날은 받은 순서 그대로다');
@@ -266,8 +267,9 @@ test('숙소가 있는 날을 최적화해도 직접 찍은 장소, 머무는 �
   const ui = await open(t, { routeId: 'hash-55', api: { get: () => route, put: () => 55 },
     optimize: ({ places }) => ({ optimized_places: [places.slice(0, 4).reverse(), [places[4]], [places[5]]] }) });
   await press(ui, /나의 일정/);
+  await press(ui, '날짜 고정 모두 풀기'); // 저장한 일정은 첫날의 첫 장소와 마지막 날의 끝 장소를 지킨다
   await press(ui, '다시 최적화');
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   const { places, days } = ui.log.put[0].body;
   assert.deepEqual(places.map((day) => day.map((p) => [p.placeId ?? p.custom, p.stayMin, p.optional, p.travel?.min ?? null, p.returnTravel?.min ?? null])), [
     [[view, 30, true, null, null], ['test-place-01', 60, false, null, null], ['test-place-02', 0, true, null, null], ['test-place-03', null, false, 4, 5]],
@@ -282,6 +284,7 @@ test('최적화를 기다리는 동안 정한 숙소도 순서에 쓴다', async
     optimize: ({ places }) => promise.then(() => ({ optimized_places: [[], places] })) });
   await click(ui, searched(4));
   await press(ui, /나의 일정/);
+  await press(ui, '날짜 고정 모두 풀기'); // 저장한 일정은 첫날의 첫 장소와 마지막 날의 끝 장소를 지킨다
   await press(ui, '다시 최적화');
   await press(ui, '숙소로 정하기');
   resolve();

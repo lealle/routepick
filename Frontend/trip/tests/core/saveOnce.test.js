@@ -172,10 +172,10 @@ async function conflicted(server) {
   await ui.addPlace(1);
   await ui.press(ui.find((node) => node.type === 'button' && /^나의 일정/.test([node.props.children].flat(9).join('')))[0]);
   await press(ui, '현재 순서 유지');
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.equal(button(ui, AS_NEW), undefined, '응답을 잃은 것만으로는 새 키를 권하지 않는다');
   ui.log.answer = () => '바꾼 제목';
-  await press(ui, '일정 저장하기');
+  await press(ui, '다시 저장');
   return ui;
 }
 
@@ -195,7 +195,7 @@ test('이미 저장된 키라고 거절되면 초안을 두고, 고른 때만 �
   assert.match(ui.text, /이미 있을 수 있습니다/);
   assert.equal(ui.find((node) => node.props.href === '/history')[0].props.target, '_blank'); // 같은 탭이면 초안이 사라진다
 
-  await press(ui, '일정 저장하기'); // 그냥 다시 눌러서는 키가 바뀌지 않는다
+  await press(ui, '다시 저장'); // 그냥 다시 눌러서는 키가 바뀌지 않는다
   assert.equal(new Set(keys(ui)).size, 1);
 
   ui.log.answer = () => null; // 제목 창을 취소하면 아무것도 바뀌지 않는다
@@ -220,7 +220,7 @@ test('새 일정으로 저장하다 응답을 잃으면 그 새 키로 다시 �
   await press(ui, AS_NEW);
   assert.equal(server.routes.length, 2);
   assert.equal(button(ui, AS_NEW), undefined); // 남아 있으면 다시 눌러 세 번째 일정이 생긴다
-  await press(ui, '일정 저장하기');
+  await press(ui, '다시 저장');
   assert.equal(keys(ui)[3], keys(ui)[2]);
   assert.equal(server.routes.length, 2);
   assert.equal(ui.log.navigate.length, 1);
@@ -231,7 +231,7 @@ test('거절된 뒤 처음 내용으로 되돌려 저장하면 앞서 저장된 
   server.lose = 1;
   const ui = await conflicted(server);
   ui.log.answer = () => '새 여행';
-  await press(ui, '일정 저장하기');
+  await press(ui, '다시 저장');
   assert.equal(server.routes.length, 1);
   assert.deepEqual(ui.log.navigate, ['/mapdetail/hash-91']);
 });

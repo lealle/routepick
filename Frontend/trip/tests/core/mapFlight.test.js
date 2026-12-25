@@ -76,7 +76,7 @@ test('최신 선택만 남고 일정이 동시에 바뀌어도 전체 경로 맞
     getDiv: () => div, moveCamera: camera => calls.push(camera),
     addListener: (_, fn) => { drag = fn; return { remove() { drag = null; } }; },
   };
-  const globals = { window: {}, requestAnimationFrame: fn => { frames.set(++serial, fn); return serial; },
+  const globals = { window: {}, ResizeObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: fn => { frames.set(++serial, fn); return serial; },
     cancelAnimationFrame: id => frames.delete(id) };
   for (const [name, value] of Object.entries(globals)) {
     const old = Object.getOwnPropertyDescriptor(globalThis, name);
