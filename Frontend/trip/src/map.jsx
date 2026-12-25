@@ -8,6 +8,7 @@ import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
 import { dropStaleTravel } from './lib/dayInfo.js';
+import { chosenPlans, sameItinerary } from './lib/dayPlans.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { hasPosition } from './lib/placeDetails.js';
@@ -242,8 +243,8 @@ const handleOptimize = async () => {
     const optimized = dropStaleTravel(itineraryByDay, fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds)));
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
-      itinerary: itineraryByDay, lockedIds, isOptimized,
-      source: review?.itinerary === itineraryByDay ? review.source : null,
+      itinerary: itineraryByDay, lockedIds, isOptimized, plans: chosenPlans(dayInfo),
+      source: sameItinerary(review?.itinerary, itineraryByDay) ? review.source : null,
     };
     setItineraryByDay(optimized);
     setReview({ source: 'optimized', itinerary: optimized, before });

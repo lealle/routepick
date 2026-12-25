@@ -1,7 +1,7 @@
 // 서버의 저장 형식과 화면 데이터를 서로 바꾼다. 원본은 바꾸지 않는다.
 // dayInfo는 { day1: { startTime, endTime, lodging, plan, otherPlans: [{ plan, places }], spare }, ... }이다.
 // 값이 없는 날은 emptyDayInfo()와 같다. 숙소와 장소는 일정과 같은 장소 객체다.
-import { fromDays, googlePlaceIdOf, toDays } from './itinerary.js';
+import { distinctDays, fromDays, googlePlaceIdOf, toDays } from './itinerary.js';
 import { hasPosition } from './placeDetails.js';
 
 /** 하루의 기본값: A안 하나, 나머지 빈 값. */
@@ -116,7 +116,7 @@ export function fromResponse(data, details) {
     };
   };
   return {
-    schedule: data.places.map((day) => day.map(toPlace)),
+    schedule: distinctDays(data.places.map((day) => day.map(toPlace))),
     dayInfo: mapDayInfo(fromDays(data.days ?? data.places.map(emptyDayInfo)), toPlace),
   };
 }

@@ -15,6 +15,7 @@ const ItineraryListOptimized = ({
   onAssignDay,
   lockedIds,
   onToggleLock,
+  renderPlans, // 날짜 제목 아래에 그 날의 안을 고르는 탭을 그린다
   busy,
   isToggleOptimized,
   inEditor = false,
@@ -174,6 +175,7 @@ const ItineraryListOptimized = ({
                         </span>}
                         <span style={{ fontSize: '12px', color: '#999' }}>↕</span>
                       </div>
+                      {renderPlans?.(dayKey)}
 
                       {renderPlaces(dayKey, dayPlaces)}
                     </div>
