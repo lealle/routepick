@@ -46,3 +46,8 @@
   .day-plans { --plan-size: 44px; }
   .day-plans button:is(.day-plan, .day-plan-edit) { min-width: 44px !important; }
 }
+
+/* 안마다 남는 시간. 고른 안은 굵기로 구분하고, 초과는 글자로도 적는다. */
+.rp-plan-times { margin: 2px 0 8px; padding: 0; list-style: none; color: #566579; font-size: 13px; line-height: 1.6; }
+.rp-plan-time[aria-current] { color: #142138; font-weight: 600; }
+.rp-plan-time .rp-over { color: #a22020; }

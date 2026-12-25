@@ -13,6 +13,8 @@ import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
 import { hasOptional, setOptional } from '../lib/needs';
 import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
+import { buildPlans, fillTimes } from '../lib/planBuilder';
+import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
@@ -31,6 +33,7 @@ import LodgingAction from '../components/LodgingAction';
 import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
 import DayPlans from '../components/DayPlans';
+import PlanTimes from '../components/PlanTimes';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
 import { useAuth } from './Login/AuthContext';
@@ -483,6 +486,7 @@ const MapPage = ({
   const changeTime = (day, index, values) => {
     if (!canEdit()) return;
     const next = setPlaceTime({ itinerary: itineraryByDay, review }, day, index, values);
+    setDayInfo(prev => fillTimes({ itinerary: next.itinerary, dayInfo: prev }, day, dayCount));
     setItineraryByDay(next.itinerary);
     setReview(next.review);
   };
@@ -616,11 +620,27 @@ const MapPage = ({
     if (next.itinerary === itineraryByDay) return; // 복사했거나 보고 있지 않은 안을 지웠다
     setItineraryByDay(next.itinerary);
     setLockedIds(next.locks);
-    if (reviewing && review.source === 'saved') setReview({ source: 'saved', itinerary: next.itinerary }); // 저장된 다른 안이다
+    if (reviewing && ['saved', 'built'].includes(review.source)) setReview({ source: review.source, itinerary: next.itinerary }); // 저장됐거나 만든 다른 안이다
     setShowFoodPanel(false);
     setFoodInsertTarget(null);
     const repeated = alsoOnOtherDays(next.itinerary, day);
     if (repeated.length) notify(`다른 날에도 있는 장소예요: ${repeated.join(', ')}. 한 번만 가려면 한쪽에서 빼주세요.`, 'info');
+  };
+  const plansState = { itinerary: itineraryByDay, dayInfo, locks: lockedIds };
+  const makePlans = (day) => {
+    if (!canEdit()) return;
+    const { problem, question, plans, state } = buildPlans(plansState, day, dayCount, timeBetween);
+    if (problem) { notify(problem, 'warning'); return; }
+    if (question && !window.confirm(question)) return;
+    setDayInfo(state.dayInfo);
+    setItineraryByDay(state.itinerary);
+    setLockedIds(state.locks);
+    setReview({ source: 'built', itinerary: state.itinerary });
+    setIsOptimized(false); // 경로는 '경로 보기'를 누를 때만 조회한다
+    setLastSwap(null);
+    setShowFoodPanel(false);
+    setFoodInsertTarget(null);
+    notify(plans > 1 ? `${day.slice(3)}일차 안 ${plans}개를 만들었어요. 탭을 눌러 비교해보세요.` : `${day.slice(3)}일차는 가능한 안이 하나라 순서만 다시 정했어요.`, 'success');
   };
   const askRemovePlan = (day, plan) => {
     if (window.confirm(`${day.slice(3)}${plan}안을 지울까요? 이 안에 담은 장소 ${itineraryByDay[day]?.length ?? 0}곳도 함께 지워져요.`)) changePlan(removePlan, day, plan);
@@ -685,6 +705,7 @@ const MapPage = ({
         : `${dayCount}일 코스로 최적화한 결과입니다. 확인한 뒤 저장해주세요.`,
       manual: isOptimized ? "직접 정한 순서입니다. 지도에 이동 경로를 표시했습니다." : "직접 정한 순서입니다. 이동 경로는 계산하지 않았습니다.",
       saved: "저장된 일정입니다. 지금 순서로 수정할 수 있습니다.",
+      built: `시간에 맞춰 만든 안입니다. 모르는 이동 시간은 거리로 어림했습니다.${demo ? '' : ' 경로 보기를 누르면 받은 시간으로 다시 계산합니다.'}`,
       ai: "AI가 만든 일정입니다. 확인한 뒤 저장해주세요.",
     }[review.source];
   };
@@ -825,7 +846,7 @@ const MapPage = ({
                   <div className="rp-review-row">
                     <span className="rp-review-label" aria-hidden="true">{{
                       optimized: demo ? '예제 일정' : '최적화 완료', manual: '현재 순서 유지',
-                      saved: '저장된 일정', ai: 'AI 추천 일정'
+                      saved: '저장된 일정', ai: 'AI 추천 일정', built: '안 만들기 완료'
                     }[review.source]}</span>
                     {before && (
                       <button type="button" className="rp-compare-link" aria-haspopup="dialog" disabled={isBusy}
@@ -874,8 +895,12 @@ const MapPage = ({
                       onAssignDay={assignDay}
                       lockedIds={lockedIds}
                       onToggleLock={toggleLock}
-                      renderPlans={(day) => <DayPlans day={day} dayInfo={dayInfo} busy={isBusy} onAdd={(key) => changePlan(addPlan, key)}
-                        onSwitch={(key, plan) => changePlan(switchPlan, key, plan)} onRemove={askRemovePlan} />}
+                      renderPlans={(day) => <>
+                        <DayPlans day={day} dayInfo={dayInfo} busy={isBusy} onAdd={(key) => changePlan(addPlan, key)}
+                          onBuild={itineraryByDay[day]?.length || plansOf(dayInfo, day).length > 1 ? makePlans : null}
+                          onSwitch={(key, plan) => changePlan(switchPlan, key, plan)} onRemove={askRemovePlan} />
+                        <PlanTimes day={day} state={plansState} count={dayCount} />
+                      </>}
                       busy={isBusy}
                       dayInfo={dayInfo}
                       onPickLodging={pickLodging}

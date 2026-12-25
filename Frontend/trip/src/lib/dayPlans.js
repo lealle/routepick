@@ -34,7 +34,8 @@ const shelve = ({ itinerary, locks }, day, plan) => {
   return { plan, places, locks: places.map(({ id }) => locks.get(id)) };
 };
 
-function choose(state, day, target, otherPlans) {
+/** target을 고른 안으로, otherPlans를 나머지 안으로 둔다. 안은 { plan, places, locks }이다. */
+export function choose(state, day, target, otherPlans) {
   const { [day]: leaving = [], ...rest } = state.itinerary;
   // 다른 안에서 다른 날로 옮긴 장소가 이 안에는 그대로 있을 수 있다.
   const places = distinctIds(Object.values(rest).flat(), target.places);

@@ -7,6 +7,7 @@ import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import DayPlans from '../components/DayPlans';
+import PlanTimes from '../components/PlanTimes';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
@@ -109,7 +110,10 @@ const MapDetailPage = ({
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
-              renderPlans={(day) => <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}
+              renderPlans={(day) => <>
+                <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />
+                <PlanTimes day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />
+              </>}
             />
           </div>
           {isOwner && <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}

@@ -50,7 +50,11 @@ export function departAt(startDate, day, clock) {
   return year ? new Date(Date.UTC(year, month - 1, Number(date) + day - 1, 0, clock ?? 540)).toISOString().slice(0, 16) : null;
 }
 
-function legOf(from, to, travel, timeBetween) {
+/** 한 장소에 머무는 시간. 직접 적지 않았으면 기본값이다. */
+export const stayOf = (place) => (Number.isFinite(place.stayMin) ? place.stayMin : usualStay(place));
+
+/** from에서 to로 가는 구간 { from, to, mode, min, source }. travel은 저장된 이동 값이고, 시간을 모르면 min이 null이다. */
+export function legOf(from, to, travel, timeBetween) {
   const located = hasPosition(from) && hasPosition(to);
   const meters = located ? calcDistance(from.lat, from.lng, to.lat, to.lng) : Infinity;
   const found = located ? (meters === 0 ? { mode: 'WALK', min: 0 } : timeBetween(from, to)) : null;
@@ -88,7 +92,7 @@ export function dayTime({ places, start = null, end = null, startTime = null, en
   let clock = begin;
   const stops = places.map((place, i) => {
     const isUsual = !Number.isFinite(place.stayMin);
-    const stayMin = isUsual ? usualStay(place) : place.stayMin;
+    const stayMin = stayOf(place);
     if (legs[i]) legs[i].depart = clock ?? begin;
     const arrive = after(clock, legs[i]);
     clock = arrive === null ? null : arrive + stayMin;
