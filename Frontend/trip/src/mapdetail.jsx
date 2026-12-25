@@ -25,6 +25,7 @@ const toSavedPlace = (place) => ({
   rating: place.rating,
   reviews: place.reviews,
   type: 'saved',
+  types: place.types,
   isCustom: place.isCustom,
   stayMin: place.stayMin,
   optional: place.optional,
