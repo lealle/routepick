@@ -1,13 +1,16 @@
 // 하루의 방문 순서를 브라우저에서 정한다. 직선거리만 쓰고 외부 요청은 하지 않는다.
 import { calcDistance } from '../utils/calcDistance.js';
 
-const EXACT_LIMIT = 12; // 이보다 많으면 모든 순서를 비교하지 않고 조금씩 고쳐 줄인다
+export const EXACT_LIMIT = 12; // 이보다 많으면 모든 순서를 비교하지 않고 조금씩 고쳐 줄인다
 const TIE_METERS = 0.01; // 계산 오차만큼 짧은 순서로는 바꾸지 않는다
 
 const meters = (a, b) => calcDistance(a.lat, a.lng, b.lat, b.lng);
 
-/** 방문한 곳의 집합과 마지막 장소마다 가장 짧은 거리를 채워 정확한 답을 찾는다. */
-function shortest(between, first, last) {
+/**
+ * 방문한 곳의 집합과 마지막 장소마다 가장 짧은 값을 채워, 어떤 부분집합이든 가장 짧은 순서를 바로 찾게 한다.
+ * between[i][j], first[i], last[i]는 거리나 시간이다. 돌려주는 함수는 i번째 비트가 i번째 장소인 집합을 받아 { length, order }를 준다.
+ */
+export function shortestPaths(between, first, last) {
   const n = first.length;
   const full = (1 << n) - 1;
   const best = new Float64Array((full + 1) * n).fill(Infinity);
@@ -25,18 +28,21 @@ function shortest(between, first, last) {
       }
     }
   }
-  let at = 0;
-  for (let i = 1; i < n; i++) {
-    if (best[full * n + i] + last[i] < best[full * n + at] + last[at]) at = i;
-  }
-  const order = [];
-  for (let visited = full; at >= 0;) {
-    order.unshift(at);
-    const from = previous[visited * n + at];
-    visited &= ~(1 << at);
-    at = from;
-  }
-  return order;
+  return (chosen = full) => {
+    let at = 0;
+    for (let i = 1; i < n; i++) {
+      if (best[chosen * n + i] + last[i] < best[chosen * n + at] + last[at]) at = i;
+    }
+    const length = best[chosen * n + at] + last[at];
+    const order = [];
+    for (let visited = chosen; at >= 0;) {
+      order.unshift(at);
+      const from = previous[visited * n + at];
+      visited &= ~(1 << at);
+      at = from;
+    }
+    return { length, order };
+  };
 }
 
 /** 구간을 뒤집거나 한 곳을 옮겨 더 짧아지지 않을 때까지 고친다. */
@@ -88,7 +94,7 @@ export function orderDay(places, { start = null, end = null } = {}) {
 
   const given = places.map((_, i) => i);
   const candidates = places.length <= EXACT_LIMIT
-    ? [shortest(between, first, last)]
+    ? [shortestPaths(between, first, last)().order]
     : [improved(given, length), improved(nearestFirst(between, first), length)];
   const best = candidates.reduce((a, b) => (length(b) < length(a) ? b : a));
   return length(best) < length(given) - TIE_METERS ? best.map((i) => places[i]) : places;

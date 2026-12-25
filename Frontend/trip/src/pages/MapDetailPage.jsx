@@ -7,6 +7,8 @@ import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import DayPlans from '../components/DayPlans';
+import PlanTimes from '../components/PlanTimes';
+import MissedStops from '../components/MissedStops';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
@@ -17,6 +19,7 @@ import Button from 'react-bootstrap/Button';
 import { switchPlan } from '../lib/dayPlans';
 import { sortedDayKeys } from '../lib/itinerary';
 import { lodgingsOf } from '../lib/lodging';
+import { hasOptional } from '../lib/needs';
 
 const CUSTOM_COLOR = "#6C5CE7";
 
@@ -38,6 +41,7 @@ const MapDetailPage = ({
     .reduce((state, [day, plan]) => switchPlan(state, day, plan), { itinerary: savedItinerary, dayInfo: savedDayInfo, locks: new globalThis.Map() }),
   [picked, savedItinerary, savedDayInfo]);
   const dayKeys = sortedDayKeys(itineraryByDay);
+  const showNeeds = hasOptional(itineraryByDay, dayInfo);
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
   const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
@@ -107,7 +111,11 @@ const MapDetailPage = ({
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
-              renderPlans={(day) => <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}
+              renderPlans={(day) => <>
+                <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />
+                <PlanTimes day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />
+              </>}
+              renderMissed={(day) => <MissedStops day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />}
             />
           </div>
           {isOwner && <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}
@@ -149,7 +157,7 @@ const MapDetailPage = ({
                       <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
                         place={place} kind="stop" day={dayIndex + 1} order={idx + 1}
-                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]}
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} optional={showNeeds ? place.optional === true : undefined}
                       />
                     ))}
 

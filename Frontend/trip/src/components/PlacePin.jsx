@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { observePhoto, photoFor } from '../lib/displayedPhotos';
+import { NEED_NAMES, NEED_SHAPES } from '../lib/needs';
 import { hasPosition } from '../lib/placeDetails';
 import { registerPin } from '../lib/pinLayout';
 import { UNASSIGNED_COLOR } from '../lib/routePalette';
@@ -38,10 +39,6 @@ function PinPreview({ photo, name, caption }) {
 const INK = '#2B3D52';
 const FOOD_ICON = 'M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-3 2-4 6-4 11h4';
 const SIGHT_ICON = 'M3 9l9-6 9 6ZM6 12v6M12 12v6M18 12v6M3 21h18';
-const NEED_SHAPES = {
-  must: 'M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7Z',
-  optional: 'M8 1.5 15.2 14.2H.8Z',
-};
 
 function PinFace({ kind, place, day, order }) {
   if (kind === 'stop') return `${day}·${order}`;
@@ -147,7 +144,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
 
   const name = place.name?.trim() || place.placeName || '이름 정보 없음';
   const need = typeof optional === 'boolean' ? (optional ? 'optional' : 'must') : null;
-  const caption = [captionOf({ kind, place, day, order }), need && (need === 'must' ? '필수' : '선택')].filter(Boolean).join(' · ');
+  const caption = [captionOf({ kind, place, day, order }), need && NEED_NAMES[need]].filter(Boolean).join(' · ');
   return createPortal(
     <div className="rp-pin-group"
       onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}

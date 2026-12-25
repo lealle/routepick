@@ -20,9 +20,9 @@ export const canAddPlan = (dayInfo, day) => plansOf(dayInfo, day).length < PLANS
 export const chosenPlans = (dayInfo) => Object.keys(dayInfo ?? {}).sort()
   .map((day) => day + infoOf(dayInfo, day).plan).filter((name) => !name.endsWith('A')).join();
 
-/** 고르지 않은 안에 있는 장소 수. */
-export const otherPlanCount = (dayInfo) => Object.keys(dayInfo ?? {})
-  .reduce((sum, day) => sum + infoOf(dayInfo, day).otherPlans.reduce((count, { places }) => count + places.length, 0), 0);
+/** 고르지 않은 안과 남겨 둔 목록에 있는 장소 수. */
+export const otherPlanCount = (dayInfo) => Object.keys(dayInfo ?? {}).map((day) => infoOf(dayInfo, day))
+  .reduce((sum, { otherPlans, spare }) => sum + spare.length + otherPlans.reduce((count, { places }) => count + places.length, 0), 0);
 
 /** 날짜마다 장소 목록이 그대로인지. 안을 바꿨다가 되돌아오면 일정 객체는 달라도 목록은 같다. */
 export const sameItinerary = (a, b) => a === b || (Boolean(a && b)
@@ -34,7 +34,8 @@ const shelve = ({ itinerary, locks }, day, plan) => {
   return { plan, places, locks: places.map(({ id }) => locks.get(id)) };
 };
 
-function choose(state, day, target, otherPlans) {
+/** target을 고른 안으로, otherPlans를 나머지 안으로 둔다. 안은 { plan, places, locks }이다. */
+export function choose(state, day, target, otherPlans) {
   const { [day]: leaving = [], ...rest } = state.itinerary;
   // 다른 안에서 다른 날로 옮긴 장소가 이 안에는 그대로 있을 수 있다.
   const places = distinctIds(Object.values(rest).flat(), target.places);

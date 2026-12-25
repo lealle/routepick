@@ -6,8 +6,10 @@ import LodgingStop from "./LodgingStop";
 import LegTime from "./LegTime";
 import StayTime from "./StayTime";
 import DayTotal from "./DayTotal";
+import NeedMark from "./NeedMark";
 import { dayTime } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
+import { hasOptional } from "../lib/needs";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 
@@ -23,6 +25,7 @@ const ItineraryListOptimized = ({
   lockedIds,
   onToggleLock,
   renderPlans, // 날짜 제목 아래에 그 날의 안을 고르는 탭을 그린다
+  renderMissed, // 하루 합계 아래에 지금 안에서 빠진 선택 장소를 그린다
   busy,
   isToggleOptimized,
   dayInfo,
@@ -30,6 +33,7 @@ const ItineraryListOptimized = ({
   onRemoveLodging,
   onChangeTime, // (dayKey, index, { travel | returnTravel | stayMin }). 없으면 시간을 읽기만 한다
   onChangeDayTime, // (dayKey, { startTime | endTime })
+  onChangeNeed, // (dayKey, index, optional). 없으면 필수·선택을 읽기만 한다
   inEditor = false,
 }) => {
   useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 다시 그린다
@@ -41,6 +45,7 @@ const ItineraryListOptimized = ({
     .filter(key => key !== 'day0')
     .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const pending = itineraryByDay.day0?.length > 0;
+  const showNeeds = onChangeNeed || hasOptional(itineraryByDay, dayInfo);
   const renderPlaces = (dayKey, dayPlaces, time) => (
     <Droppable droppableId={dayKey} type="PLACE">
       {(listProvided, snapshot) => (
@@ -114,10 +119,13 @@ const ItineraryListOptimized = ({
                       </button>
                     )}
                   </SearchResultItem>
-                  {time && (
-                    <StayTime stop={time.stops[index]} showRest={restFrom === place.id} busy={busy}
-                      onChange={onChangeTime && (stayMin => onChangeTime(dayKey, index, { stayMin }))} />
-                  )}
+                  <div className="rp-stop-row">
+                    {time && (
+                      <StayTime stop={time.stops[index]} showRest={restFrom === place.id} busy={busy}
+                        onChange={onChangeTime && (stayMin => onChangeTime(dayKey, index, { stayMin }))} />
+                    )}
+                    {showNeeds && <NeedMark place={place} busy={busy} onChange={onChangeNeed && (optional => onChangeNeed(dayKey, index, optional))} />}
+                  </div>
                 </div>
               )}
             </Draggable>
@@ -219,6 +227,7 @@ const ItineraryListOptimized = ({
                         onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
                       <DayTotal time={time} day={night} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />
+                      {renderMissed?.(dayKey)}
                     </div>
                   )}
                 </Draggable>
