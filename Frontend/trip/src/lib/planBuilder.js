@@ -5,6 +5,7 @@ import { emptyDayInfo } from './dayInfo.js';
 import { EXACT_LIMIT, shortestPaths } from './dayOrder.js';
 import { choose } from './dayPlans.js';
 import { dayTime, legOf, stayOf } from './dayTime.js';
+import { distinctIds } from './itinerary.js';
 import { dayEnds } from './lodging.js';
 import { placeKey } from './needs.js';
 import { hasPosition } from './placeDetails.js';
@@ -56,6 +57,16 @@ const mapLegs = (places, { start, end }, change) => places.map((place, i) => {
   return { ...place, travel: change(place.travel, from, place), returnTravel: last ? change(place.returnTravel, place, end) : null };
 });
 
+/** 구간마다 known의 값을 넣는다. 안마다 따로 고칠 수 있게 값은 새로 만든다. */
+const connect = (places, ends, known) => mapLegs(places, ends, (_, from, to) => {
+  const travel = from && to && known.get(legKey(from, to));
+  return travel ? { ...travel } : null;
+}).map((place, i) => {
+  const moved = { ...place, visit_order: i + 1 };
+  delete moved.dist_from_prev_km; // 앞 장소가 달라졌을 수 있다
+  return moved;
+});
+
 const isTimed = (travel) => Number.isFinite(travel?.min);
 const fills = (travel, known) => isTimed(known) && !isTimed(travel) && (!travel || travel.mode === known.mode);
 
@@ -71,17 +82,17 @@ function knownTravels(state, day, ends) {
   return known;
 }
 
-/** 두 곳 사이의 분을 구하는 함수. 모르는 구간은 거꾸로 가는 시간이나 직선거리로 어림한다. */
+/** 두 곳 사이의 { min, isKnown }을 구하는 함수. 모르는 구간은 거꾸로 가는 시간이나 직선거리로 어림한다. */
 function minutesIn(state, day, count, timeBetween) {
   const known = knownTravels(state, day, endsOf(state, day, count));
   const leg = (from, to) => legOf(from, to, known.get(legKey(from, to)), timeBetween);
   return (from, to) => {
     const there = leg(from, to);
-    if (there.min !== null) return there.min;
+    if (there.min !== null) return { min: there.min, isKnown: true };
     const back = leg(to, from);
     // 적은 시간이 어림보다 길 때 거꾸로 돌아 그 구간을 피하는 순서가 나오지 않게 한다.
     const isSameWay = !known.has(legKey(from, to)) || back.mode === there.mode;
-    return back.min !== null && isSameWay ? back.min : guess(from, to, there.mode);
+    return { min: back.min !== null && isSameWay ? back.min : guess(from, to, there.mode), isKnown: false };
   };
 }
 
@@ -95,7 +106,7 @@ export function planTime(state, day, places, count, timeBetween) {
   const unknown = [...time.stops.map(({ leg }) => leg), time.back].filter((leg) => leg?.min === null);
   if (unknown.some(({ from, to }) => !hasPosition(from) || !hasPosition(to))) return null;
   const minutes = minutesIn(state, day, count, timeBetween);
-  const added = unknown.reduce((sum, { from, to }) => sum + minutes(from, to), 0);
+  const added = unknown.reduce((sum, { from, to }) => sum + minutes(from, to).min, 0);
   return { travelMin: time.travelMin + added, totalMin: time.totalMin + added,
     leftMin: time.leftMin === null ? null : time.leftMin - added, guessed: unknown.length };
 }
@@ -142,7 +153,7 @@ export function buildPlans(state, day, count, timeBetween) {
   if (problem) return { problem };
 
   const minutes = minutesIn(state, day, count, timeBetween);
-  const cost = (from, to) => (from && to ? minutes(from, to) + metersOf(from, to) * PER_METER : 0);
+  const cost = (from, to) => (from && to ? minutes(from, to).min + metersOf(from, to) * PER_METER : 0);
   const places = pool.map(({ place }) => place);
   const between = places.map((from) => places.map((to) => cost(from, to)));
   const first = places.map((place) => cost(ends.start, place));
@@ -162,14 +173,9 @@ export function buildPlans(state, day, count, timeBetween) {
   };
 
   const known = knownTravels(state, day, ends);
-  const travelOf = (_, from, to) => { const travel = from && to && known.get(legKey(from, to)); return travel ? { ...travel } : null; };
   const made = chooseSets(pool, window, pathOf).map(orderOf).map((order, i) => ({
     plan: 'ABC'[i],
-    places: mapLegs(order.map((at) => places[at]), ends, travelOf).map((place, at) => {
-      const moved = { ...place, visit_order: at + 1 };
-      delete moved.dist_from_prev_km; // 앞 장소가 달라졌을 수 있다
-      return moved;
-    }),
+    places: connect(order.map((at) => places[at]), ends, known),
     locks: order.map((at) => pool[at].lock),
   }));
   const built = made.map((plan) => orderKey(plan.places));
@@ -197,4 +203,61 @@ export function fillTimes(state, day, count) {
   };
   const otherPlans = info.otherPlans.map((plan) => ({ ...plan, places: mapLegs(plan.places, ends, fill) }));
   return filled ? { ...state.dayInfo, [day]: { ...info, otherPlans } } : state.dayInfo;
+}
+
+const isInPlans = (state, day, place) => plansOn(state, day).some(({ places }) => places.some((other) => placeKey(other) === placeKey(place)));
+
+/**
+ * 지금 안에서 빠진 선택 장소 [{ place, index, addMin, leftMin, guessed, isKept }].
+ * index는 가장 덜 늘어나는 자리, addMin은 이동과 머무는 시간을 더해 늘어나는 분, leftMin은 넣은 뒤 남는 시간(음수면 초과)이다.
+ * 위치를 몰라 계산할 수 없으면 addMin과 leftMin이 null이고 마지막 자리에 넣는다. isKept는 어느 안에도 없이 남겨 둔 곳인지다.
+ */
+export function missedStops(state, day, count, timeBetween) {
+  const places = state.itinerary[day] ?? [];
+  const here = new Set(places.map(placeKey));
+  const left = poolOf(state, day).map(({ place }) => place).filter((place) => place.optional === true && !here.has(placeKey(place)));
+  if (!left.length) return [];
+  const { start, end } = endsOf(state, day, count);
+  const minutes = minutesIn(state, day, count, timeBetween);
+  const now = planTime(state, day, places, count, timeBetween);
+  const route = [start, ...places, end];
+  const isLocated = route.every((stop) => !stop || hasPosition(stop));
+  return left.map((place) => {
+    const kept = { place, isKept: !isInPlans(state, day, place) };
+    if (!isLocated || !hasPosition(place)) return { ...kept, index: places.length, addMin: null, leftMin: null, guessed: false };
+    const legs = (from, to) => (from && to ? { ...minutes(from, to), meters: metersOf(from, to) } : { min: 0, meters: 0, isKnown: true });
+    const [best] = Array.from({ length: places.length + 1 }, (_, index) => {
+      const [before, after, old] = [legs(route[index], place), legs(place, route[index + 1]), legs(route[index], route[index + 1])];
+      return { index, min: before.min + after.min - old.min, meters: before.meters + after.meters - old.meters,
+        guessed: !(before.isKnown && after.isKnown && old.isKnown) };
+    }).sort((a, b) => a.min - b.min || a.meters - b.meters || a.index - b.index);
+    const addMin = best.min + stayOf(place);
+    return { ...kept, index: best.index, addMin, leftMin: now.leftMin === null ? null : now.leftMin - addMin, guessed: best.guessed || now.guessed > 0 };
+  });
+}
+
+/** 빠진 선택 장소를 가장 덜 늘어나는 자리에 넣고 남겨 둔 목록에서 뺀다. { itinerary, dayInfo }를 돌려준다. */
+export function insertStop(state, day, place, count, timeBetween) {
+  const { itinerary } = state;
+  const { index } = missedStops(state, day, count, timeBetween).find((stop) => placeKey(stop.place) === placeKey(place));
+  const ends = endsOf(state, day, count);
+  const [added] = distinctIds(Object.values(itinerary).flat(), [place]);
+  const places = connect((itinerary[day] ?? []).toSpliced(index, 0, added), ends, knownTravels(state, day, ends));
+  return { itinerary: { ...itinerary, [day]: places }, dayInfo: forgetSpare(state.dayInfo, day, place) };
+}
+
+/** 남겨 둔 목록에서 장소를 지운다. */
+export function forgetSpare(dayInfo, day, place) {
+  const info = infoOf(dayInfo, day);
+  return { ...dayInfo, [day]: { ...info, spare: info.spare.filter((other) => placeKey(other) !== placeKey(place)) } };
+}
+
+/** before에서 장소나 안을 지워 after가 됐을 때, 어느 안에도 없게 된 선택 장소를 after의 남겨 둔 목록에 넣는다. */
+export function keepRemoved(before, after, day) {
+  const info = infoOf(after.dayInfo, day);
+  const spare = new Set(info.spare.map(placeKey));
+  const removed = poolOf(before, day).map(({ place }) => place)
+    .filter((place) => place.optional === true && !spare.has(placeKey(place)) && !isInPlans(after, day, place))
+    .map((place) => ({ ...place, travel: null, returnTravel: null }));
+  return removed.length ? { ...after, dayInfo: { ...after.dayInfo, [day]: { ...info, spare: [...info.spare, ...removed] } } } : after;
 }

@@ -8,6 +8,7 @@ import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import DayPlans from '../components/DayPlans';
 import PlanTimes from '../components/PlanTimes';
+import MissedStops from '../components/MissedStops';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
@@ -114,6 +115,7 @@ const MapDetailPage = ({
                 <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />
                 <PlanTimes day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />
               </>}
+              renderMissed={(day) => <MissedStops day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />}
             />
           </div>
           {isOwner && <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}

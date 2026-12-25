@@ -25,6 +25,7 @@ const ItineraryListOptimized = ({
   lockedIds,
   onToggleLock,
   renderPlans, // 날짜 제목 아래에 그 날의 안을 고르는 탭을 그린다
+  renderMissed, // 하루 합계 아래에 지금 안에서 빠진 선택 장소를 그린다
   busy,
   isToggleOptimized,
   dayInfo,
@@ -229,6 +230,7 @@ const ItineraryListOptimized = ({
                         onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
                       <DayTotal time={time} day={night} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />
+                      {renderMissed?.(dayKey)}
                     </div>
                   )}
                 </Draggable>

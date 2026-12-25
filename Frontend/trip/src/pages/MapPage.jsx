@@ -13,7 +13,7 @@ import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
 import { hasOptional, setOptional } from '../lib/needs';
 import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
-import { buildPlans, fillTimes } from '../lib/planBuilder';
+import { buildPlans, fillTimes, forgetSpare, insertStop, keepRemoved } from '../lib/planBuilder';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
@@ -34,6 +34,7 @@ import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
 import DayPlans from '../components/DayPlans';
 import PlanTimes from '../components/PlanTimes';
+import MissedStops from '../components/MissedStops';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
 import { useAuth } from './Login/AuthContext';
@@ -642,8 +643,30 @@ const MapPage = ({
     setFoodInsertTarget(null);
     notify(plans > 1 ? `${day.slice(3)}일차 안 ${plans}개를 만들었어요. 탭을 눌러 비교해보세요.` : `${day.slice(3)}일차는 가능한 안이 하나라 순서만 다시 정했어요.`, 'success');
   };
+  const addMissed = (day, place) => {
+    if (!canEdit()) return;
+    const next = insertStop(plansState, day, place, dayCount, timeBetween);
+    setDayInfo(next.dayInfo);
+    setItineraryByDay(next.itinerary);
+    if (reviewing) setReview({ source: review.source === 'built' ? 'built' : 'manual', itinerary: next.itinerary });
+    setIsOptimized(false);
+    setLastSwap(null);
+    setFoodInsertTarget(null);
+  };
+  // 선택 장소는 안에서 빼도 '더 들를 수 있는 곳'에 남는다.
+  const removePlace = (id) => {
+    const day = DAY_KEYS.find((key) => itineraryByDay[key]?.some((place) => place.id === id));
+    if (day) {
+      const after = { ...plansState, itinerary: { ...itineraryByDay, [day]: itineraryByDay[day].filter((place) => place.id !== id) } };
+      setDayInfo(keepRemoved(plansState, after, day).dayInfo);
+    }
+    removeFromItinerary(id);
+  };
   const askRemovePlan = (day, plan) => {
-    if (window.confirm(`${day.slice(3)}${plan}안을 지울까요? 이 안에 담은 장소 ${itineraryByDay[day]?.length ?? 0}곳도 함께 지워져요.`)) changePlan(removePlan, day, plan);
+    const places = itineraryByDay[day] ?? [];
+    const kept = places.some((place) => place.optional) ? ' 선택 장소는 ‘더 들를 수 있는 곳’에 남아요.' : '';
+    if (!window.confirm(`${day.slice(3)}${plan}안을 지울까요? 이 안에 담은 장소 ${places.length}곳도 함께 지워져요.${kept}`)) return;
+    changePlan((state, key, name) => keepRemoved(state, removePlan(state, key, name), key), day, plan);
   };
   const [editingTrip, setEditingTrip] = useState(false);
   const applyTrip = (info, days) => {
@@ -880,7 +903,7 @@ const MapPage = ({
                     <ItineraryListNormal
                       list={mergedBeforeOptimize}
                       colors={DAY_KEYS.flatMap((key, i) => (itineraryByDay[key] ?? []).map(() => DAY_COLORS[i % DAY_COLORS.length]))}
-                      removeFromItinerary={removeFromItinerary}
+                      removeFromItinerary={removePlace}
                       onSelectPlace={handleSelectInMergedList}
                     />
                   ) : (
@@ -889,7 +912,7 @@ const MapPage = ({
                       calendar={calendar}
                       addDay={dayCount > 1 ? addDay : null}
                       itineraryByDay={itineraryByDay}
-                      removeFromItinerary={removeFromItinerary}
+                      removeFromItinerary={removePlace}
                       onSelectDay={handleSelectDayForFood}
                       onSelectPlace={handleSelectPlaceForFood}
                       onAssignDay={assignDay}
@@ -901,6 +924,8 @@ const MapPage = ({
                           onSwitch={(key, plan) => changePlan(switchPlan, key, plan)} onRemove={askRemovePlan} />
                         <PlanTimes day={day} state={plansState} count={dayCount} />
                       </>}
+                      renderMissed={(day) => <MissedStops day={day} state={plansState} count={dayCount} busy={isBusy} onInsert={addMissed}
+                        onForget={(key, place) => { if (canEdit()) setDayInfo(prev => forgetSpare(prev, key, place)); }} />}
                       busy={isBusy}
                       dayInfo={dayInfo}
                       onPickLodging={pickLodging}
