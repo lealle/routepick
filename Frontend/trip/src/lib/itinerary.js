@@ -133,8 +133,17 @@ export function googlePlaceIdOf(place) {
 
 /** 같은 장소가 이미 있는지. 출처마다 id가 달라도 Google 장소 ID가 같으면 같은 장소입니다. */
 export function hasPlace(itinerary, place) {
+  return findPlace(itinerary, place) !== null;
+}
+
+/** 일정에서 같은 장소를 찾아 { place, dayKey, index }로 돌려줍니다. 없으면 null. */
+export function findPlace(itinerary, place) {
   const keyOf = (item) => googlePlaceIdOf(item) ?? item.id;
-  return Object.values(itinerary).some((places) => places.some((other) => keyOf(other) === keyOf(place)));
+  for (const [dayKey, places] of Object.entries(itinerary)) {
+    const index = places.findIndex((other) => keyOf(other) === keyOf(place));
+    if (index >= 0) return { place: places[index], dayKey, index };
+  }
+  return null;
 }
 
 /**

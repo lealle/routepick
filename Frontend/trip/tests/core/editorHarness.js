@@ -214,7 +214,7 @@ export async function openEditor({ routeId, state, api, optimize, generate, near
   const outputs = {
     list: wired(/<ItineraryListNormal\s+list=\{(\w+)\}/),
     drag: wired(/<DragDropContext onDragEnd=\{(\w+)\}/),
-    add: wired(/<MapClickHandler onPlaceSelect=\{(\w+)\}/),
+    add: wired(/<PlaceInfo onAdd=\{(\w+)\}/),
     optimize: wired(/className="rp-primary"[^>]*?firstClick\(!reviewing \? (\w+)/),
     save: wired(/className="rp-primary"[^>]*?routeId \? \w+ : (\w+)\)/),
     update: wired(/className="rp-primary"[^>]*?routeId \? (\w+) : \w+\)/),

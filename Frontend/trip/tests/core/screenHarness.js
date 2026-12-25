@@ -28,7 +28,7 @@ const FAKES = {
   OwnCalendar: host('calendar'), PlacePhoto: host('photo'), GoogleCredit: host('google-credit'), 'RoutePick.png': {},
   dnd: { DragDropContext: ({ onDragEnd, children }) => h('drag-context', { onDragEnd }, children), Droppable: passDrag, Draggable: passDrag },
   SearchResultItem: host('place-card'), Button: host('button'), 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'google-provider' },
-  MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), MapClickHandler: host('map-click'), SearchBox: { default: () => h('input', { 'aria-label': '장소 검색' }) }, FoodSidebar: host('food-panel'), NearbyFoodController: host('nearby-food'), DemoPlaces: { DemoMap: 'demo-map', DemoSearchBox: () => h('input', { 'aria-label': '예제 장소 검색' }), ApiTargetNotice: 'api-target' },
+  MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), MapClickHandler: host('map-click'), PlaceInfo: host('place-info'), PlacePin: host('map-pin'), NearbyFoodController: host('food-search'), SearchBox: { default: () => h('input', { 'aria-label': '장소 검색' }) }, FoodSidebar: host('food-panel'), DemoPlaces: { DemoMap: 'demo-map', DemoSearchBox: () => h('input', { 'aria-label': '예제 장소 검색' }), ApiTargetNotice: 'api-target' },
 };
 
 /**
@@ -56,6 +56,7 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   const element = (node, inside) => ({
     node,
     select() {},
+    contains(other) { return other === this || inside.includes(other?.node); },
     focus() { if (!node.props.disabled && canFocus(node)) page.activeElement = this; },
     querySelector(selector) {
       const [, name, value] = selector.match(/^\[([\w-]+)="(.*)"\]$/) ?? [];
@@ -97,6 +98,13 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   };
   ui.refresh();
   return ui;
+}
+
+/** 지도에서 장소를 누르고 정보 창의 담기를 누릅니다. 담겼으면 참. */
+export function addFromMap(ui, place) {
+  ui.find('map-click')[0].props.onPlaceSelect(place);
+  ui.refresh();
+  return ui.find('place-info')[0].props.onAdd(place);
 }
 
 /** 서버가 상태 코드로 답한 오류(axios 모양). data는 Spring 오류 본문입니다. */

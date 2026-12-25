@@ -1,12 +1,12 @@
 // MapPage.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { Map, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
-import { calendarDay, dayCountOf, daySpan, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
+import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
@@ -19,6 +19,7 @@ import MapRecenter from '../components/MapRecenter';
 import HandleMapIdle from '../components/HandleMapIdle';
 import NearbySearch from '../components/SearchPlaceButton';
 import PlacePin from '../components/PlacePin';
+import PlaceInfo from '../components/PlaceInfo';
 import RouteLegend from '../components/RouteLegend';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
@@ -418,6 +419,10 @@ const MapPage = ({
   const period = calendar[0] && (dayCount === 1
     ? calendar[0].stamp
     : `${calendar[0].stamp} - ${calendar.at(-1).stamp}`);
+  // 정보 창에 띄운 장소. 담겨 있으면 일정의 장소와 자리를, 아니면 담을 날짜를 기준으로 보여 준다.
+  const [openPlace, setOpenPlace] = useState(null);
+  const opened = openPlace && findPlace(itineraryByDay, openPlace);
+  const visitDate = calendar[Number((opened?.dayKey ?? addDay).slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
   const mergedBeforeOptimize = unassigned.concat(DAY_KEYS.flatMap(key => itineraryByDay[key] || []));
@@ -921,7 +926,7 @@ const MapPage = ({
             mapTypeControl={false}
             streetViewControl={false}
           >
-            <MapClickHandler onPlaceSelect={onAddPlace} />
+            <MapClickHandler onPlaceSelect={setOpenPlace} />
             {initialSearchKeyword && (
               <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={handleManualSearch} />
             )}
@@ -937,7 +942,7 @@ const MapPage = ({
 
             {/* 마커 렌더링 */}
             {activeTab === "search" && searchResults.map((place) => (
-                <PlacePin key={place.id} place={place} kind={['restaurant', 'tourist_attraction'].includes(place.type) ? 'nearby' : 'search'} onClick={() => onAddPlace(place)} action="일정에 추가" />
+                <PlacePin key={place.id} place={place} kind={['restaurant', 'tourist_attraction'].includes(place.type) ? 'nearby' : 'search'} onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
 
             {activeTab === "itinerary" && DAY_KEYS.map((dayKey, dayIndex) => {
@@ -947,11 +952,7 @@ const MapPage = ({
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
                       <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1}
-                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="주변 맛집 보기" onClick={() => {
-                          const pos = isOptimized && findPlacePosition(place);
-                          if (pos) handleSelectPlaceForFood(place, pos.dayKey, pos.index);
-                          else handleSelectPlaceForFood(place);
-                        }} />
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => setOpenPlace(place)} />
                     ))}
                     {isOptimized && dayPlaces.map((place, idx) => {
                       if (idx === dayPlaces.length - 1) return null;
@@ -962,13 +963,25 @@ const MapPage = ({
               })}
 
             {activeTab === "itinerary" && unassigned.map((place) => (
-                <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="unassigned" onClick={() => handleSelectPlaceForFood(place)} action="주변 맛집 보기" />
+                <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="unassigned" onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
+            {openPlace?.isCustom && !opened && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
 
             {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
                 <PlacePin key={r.id || r.place_id} place={r} kind="nearby" />
             ))}
           </Map>}
+          {!demo && openPlace && (
+            <PlaceInfo onAdd={onAddPlace} onClose={() => setOpenPlace(null)}
+              place={opened?.place ?? openPlace} visitDate={visitDate}
+              position={opened && `${opened.dayKey === 'day0' ? '날짜 미지정 ·' : `${opened.dayKey.slice(3)}일차`} ${opened.index + 1}번째`}
+              actions={() => opened && (
+                <button type="button" onClick={() => {
+                  handleSelectPlaceForFood(opened.place, opened.dayKey, opened.index);
+                  setIsSidebarOpen(true); // 음식점 목록은 사이드바 안에 있다
+                }}>주변 맛집</button>
+              )} />
+          )}
           {!demo && activeTab === 'itinerary' && isOptimized && (
             <RouteLegend days={DAY_KEYS} itinerary={itineraryByDay} colors={DAY_COLORS} />
           )}
