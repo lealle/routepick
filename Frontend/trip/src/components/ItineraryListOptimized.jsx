@@ -188,6 +188,7 @@ const ItineraryListOptimized = ({
                   {(dayProvided, daySnapshot) => (
                     <div
                       className="day-box"
+                      data-day={dayKey}
                       data-add-target={dayKey === addDay || undefined}
                       data-timed={(startTime && dayPlaces.length > 0) || undefined}
                       ref={dayProvided.innerRef}

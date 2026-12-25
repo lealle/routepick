@@ -1,5 +1,5 @@
 // MapDetailPage.jsx
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
 import LodgingLayer from '../components/LodgingLayer';
@@ -8,6 +8,7 @@ import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import DayPlans from '../components/DayPlans';
 import MissedStops from '../components/MissedStops';
+import TodayBar from '../components/TodayBar';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
@@ -20,8 +21,11 @@ import { switchPlan } from '../lib/dayPlans';
 import { calendarDay, sortedDayKeys } from '../lib/itinerary';
 import { lodgingsOf } from '../lib/lodging';
 import { hasOptional } from '../lib/needs';
+import { holdTop } from '../lib/holdTop';
+import { tripDayOn } from '../lib/today';
 
 const CUSTOM_COLOR = "#6C5CE7";
+const CLOCK_MS = 15 * 1000;
 
 const MapDetailPage = ({
   scheduleData,
@@ -43,6 +47,26 @@ const MapDetailPage = ({
   [picked, savedItinerary, savedDayInfo]);
   const dayKeys = sortedDayKeys(itineraryByDay);
   const showNeeds = hasOptional(itineraryByDay, dayInfo);
+
+  // 여행 중에는 오늘부터 보인다. 분이 바뀔 때만 다시 그리고, 화면을 켜 둔 채 날이 바뀌면 다음 날로 옮긴다.
+  const [now, setNow] = useState(() => new Date());
+  const tripDay = tripDayOn(scheduleData?.startDate, scheduleData?.endDate, now);
+  const today = tripDay && itineraryByDay[`day${tripDay}`] ? tripDay : null;
+  const isTravelling = today !== null;
+  useEffect(() => {
+    if (!isTravelling) return undefined;
+    const minuteOf = (date) => Math.floor(date / 60000);
+    const timer = setInterval(() => setNow((last) => { const next = new Date(); return minuteOf(next) === minuteOf(last) ? last : next; }), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, [isTravelling]);
+  useEffect(() => {
+    const list = itineraryList.current;
+    const box = today && list?.querySelector(`[data-day="day${today}"]`);
+    return box ? holdTop(list, box) : undefined;
+  }, [today]);
+  const todayPlaces = today && itineraryByDay[`day${today}`];
+  // 지도는 오늘 갈 곳에 맞춘다. 다른 날의 안을 바꿔 봐도 옮기지 않는다.
+  const todayOnly = useMemo(() => (todayPlaces?.length ? { [`day${today}`]: todayPlaces } : null), [today, todayPlaces]);
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
   const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
@@ -104,6 +128,8 @@ const MapDetailPage = ({
   </div>
 </div>
 
+          {today && <TodayBar day={today} date={calendarDay(scheduleData.startDate, today - 1).label} now={now} itinerary={itineraryByDay}
+            dayInfo={dayInfo} count={dayKeys.length} color={DAY_COLORS[(today - 1) % DAY_COLORS.length]} mapLinks={!demo} />}
           <div className="itinerary-tab" ref={itineraryList}>
             <ItineraryListOptimized
               itineraryByDay={itineraryByDay}
@@ -143,7 +169,7 @@ const MapDetailPage = ({
             disableDefaultUI={false}
           >
             {/* 지도 중심 강제 이동 컴포넌트 */}
-            <MapRecenter center={mapCenter} itinerary={itineraryByDay} lodgings={lodgingsOf(dayInfo, dayKeys.length)} />
+            <MapRecenter center={mapCenter} itinerary={todayOnly ?? itineraryByDay} lodgings={todayOnly ? [] : lodgingsOf(dayInfo, dayKeys.length)} />
             <LodgingLayer days={dayKeys} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS} showRoutes />
 
             {/* 일정 마커 및 경로 표시 */}
@@ -179,7 +205,7 @@ const MapDetailPage = ({
                 );
               })}
           </Map>}
-          {!demo && <RouteLegend days={dayKeys} itinerary={itineraryByDay} colors={DAY_COLORS} />}
+          {!demo && <RouteLegend days={todayOnly ? [`day${today}`] : dayKeys} itinerary={itineraryByDay} colors={DAY_COLORS} />}
         </div>
       </div>
     </Provider>

@@ -1,0 +1,41 @@
+/* 여행 중에 목록 위에 붙어 있는 줄. 아래 시간선(DayTimeline.css)과 시각, 이름의 세로줄을 맞춘다. */
+.today-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid #d4d4d4;
+  background: white;
+  color: #142138;
+}
+.today-bar p { margin: 0; }
+.today-date { color: var(--day-color); font-size: 15px; font-weight: 700; line-height: 1.5; }
+.today-next { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; min-height: 69px; margin-top: 6px; } /* 이름이 한 줄이어도 높이가 같다 */
+.today-clock { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.2; }
+.today-clock > span { display: block; font-size: 14px; letter-spacing: 0; line-height: 1.45; }
+.today-place strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 17px; line-height: 1.35; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.today-place span { font-size: 15px; line-height: 1.5; }
+.today-bar .rp-map-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: #1556cf;
+  color: white;
+  font-size: 15px;
+  text-decoration: none;
+}
+.today-bar .rp-map-link:hover { background: #1246ad; }
+.today-bar .rp-map-link:focus-visible { outline: 3px solid #1556cf; outline-offset: 2px; }
+
+@media (max-width: 840px) {
+  .today-next { grid-template-columns: 66px minmax(0, 1fr) auto; }
+}
+
+/* 화면 전체가 함께 움직이는 배치에서는 오늘 목록이 이 줄에 가리지 않게 그 높이만큼 내려 놓는다 */
+@media (max-width: 700px) and (orientation: portrait), (max-height: 600px) {
+  .trip-detail:has(.today-bar) .day-box { scroll-margin-top: 47px; }
+  .trip-detail:has(.today-next) .day-box { scroll-margin-top: 122px; }
+}
