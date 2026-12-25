@@ -2,6 +2,7 @@
 import React from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
+import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
@@ -13,12 +14,14 @@ import { useParams } from 'react-router-dom'; // ★ 필수 import
 // 12.17 수정
 import Button from 'react-bootstrap/Button';
 import { sortedDayKeys } from '../lib/itinerary';
+import { lodgingsOf } from '../lib/lodging';
 
 const CUSTOM_COLOR = "#6C5CE7";
 
 const MapDetailPage = ({
   scheduleData,
   itineraryByDay,
+  dayInfo, // 날짜별 숙소. 모양은 lib/dayInfo.js에 있다
   mapCenter,
   DAY_COLORS,
   API_KEY,
@@ -92,6 +95,7 @@ const MapDetailPage = ({
           <div className="itinerary-tab">
             <ItineraryListOptimized
               itineraryByDay={itineraryByDay}
+              dayInfo={dayInfo}
               setItineraryByDay={() => {}} // 읽기 전용이라 빈 함수 전달
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
@@ -122,7 +126,8 @@ const MapDetailPage = ({
             disableDefaultUI={false}
           >
             {/* 지도 중심 강제 이동 컴포넌트 */}
-            <MapRecenter center={mapCenter} itinerary={itineraryByDay} />
+            <MapRecenter center={mapCenter} itinerary={itineraryByDay} lodgings={lodgingsOf(dayInfo, dayKeys.length)} />
+            <LodgingLayer days={dayKeys} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS} showRoutes />
 
             {/* 일정 마커 및 경로 표시 */}
             {dayKeys.map((dayKey, dayIndex) => {
