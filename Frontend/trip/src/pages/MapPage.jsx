@@ -8,7 +8,7 @@ import { useParams } from 'react-router-dom';
 import { scrollToStop } from '../lib/scrollToStop';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockAssigned, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
-import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
+import { dayInfoPlaces, dropStaleTravel, savedValues } from '../lib/dayInfo';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
@@ -16,6 +16,7 @@ import { hasOptional, setOptional } from '../lib/needs';
 import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, moveDay, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
 import { buildPlans, fillTimes, forgetSpare, insertStop, keepRemoved } from '../lib/planBuilder';
 import { planNames } from '../lib/planNames';
+import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
@@ -32,6 +33,7 @@ import HandleMapIdle from '../components/HandleMapIdle';
 import NearbySearch from '../components/SearchPlaceButton';
 import PlacePin from '../components/PlacePin';
 import PlaceInfo from '../components/PlaceInfo';
+import UndoRemove from '../components/UndoRemove';
 import NearbyAlternatives from '../components/NearbyAlternatives';
 import LodgingAction from '../components/LodgingAction';
 import LodgingLayer from '../components/LodgingLayer';
@@ -378,7 +380,7 @@ const MapPage = ({
   };
   // day0은 편집 중에만 쓰는 미지정 목록이다. 날짜와 저장 대상에서는 제외한다.
   const [targetDay, setTargetDay] = useState('day0');
-  const [showPhotos, setShowPhotos] = useState(true);
+  const [showPhotos, setShowPhotos] = useState(readShowPhotos);
   const onAddPlace = (place) => {
     if (!canEdit()) return false;
     if (demo && !isDemoPlace(place)) {
@@ -550,6 +552,7 @@ const MapPage = ({
   // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소, 날짜별 값, 고친 제목과 날짜. 핀과 보기 방식은 저장하지 않으므로 뺀다.
   const contentOf = (itinerary, days, info) => JSON.stringify([info, (itinerary.day0 ?? []).map((place) => googlePlaceIdOf(place) ?? place.id),
     savedValues(itinerary, days, dayCount)]);
+  const [removed, setRemoved] = useState(null); // 바로 전에 지운 장소 { place, before, after }. before는 지우기 전의 plansState, after는 지운 직후의 내용(contentOf)이다
   const [savedContent, setSavedContent] = useState(null); // 이 화면에서 마지막으로 저장한 내용
   const submitRoute = async (send) => {
     if (saving.current || pending) return;
@@ -573,6 +576,7 @@ const MapPage = ({
       saved = await send();
       if (saved) {
         setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
+        setRemoved(null);
         dropDraft(memberId, routeId); // 저장하면 곧 다른 화면으로 옮겨 아래 효과가 돌지 않는다
       }
       else storedPlaces.current.clear();
@@ -752,13 +756,24 @@ const MapPage = ({
   // 선택 장소는 안에서 빼도 '더 들를 수 있는 곳'에 남는다.
   const removePlace = (id) => {
     if (id === selectedPlace?.id) closeFoodPanel();
-    const day = DAY_KEYS.find((key) => itineraryByDay[key]?.some((place) => place.id === id));
-    if (day) {
-      const after = { ...plansState, itinerary: { ...itineraryByDay, [day]: itineraryByDay[day].filter((place) => place.id !== id) } };
-      setDayInfo(keepRemoved(plansState, after, day).dayInfo);
-    }
+    const day = Object.keys(itineraryByDay).find((key) => itineraryByDay[key].some((place) => place.id === id));
+    const place = itineraryByDay[day].find((item) => item.id === id);
+    const without = { ...plansState,
+      itinerary: dropStaleTravel(itineraryByDay, { ...itineraryByDay, [day]: itineraryByDay[day].filter((item) => item !== place) }) };
+    const after = day === 'day0' ? without : keepRemoved(plansState, without, day);
+    if (after.dayInfo !== dayInfo) setDayInfo(after.dayInfo);
+    setRemoved({ place, before: plansState, after: contentOf(after.itinerary, after.dayInfo, trip) });
     removeFromItinerary(id);
   };
+  // 지운 뒤에 아무것도 고치지 않았을 때만 되돌린다. 그사이 바꾼 날짜 고정은 그대로 둔다.
+  const undoRemove = () => {
+    setItineraryByDay(removed.before.itinerary);
+    setDayInfo(removed.before.dayInfo);
+    const { place: { id }, before: { locks } } = removed;
+    if (locks.has(id)) setLockedIds(prev => lockDay(prev, id, locks.get(id)));
+    setRemoved(null);
+  };
+  const canUndo = removed?.after === content;
   const askRemovePlan = (day, plan) => {
     const places = itineraryByDay[day] ?? [];
     const kept = places.some((place) => place.optional) ? ' 선택 장소는 ‘들를 수 있는 곳’ 목록에 남아요.' : '';
@@ -918,8 +933,8 @@ const MapPage = ({
                     <button type="button" className="rp-photo-switch" role="switch"
                       aria-label="일정에 장소 사진 표시" aria-checked={showPhotos}
                       title={showPhotos ? '사진을 접고 간결한 목록으로 보기' : '장소 사진 펼치기'}
-                      onClick={() => setShowPhotos(visible => !visible)}>
-                      사진 <span aria-hidden="true" />
+                      onClick={() => { keepShowPhotos(!showPhotos); setShowPhotos(!showPhotos); }}>
+                      사진 <b>{showPhotos ? '끄기' : '켜기'}</b><span aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -1061,8 +1076,10 @@ const MapPage = ({
                   )}
                 </div>
 
+                {notice && canUndo && <UndoRemove place={removed.place} busy={isBusy} onUndo={undoRemove} />}
                 {!notice && (
                   <div className="rp-actions">
+                    {canUndo && <UndoRemove place={removed.place} busy={isBusy} onUndo={undoRemove} />}
                     {!isLoggedIn && (
                       <p className="rp-login-tip">
                         저장하려면 <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>하고 돌아와주세요.

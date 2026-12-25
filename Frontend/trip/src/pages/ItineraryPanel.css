@@ -446,7 +446,25 @@
   color: white;
 }
 
-.rp-planner :is(.rp-photo-switch, .rp-target-label, .rp-period, .rp-calendar-number, .rp-weekday,
+/* 사진과 출처는 함께 접는다. 같은 목록을 유지해 전환할 때 사진을 다시 요청하지 않는다. */
+.rp-planner .rp-compact .result-photo { display: none; }
+
+/* 바로 전에 지운 장소를 되돌리는 줄. 저장 단추 바로 위에 붙는다. */
+.rp-planner .rp-undo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 4px var(--rp-pad);
+  background: var(--rp-tint);
+  color: var(--rp-ink);
+  font-size: 15px;
+}
+.rp-planner .rp-actions .rp-undo { margin: -8px calc(-1 * var(--rp-pad)) 8px; }
+.rp-planner .rp-undo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rp-planner .rp-undo button { flex: none; min-height: 40px; padding: 0; border: 0; background: none; color: var(--rp-blue); font: inherit; font-weight: 700; }
+
+.rp-planner :is(.rp-target-label, .rp-period, .rp-calendar-number, .rp-weekday,
                 .rp-count, .rp-review-label) {
   display: none;
 }
@@ -500,6 +518,7 @@
     font-size: 13px;
     font-weight: 600;
   }
+  .rp-planner .rp-photo-switch b { display: none; }
   .rp-planner .rp-photo-switch span {
     display: flex;
     width: 32px;
@@ -666,8 +685,6 @@
   .rp-planner .itinerary-scroll .result-rating { font-size: 12px; color: var(--rp-muted); gap: 4px; }
   .rp-planner .itinerary-scroll .result-rating span { color: inherit; margin: 0; }
   .rp-planner .itinerary-scroll .result-rating[data-unrated] { display: none; }
-  /* 사진과 출처는 함께 접는다. 같은 목록을 유지해 전환할 때 사진을 다시 요청하지 않는다. */
-  .rp-planner .rp-compact .result-photo { display: none; }
   .rp-planner .rp-compact .result-card { min-height: 60px; padding-block: 7px; }
   .rp-planner .rp-compact .result-info {
     display: grid;
@@ -743,6 +760,19 @@
   }
   .rp-planner .rp-days { padding-top: 8px; }
   .rp-planner .rp-days-label { margin: 0; }
+  .rp-planner .rp-photo-switch {
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 0;
+    background: transparent;
+    color: var(--rp-blue);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .rp-planner .rp-photo-switch b { font-weight: inherit; }
+  .rp-planner .rp-trip-edit { order: 1; }
 
   /* 손가락으로 누르는 버튼. 크기만 키우고 장소 이름 자리는 카드 여백에서 얻는다. */
   .rp-planner .rp-trip-edit,
