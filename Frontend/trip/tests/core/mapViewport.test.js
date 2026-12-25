@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHooks } from './editorHarness.js';
 import { loadScreen } from './screenHarness.js';
 import { thumbSlots } from '../../src/lib/pinLayout.js';
 import { displayPhoto, observePhoto, photoFor } from '../../src/lib/displayedPhotos.js';
@@ -7,23 +8,35 @@ import { displayPhoto, observePhoto, photoFor } from '../../src/lib/displayedPho
 const center = { lat: 35, lng: 135 };
 const end = { lat: 35.01, lng: 135.01 };
 
-async function openMap() {
+async function openMap({ width = 1000 } = {}) {
   const calls = [];
-  const kept = {};
+  const div = { clientHeight: 920, clientWidth: width };
+  const sized = new Set();
   class Bounds {
     points = [];
     extend(p) { this.points.push(p); }
   }
   const map = {
-    getDiv: () => ({ clientHeight: 920, clientWidth: 1000 }),
+    getDiv: () => div,
     fitBounds: (bounds, padding) => calls.push(['fit', bounds.points, padding]),
     panTo: p => calls.push(['pan', p]),
   };
+  class ResizeObserver {
+    constructor(run) { this.run = run; }
+    observe() { sized.add(this.run); }
+    disconnect() { sized.delete(this.run); }
+  }
+  const { api, instance, flush, unmount } = createHooks();
   const Component = await loadScreen('components/MapRecenter.jsx', {
-    env: { window: { google: { maps: { LatLngBounds: Bounds } } } },
-    fakes: { react: { useEffect: fn => fn(), useRef: () => kept }, 'react-google-maps': { useMap: () => map } },
+    env: { window: { google: { maps: { LatLngBounds: Bounds } } }, ResizeObserver },
+    fakes: { react: api, 'react-google-maps': { useMap: () => map } },
   });
-  return { calls, show: (itinerary, at = center) => Component({ center: at, itinerary }) };
+  const draw = instance();
+  return {
+    calls, close: unmount,
+    show: (itinerary, at = center) => flush(() => draw(Component, { center: at, itinerary })),
+    resize: async (next) => { div.clientWidth = next; sized.forEach((run) => run()); await new Promise((done) => setTimeout(done, 250)); },
+  };
 }
 
 async function draw(itinerary) {
@@ -54,6 +67,30 @@ test('경로를 보다가 장소를 담거나 검색 탭을 열어도 처음 위
   assert.deepEqual(calls, []);
   const found = { lat: 35.2, lng: 138.9 };
   show(null, found);
+  assert.deepEqual(calls, [['pan', found]]);
+});
+
+test('패널이 지도를 덮어 폭이 거의 없으면 맞추지 않고, 지도가 넓어지면 마지막 일정에 맞춘다', async () => {
+  const { calls, show, resize } = await openMap({ width: 36 });
+  show({ day1: [center], day2: [end] });
+  assert.deepEqual(calls, [], '폭이 36px일 때 맞추면 세계 지도까지 작아진다');
+  const moved = { lat: 35.3, lng: 135.3 };
+  show({ day1: [center], day2: [moved] });
+  show(null); // 장소를 담으면 경로를 지운다
+  assert.deepEqual(calls, []);
+  await resize(390);
+  assert.deepEqual(calls.map(([kind, points]) => [kind, points]), [['fit', [center, moved]]]);
+  await resize(36);
+  await resize(390);
+  assert.equal(calls.length, 1, '맞춘 뒤에는 사용자가 보던 자리를 지킨다');
+});
+
+test('지도가 넓어지기 전에 다른 장소를 찾으면 그 장소로 간다', async () => {
+  const { calls, show, resize } = await openMap({ width: 36 });
+  show({ day1: [center], day2: [end] });
+  const found = { lat: 35.2, lng: 138.9 };
+  show(null, found);
+  await resize(390);
   assert.deepEqual(calls, [['pan', found]]);
 });
 
