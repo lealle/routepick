@@ -219,19 +219,24 @@ const MapPage = ({
   =============================== */
   const [openPlace, setOpenPlace] = useState(null);
   const [around, setAround] = useState(null); // '근처 다른 곳'의 결과
-  const [foodFocus, setFoodFocus] = useState(null);
+  const [mapFocus, setMapFocus] = useState(null);
+  const [selectedPlace, setSelectedPlace] = useState(null);
   const [foodRadius, setFoodRadius] = useState(700);
   const [foodResults, setFoodResults] = useState(null);
   const [foodSelection, setFoodSelection] = useState(null);
   const [showNearbyResult, setShowNearbyResult] = useState(false);
 
   // 검색 도중 일정을 정렬하거나 날짜를 옮겨도 클릭한 항목의 현재 자리를 기준으로 한다.
-  const selectedPlace = foodFocus?.place;
   const foodDay = selectedPlace && Object.keys(itineraryByDay).find(day =>
     itineraryByDay[day].some(item => item.id === selectedPlace.id));
   const showFoodPanel = Boolean(foodDay);
   const restaurants = showFoodPanel ? (foodResults ?? []).filter(item => !hasPlace(itineraryByDay, item)) : [];
 
+  // 일정 핀은 정보창과 지도만 갱신하고 기존 맛집 검색 기준은 유지한다.
+  const selectStopPin = place => {
+    setOpenPlace(place);
+    setMapFocus({ place });
+  };
   const handleSelectPlaceForFood = place => {
     if (demo) return;
     if (!hasPosition(place)) {
@@ -242,7 +247,8 @@ const MapPage = ({
     setAround(null);
     setFoodSelection(null);
     if (place !== selectedPlace) setFoodResults(null);
-    setFoodFocus({ place });
+    setSelectedPlace(place);
+    setMapFocus({ place });
     setShowNearbyResult(false);
   };
   const handleSelectDayForFood = day => {
@@ -400,7 +406,7 @@ const MapPage = ({
   };
   const closeFoodPanel = () => {
     setFoodSelection(null);
-    setFoodFocus(null);
+    setSelectedPlace(null);
   };
   const searchFromMap = place => {
     closeFoodPanel();
@@ -1058,7 +1064,7 @@ const MapPage = ({
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setFoodResults} />
             )}
-            <MapRecenter focus={showFoodPanel ? foodFocus : null} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
+            <MapRecenter focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (
@@ -1078,7 +1084,7 @@ const MapPage = ({
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
                       <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
-                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => setOpenPlace(place)} />
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => selectStopPin(place)} />
                     ))}
                     {activeTab === "itinerary" && isOptimized && dayPlaces.map((place, idx) => {
                       if (idx === dayPlaces.length - 1) return null;

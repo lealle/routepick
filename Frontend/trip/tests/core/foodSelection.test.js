@@ -48,6 +48,28 @@ async function editor(t, reply) {
   return { ui, requests, lat };
 }
 
+test('일정 핀은 누를 때마다 해당 위치로 이동하고 정보창을 열되 주변 맛집 검색은 바꾸지 않는다', async t => {
+  const { ui, requests } = await editor(t);
+  const secondPin = () => ui.find('map-pin').filter(pin => pin.props.kind === 'stop')[1];
+  await ui.press(secondPin());
+  const first = focus(ui);
+  assert.equal(first.place.name, '장소 2');
+  assert.equal(ui.find('rp-info').length, 1);
+  assert.equal(ui.find('food-sidebar').length, 0);
+  assert.equal(requests.length, 0);
+  await ui.press(secondPin());
+  assert.notEqual(focus(ui), first);
+  assert.equal(focus(ui).place, first.place);
+
+  await ui.press(ui.find('place-item')[0]);
+  assert.equal(focus(ui).place.name, '장소 1');
+  assert.equal(requests.length, 1);
+  await ui.press(secondPin());
+  assert.equal(focus(ui).place.name, '장소 2');
+  assert.match(ui.text, /기준: 장소 1/);
+  assert.equal(requests.length, 1);
+});
+
 test('추천 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시 검색한다', async t => {
   const { ui, requests, lat } = await editor(t);
   await ui.press(ui.find('place-item')[0]);

@@ -37,6 +37,7 @@ const MapDetailPage = ({
   const navigate = useNavigate();
   // 여기서 바꿔 본 안은 저장하지 않는다.
   const [picked, setPicked] = useState({});
+  const [mapFocus, setMapFocus] = useState(null);
   const { itinerary: itineraryByDay, dayInfo } = useMemo(() => Object.entries(picked)
     .reduce((state, [day, plan]) => switchPlan(state, day, plan), { itinerary: savedItinerary, dayInfo: savedDayInfo, locks: new globalThis.Map() }),
   [picked, savedItinerary, savedDayInfo]);
@@ -143,7 +144,7 @@ const MapDetailPage = ({
             disableDefaultUI={false}
           >
             {/* 지도 중심 강제 이동 컴포넌트 */}
-            <MapRecenter center={mapCenter} itinerary={itineraryByDay} lodgings={lodgingsOf(dayInfo, dayKeys.length)} />
+            <MapRecenter focus={mapFocus} center={mapCenter} itinerary={itineraryByDay} lodgings={lodgingsOf(dayInfo, dayKeys.length)} />
             <LodgingLayer days={dayKeys} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS} showRoutes />
 
             {/* 일정 마커 및 경로 표시 */}
@@ -158,6 +159,7 @@ const MapDetailPage = ({
                       <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
                         place={place} kind="stop" day={dayIndex + 1} order={idx + 1}
+                        onClick={() => setMapFocus({ place })} previewOnClick action="지도 중심으로 이동"
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} optional={showNeeds ? place.optional === true : undefined}
                       />
                     ))}
