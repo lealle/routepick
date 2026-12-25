@@ -48,7 +48,7 @@ async function editor(t, reply) {
   return { ui, requests, lat };
 }
 
-test('사진은 핀을 확대하고 핀 클릭은 테두리와 카드 강조를 유지한다. 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시 검색한다', async t => {
+test('추천 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시 검색한다', async t => {
   const { ui, requests, lat } = await editor(t);
   await ui.press(ui.find('place-item')[0]);
   const first = focus(ui);
@@ -57,12 +57,11 @@ test('사진은 핀을 확대하고 핀 클릭은 테두리와 카드 강조를 
   assert.equal(pins(ui).length, 2);
   assert.equal(ui.find('food-preview').length, 2);
   await ui.press(ui.find('food-preview')[1]);
-  assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), [false, true]);
+  assert.deepEqual(pins(ui).map(pin => pin.props.selected), [false, true]);
   assert.equal(ui.find('rp-info').length, 0);
   await ui.press(pins(ui)[0]);
   assert.equal(ui.find('rp-info').length, 0);
   assert.deepEqual(ui.find('food-item').map(card => !!card.props['data-active']), [true, false]);
-  assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), [false, false]);
   assert.deepEqual(pins(ui).map(pin => pin.props.selected), [true, false]);
   await ui.press(pins(ui)[1]);
   assert.deepEqual(pins(ui).map(pin => pin.props.selected), [false, true]);
@@ -84,16 +83,15 @@ test('사진은 핀을 확대하고 핀 클릭은 테두리와 카드 강조를 
   assert.equal(pins(ui).length, 0);
 });
 
-test('핀을 누른 뒤 같은 사진이나 다른 사진을 누르면 해당 핀 하나만 확대하고 카드를 맞춘다', async t => {
+test('핀과 사진 중 어느 쪽을 눌러도 같은 핀 하나와 카드만 강조한다', async t => {
   const { ui, requests } = await editor(t);
   await ui.press(ui.find('place-item')[0]);
   const first = focus(ui);
-  await ui.press(pins(ui)[0]);
-  for (const index of [0, 1]) {
-    await ui.press(ui.find('food-preview')[index]);
+  for (const [source, index] of [['pin', 0], ['photo', 0], ['photo', 1], ['pin', 1], ['pin', 0]]) {
+    await ui.press(source === 'pin' ? pins(ui)[index] : ui.find('food-preview')[index]);
     const selected = [index === 0, index === 1];
     assert.deepEqual(pins(ui).map(pin => pin.props.selected), selected);
-    assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), selected);
+    assert.deepEqual(ui.find('food-preview').map(photo => photo.props['aria-pressed']), selected);
     assert.deepEqual(ui.find('food-item').map(card => !!card.props['data-active']), selected);
     assert.equal(ui.find('rp-info').length, 0);
     assert.equal(focus(ui), first);
@@ -115,7 +113,6 @@ test('빈 지도 클릭은 추천 핀과 카드 강조만 해제하고 다음 �
     assert.ok(ui.find('food-item').some(card => card.props['data-active']));
     clickEmpty();
     assert.deepEqual(pins(ui).map(pin => pin.props.selected), [false, false]);
-    assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), [false, false]);
     assert.deepEqual(ui.find('food-item').map(card => !!card.props['data-active']), [false, false]);
     assert.equal(ui.find('rp-info').length, 0);
     assert.equal(focus(ui), first);
@@ -151,7 +148,7 @@ test('사진이 없는 추천도 선택할 수 있고 반경을 바꾸면 강조
   const { ui, requests } = await editor(t, (count, food) => [{ ...food(count), photos: [] }]);
   await ui.press(ui.find('place-item')[0]);
   await ui.press(ui.find('food-preview')[0]);
-  assert.equal(pins(ui)[0].props.enlarged, true);
+  assert.equal(pins(ui)[0].props.selected, true);
   await ui.press(pins(ui)[0]);
   assert.equal(ui.find('rp-info').length, 0);
   assert.equal(ui.find('food-item')[0].props['data-active'], true);
@@ -163,7 +160,6 @@ test('사진이 없는 추천도 선택할 수 있고 반경을 바꾸면 강조
   ui.refresh();
   await ui.settle();
   assert.equal(ui.find('rp-info').length, 0);
-  assert.equal(pins(ui)[0].props.enlarged, false);
   assert.equal(pins(ui)[0].props.selected, false);
   assert.equal(focus(ui), first);
   assert.deepEqual(requests.map(r => r.radius), [700, 1200]);

@@ -84,7 +84,7 @@ const FoodSidebar = ({
           restaurants.map((r) => (
             <div key={r.id} className="food-item" data-active={selection?.id === r.id || undefined}>
               <button type="button" className="food-preview" aria-label={`${r.name} 지도 핀 강조`}
-                aria-pressed={selection?.id === r.id && !selection?.fromPin} onClick={() => onHighlight(r)}>
+                aria-pressed={selection?.id === r.id} onClick={() => onHighlight(r)}>
                 {r.photoUrl
                   ? <FoodPhoto restaurant={r} />
                   : <span className="food-item-image food-image-empty">이미지 없음</span>}

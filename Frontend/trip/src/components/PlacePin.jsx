@@ -68,7 +68,7 @@ function captionOf({ kind, place, day, order }) {
  * 지도 핀. kind는 stop(날짜에 담은 곳), unassigned(미지정), search(검색 결과), nearby(주변 장소), lodging(숙소).
  * optional이 true면 선택 장소, false면 필수 장소 표시를 더하고, 없으면 표시하지 않는다.
  */
-function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, action, selected, enlarged, showPhotos = true }) {
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, action, selected, showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -154,7 +154,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
       onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
-      <button type="button" className="rp-stop" data-kind={kind} aria-pressed={selected} data-enlarged={enlarged || undefined}
+      <button type="button" className="rp-stop" data-kind={kind} aria-pressed={selected}
         aria-label={[caption, name, action].filter(Boolean).join(', ')}
         onClick={event => {
           event.stopPropagation();

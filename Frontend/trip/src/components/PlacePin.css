@@ -176,7 +176,7 @@
   transition: transform .16s ease-out, background-color .16s, color .16s;
 }
 .rp-pin-anchor:has(.rp-stop[aria-pressed="true"]) { z-index: 5; }
-.rp-pin-group .rp-stop[data-kind="nearby"][data-enlarged] {
+.rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed="true"] {
   --pin-color: #1565c0;
   transform: scale(1.2);
   color: white;
@@ -184,7 +184,7 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 2px white;
 }
-.rp-stop[data-kind="nearby"][data-enlarged]::after { background: var(--pin-color); }
+.rp-stop[data-kind="nearby"][aria-pressed="true"]::after { background: var(--pin-color); }
 @media (prefers-reduced-motion: reduce) {
   .rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed] { transition: none; }
 }

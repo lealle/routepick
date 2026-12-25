@@ -384,7 +384,7 @@ const MapPage = ({
   const period = calendar[0] && (dayCount === 1
     ? calendar[0].stamp
     : `${calendar[0].stamp} - ${calendar.at(-1).stamp}`);
-  // 핀을 누르면 테두리를 유지하고, 목록 사진을 누르면 핀을 확대한다. 같은 핀을 다시 눌러도 카드로 돌아간다.
+  // 핀과 사진은 같은 장소를 강조한다. 핀을 누른 경우에만 목록을 열고 해당 카드로 스크롤한다.
   const selectFood = (restaurant, fromPin) => {
     setOpenPlace(null);
     setAround(null);
@@ -1099,7 +1099,6 @@ const MapPage = ({
             {restaurants.map(r => (
               !(isAroundOpen && choices.some(({ place }) => place.id === r.id)) &&
                 <PlacePin key={r.id} place={r} kind="nearby" selected={r.id === foodSelection?.id}
-                  enlarged={r.id === foodSelection?.id && !foodSelection?.fromPin}
                   onClick={() => selectFood(r, true)} action="목록에서 강조" />
             ))}
             {isAroundOpen && choices.map(({ place }) => (
