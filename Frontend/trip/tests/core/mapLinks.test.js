@@ -23,6 +23,11 @@ test('길찾기는 두 곳과 이동 수단을 넘긴다. 버스는 대중교통
   assert.equal(directionsLink({ from: STATION, to: { id: 'custom-2' }, mode: 'WALK' }), null);
 });
 
+test('출발지를 주지 않은 길찾기는 Google이 지금 있는 곳에서 시작한다', () => {
+  assert.deepEqual(read(directionsLink({ to: PIER, mode: 'WALK' }))[1], { api: '1', destination: '35.0849,138.8577', travelmode: 'walking' });
+  assert.equal(directionsLink({ from: { id: 'custom-2' }, to: PIER, mode: 'WALK' }), null, '출발지를 주었는데 어디인지 모르면 열지 않는다');
+});
+
 const nested = {
   MapLink: 'components/MapLink.jsx',
   LodgingStop: 'components/LodgingStop.jsx', LegTime: 'components/LegTime.jsx', StayTime: 'components/StayTime.jsx',

@@ -1,0 +1,23 @@
+/* 첫 화면 맨 위에서 오늘 일정을 바로 여는 한 줄. 넓은 화면에서는 검색창과 폭을 맞춘다. */
+.today-trip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: 650px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  border-bottom: 1px solid #d4d4d4;
+  color: #142138;
+  text-align: left;
+  text-decoration: none;
+}
+.today-trip span { min-width: 0; font-size: 15px; line-height: 1.5; }
+.today-trip strong { display: block; overflow: hidden; font-size: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.today-trip b { display: flex; flex: none; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 6px; background: #1556cf; color: white; font-size: 15px; }
+.today-trip:hover b { background: #1246ad; }
+.today-trip:focus-visible { outline: 3px solid #1556cf; outline-offset: -3px; }
+@media (min-width: 701px) {
+  .today-trip { padding-inline: 0; }
+}

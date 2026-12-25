@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { notify } from '../../lib/notify';
+import TodayTrip from '../../components/TodayTrip';
 
 
 // 모달 + css들
@@ -72,6 +73,7 @@ function IntroCommponent() {
 
       {/* 그림 1들어갈 예정 */}
       <div>
+        <TodayTrip />
         {welcome && (
           <div className="welcome-banner" role="status">
             <div>

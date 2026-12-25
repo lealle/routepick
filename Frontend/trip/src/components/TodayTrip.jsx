@@ -1,0 +1,40 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { calendarDay } from '../lib/itinerary';
+import { tripDayOn } from '../lib/today';
+import api from '../pages/Login/axiosConfig';
+import { useAuth } from '../pages/Login/AuthContext';
+import useRouteLogic from '../pages/Route/useRouteLogic';
+import './TodayTrip.css';
+
+/** 첫 화면 맨 위에서 오늘이 들어 있는 내 일정을 바로 여는 줄. 그런 일정이 없거나 목록을 받지 못하면 그리지 않는다. */
+const TodayTrip = () => {
+  const { user } = useAuth();
+  const { encodeId } = useRouteLogic();
+  const [trips, setTrips] = useState([]);
+  const memberId = user?.memberId;
+
+  useEffect(() => {
+    if (!memberId) return undefined;
+    let active = true;
+    // 첫 화면은 로그인 없이도 보는 곳이라 로그인이 끝났어도 로그인 화면으로 보내지 않는다.
+    api.get(`/sts/api/route/member/${encodeId(memberId)}`, { _skipLoginRedirect: true })
+      .then(({ data }) => { if (active && Array.isArray(data)) setTrips(data); })
+      .catch(() => {}); // 목록은 '나의 여행지'에서 다시 볼 수 있다
+    return () => { active = false; setTrips([]); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberId]);
+
+  const now = new Date();
+  return trips.map(({ routeId, title, startDate, endDate }) => {
+    const day = tripDayOn(startDate, endDate, now);
+    return day && (
+      <Link key={routeId} className="today-trip" to={`/mapdetail/${encodeId(routeId)}`}>
+        <span><strong>{title}</strong> 오늘 {calendarDay(startDate, day - 1).label} · {day}일차</span>
+        <b>오늘 일정 보기</b>
+      </Link>
+    );
+  });
+};
+
+export default TodayTrip;
