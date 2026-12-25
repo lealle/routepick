@@ -152,15 +152,17 @@ test('찾는 동안 창을 닫으면 늦게 온 결과가 다시 나타나지 �
   assert.deepEqual(names(ui, 'nearby'), []);
 });
 
-test('주변 맛집 핀을 누르면 정보 창이 열린다', async (t) => {
+test('주변 맛집 핀은 접힌 목록을 열고 해당 카드를 강조한다', async (t) => {
   const { ui } = await open(t);
   await ui.press(pins(ui, 'stop')[0]);
   await press(ui, '주변 맛집');
   ui.find('food-search')[0].props.onResults([{ ...searched(8), type: 'restaurant' }]);
   ui.refresh();
+  await ui.press(ui.find('sidebar-toggle-btn')[0]);
   await ui.press(pins(ui, 'nearby')[0]);
-  assert.match(ui.text, /장소 8/);
-  assert.ok(button(ui, '담기'));
+  assert.equal(ui.find('rp-info').length, 0);
+  assert.equal(ui.find('sidebar-container')[0].props.inert, false);
+  assert.deepEqual(ui.find('food-panel')[0].props.selection, { id: searched(8).id, fromPin: true });
 });
 
 test('바꿔 넣은 뒤 숙소를 정하면 예전 숙소의 이동 시간이 살아나지 않게 되돌리기를 거둔다', async (t) => {

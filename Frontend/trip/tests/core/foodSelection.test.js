@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { searched } from './editorHarness.js';
+import { openScreen } from './screenHarness.js';
+
+const nested = {
+  TabButton: 'components/TabButton.jsx', SearchResultItem: 'components/SearchResultItem.jsx',
+  ItineraryListNormal: 'components/ItineraryListNormal.jsx', ItineraryListOptimized: 'components/ItineraryListOptimized.jsx',
+  FoodSidebar: 'components/FoodSidebar.jsx', NearbyFoodController: 'components/NearbyFoodController.jsx',
+  PlaceInfo: 'components/PlaceInfo.jsx', MapPage: 'pages/MapPage.jsx',
+};
+const focus = ui => ui.find('recenter')[0].props.focus;
+const pins = ui => ui.find('map-pin').filter(pin => pin.props.kind === 'nearby');
+const stops = ui => ui.find('map-pin').filter(pin => pin.props.kind === 'stop').map(pin => pin.props.place.name);
+let nextLat = 35;
+
+async function editor(t, reply) {
+  const requests = [];
+  const lat = nextLat++;
+  const food = (n, rating = 4.6) => ({
+    id: `restaurant-${lat}-${n}`, displayName: `식당 ${n}`, rating, userRatingCount: 112,
+    formattedAddress: `테스트로 ${n}`, location: { lat: () => lat + n / 1000, lng: () => 127 },
+    photos: [{ getURI: () => `photo-${n}` }],
+  });
+  const lib = { Place: class {
+    constructor({ id }) { this.id = id; }
+    async fetchFields() { Object.assign(this, { location: { lat: () => lat, lng: () => 127 } }); }
+    static async searchNearby({ locationRestriction: { center, radius } }) {
+      requests.push({ center, radius });
+      return { places: reply ? await reply(requests.length, food) : [food(1), food(2), food(3, 3.4)] };
+    }
+  } };
+  const ui = await openScreen('map.jsx', {
+    nested, state: { schedule: { startDate: '2026-12-29', endDate: '2026-12-30', diffDays: 1 } },
+    viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' },
+    document: { addEventListener() {}, removeEventListener() {} },
+    modules: { 'react-google-maps': { Map: 'map', APIProvider: 'provider', useMapsLibrary: () => lib } },
+  });
+  t.after(ui.close);
+  await ui.press(ui.find('rp-day')[0]);
+  for (const n of [1, 2]) {
+    ui.find('map-click')[0].props.onPlaceSelect({ ...searched(n), lat, lng: 126 + n });
+    ui.refresh();
+    await ui.press(ui.find('rp-info-add')[0]);
+  }
+  await ui.press(ui.find('rp-day')[1]); // 다른 날이 담을 날짜여도 기준 장소 뒤에 추가
+  await ui.press(ui.find('tab-button')[1]);
+  return { ui, requests, lat };
+}
+
+test('사진은 핀을 확대하고 핀 클릭은 테두리와 카드 강조를 유지한다. 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시 검색한다', async t => {
+  const { ui, requests, lat } = await editor(t);
+  await ui.press(ui.find('place-item')[0]);
+  const first = focus(ui);
+  assert.equal(first.place.name, '장소 1');
+  assert.equal(first.panOnly, false);
+  assert.equal(pins(ui).length, 2);
+  assert.equal(ui.find('food-preview').length, 2);
+  await ui.press(ui.find('food-preview')[1]);
+  assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), [false, true]);
+  assert.equal(ui.find('rp-info').length, 0);
+  await ui.press(pins(ui)[0]);
+  assert.equal(ui.find('rp-info').length, 0);
+  assert.deepEqual(ui.find('food-item').map(card => !!card.props['data-active']), [true, false]);
+  assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), [false, false]);
+  assert.deepEqual(pins(ui).map(pin => pin.props.selected), [true, false]);
+  await ui.press(pins(ui)[1]);
+  assert.deepEqual(pins(ui).map(pin => pin.props.selected), [false, true]);
+  await ui.press(pins(ui)[0]);
+  assert.deepEqual(stops(ui), ['장소 1', '장소 2']);
+  assert.equal(focus(ui), first);
+  assert.equal(requests.length, 1);
+  await ui.press(ui.find('food-add-icon')[0]);
+  assert.deepEqual(stops(ui), ['장소 1', '식당 1', '장소 2']);
+  assert.equal(focus(ui).place.name, '식당 1');
+  assert.equal(focus(ui).panOnly, true);
+  assert.equal(ui.find('rp-info').length, 0);
+  assert.equal(pins(ui).length, 1);
+  assert.deepEqual(requests[1], { center: { lat: lat + .001, lng: 127 }, radius: 700 });
+  await ui.press(ui.find('food-add-icon')[0]);
+  assert.deepEqual(stops(ui), ['장소 1', '식당 1', '식당 2', '장소 2']);
+  assert.equal(focus(ui).panOnly, true);
+  assert.equal(requests.length, 3);
+  assert.equal(pins(ui).length, 0);
+});
+
+test('빈 지도 클릭은 추천 핀과 카드 강조만 해제하고 다음 클릭은 직접 고른 위치를 연다', async t => {
+  const { ui, requests, lat } = await editor(t);
+  await ui.press(ui.find('place-item')[0]);
+  const first = focus(ui);
+  const clickEmpty = () => {
+    ui.find('map-click')[0].props.onPlaceSelect({ id: 'custom-1', isCustom: true, lat, lng: 127 });
+    ui.refresh();
+  };
+  for (const target of [() => pins(ui)[0], () => ui.find('food-preview')[1]]) {
+    await ui.press(target());
+    assert.ok(pins(ui).some(pin => pin.props.selected));
+    assert.ok(ui.find('food-item').some(card => card.props['data-active']));
+    clickEmpty();
+    assert.deepEqual(pins(ui).map(pin => pin.props.selected), [false, false]);
+    assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), [false, false]);
+    assert.deepEqual(ui.find('food-item').map(card => !!card.props['data-active']), [false, false]);
+    assert.equal(ui.find('rp-info').length, 0);
+    assert.equal(focus(ui), first);
+    assert.equal(requests.length, 1);
+  }
+  clickEmpty();
+  assert.equal(ui.find('rp-info-input').length, 1);
+});
+
+test('전체 순서의 실제 카드에서도 이동하며 늦게 온 이전 검색 결과는 무시한다', async t => {
+  const wait = Promise.withResolvers();
+  const { ui, requests } = await editor(t, async (count, food) => {
+    if (count === 1) await wait.promise;
+    return [food(count)];
+  });
+  const button = text => ui.find(node => node.type === 'button' && node.props.children === text)[0];
+  await ui.press(button('현재 순서 유지'));
+  await ui.press(button('전체 순서'));
+  await ui.press(ui.find('result-card')[0]);
+  await ui.press(ui.find('result-card')[1]);
+  assert.equal(focus(ui).place.name, '장소 2');
+  assert.equal(requests.length, 2);
+  wait.resolve();
+  await ui.settle();
+  assert.deepEqual(pins(ui).map(pin => pin.props.place.name), ['식당 2']);
+  const prev = focus(ui);
+  await ui.press(ui.find('result-card')[1]);
+  assert.notEqual(focus(ui), prev);
+  assert.equal(requests.length, 2);
+});
+
+test('사진이 없는 추천도 선택할 수 있고 반경을 바꾸면 강조가 사라진다', async t => {
+  const { ui, requests } = await editor(t, (count, food) => [{ ...food(count), photos: [] }]);
+  await ui.press(ui.find('place-item')[0]);
+  await ui.press(ui.find('food-preview')[0]);
+  assert.equal(pins(ui)[0].props.enlarged, true);
+  await ui.press(pins(ui)[0]);
+  assert.equal(ui.find('rp-info').length, 0);
+  assert.equal(ui.find('food-item')[0].props['data-active'], true);
+  const first = focus(ui);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  ui.find('input').find(input => input.props.type === 'range').props.onChange({ target: { value: '1200' } });
+  ui.refresh();
+  t.mock.timers.tick(500);
+  ui.refresh();
+  await ui.settle();
+  assert.equal(ui.find('rp-info').length, 0);
+  assert.equal(pins(ui)[0].props.enlarged, false);
+  assert.equal(pins(ui)[0].props.selected, false);
+  assert.equal(focus(ui), first);
+  assert.deepEqual(requests.map(r => r.radius), [700, 1200]);
+  await ui.press(ui.find('food-add-icon')[0]);
+  assert.equal(requests[2].radius, 1200);
+});

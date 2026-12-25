@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { observePhoto, photoFor } from '../lib/displayedPhotos';
+import { observePhoto, photoFor, requestPreview } from '../lib/displayedPhotos';
 import { NEED_NAMES, NEED_SHAPES } from '../lib/needs';
 import { hasPosition } from '../lib/placeDetails';
 import { registerPin } from '../lib/pinLayout';
@@ -68,7 +68,7 @@ function captionOf({ kind, place, day, order }) {
  * 지도 핀. kind는 stop(날짜에 담은 곳), unassigned(미지정), search(검색 결과), nearby(주변 장소), lodging(숙소).
  * optional이 true면 선택 장소, false면 필수 장소 표시를 더하고, 없으면 표시하지 않는다.
  */
-function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, action, showPhotos = true }) {
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, action, selected, enlarged, showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -123,7 +123,11 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   }, [host, map, maps, lat, lng]);
 
   useEffect(() => {
-    slot.current?.ready(Boolean(photo && showPhotos));
+    if (open && showPhotos && !photo) requestPreview(place);
+  }, [open, showPhotos, place, photo]);
+
+  useEffect(() => {
+    slot.current?.ready(Boolean(photo && !photo.previewOnly && showPhotos));
   }, [photo, showPhotos, map, maps, lat, lng]);
 
   useEffect(() => {
@@ -150,7 +154,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
       onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
-      <button type="button" className="rp-stop" data-kind={kind} aria-label={[caption, name, action].filter(Boolean).join(', ')}
+      <button type="button" className="rp-stop" data-kind={kind} aria-pressed={selected} data-enlarged={enlarged || undefined}
+        aria-label={[caption, name, action].filter(Boolean).join(', ')}
         onClick={event => {
           event.stopPropagation();
           if (onClick) { setOpen(false); onClick(); }
@@ -161,7 +166,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
           <path d={NEED_SHAPES[need]} />
         </svg>}
       </button>
-      {showPhotos && thumb && photo && <div className="rp-thumb-pin">
+      {showPhotos && thumb && photo && !photo.previewOnly && <div className="rp-thumb-pin">
         <PreviewPhoto photo={photo} width={224} />
         <GoogleCredit credits={photo.credits} source={photo.source} />
       </div>}
