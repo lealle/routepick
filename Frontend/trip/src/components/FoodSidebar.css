@@ -133,6 +133,14 @@
   line-height: 1.2;
 }
 
+/* 좁은 화면에는 나란히 놓을 자리가 없어 일정 목록 위에 겹친다. 닫으면 목록이 보인다. */
+@media (max-width: 840px) {
+  .sidebar-container:has(.food-sidebar) { position: relative; }
+  .sidebar-container .food-sidebar { position: absolute; inset: 0; width: 100%; }
+  .mappage-container:has(.open .food-sidebar) .searchbox-overlay { visibility: hidden; }
+  .food-sidebar .food-add-icon { min-width: 44px; min-height: 44px; }
+}
+
 /* 음식점 hover 효과 */
 .food-item {
   transition: background-color 0.15s ease;

@@ -1,4 +1,4 @@
-// 지도에서 장소를 고르면, 정보를 받는 동안 화면이 다시 그려져도 그 장소를 잃지 않습니다.
+// 지도에서 누른 곳은 정보 창으로만 넘깁니다. 담거나 조회하거나 이름을 묻지 않습니다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openScreen } from './screenHarness.js';
@@ -6,43 +6,38 @@ import { openScreen } from './screenHarness.js';
 async function openMap() {
   const listeners = new Set();
   const map = { registered: 0, addListener: (_, run) => { map.registered++; listeners.add(run); return { remove: () => listeners.delete(run) }; } };
-  let answer;
-  const props = { onPlaceSelect: () => true };
-  const places = {};
+  const opened = [];
+  const props = { onPlaceSelect: () => assert.fail('이전 화면의 함수를 불렀습니다.') };
   const ui = await openScreen('components/MapClickHandler.jsx', {
     props,
-    modules: {
-      'react-google-maps': { useMap: () => map, useMapsLibrary: () => places },
-      mapsPlaces: { getDetails: () => new Promise((resolve, reject) => { answer = { resolve, reject }; }) },
-    },
+    modules: { 'react-google-maps': { useMap: () => map, useMapsLibrary: () => assert.fail('정보는 정보 창이 조회합니다.') } },
   });
-  const click = () => [...listeners].forEach((run) => run({ stop() {}, placeId: 'p1' }));
-  const place = { place_id: 'p1', name: '경복궁', geometry: { location: { lat: () => 37, lng: () => 127 } } };
-  return { ui, props, map, listeners, click, reply: () => answer.resolve(place) };
+  props.onPlaceSelect = (place) => { opened.push(place); }; // 부모가 다시 그려지며 함수가 바뀐다
+  ui.refresh();
+  const click = (event) => [...listeners].forEach((run) => run({ stop() { event.stopped = true; }, ...event }));
+  return { ui, map, listeners, click, opened };
 }
 
-test('조회하는 동안 화면이 다시 그려져도 고른 장소를 최신 일정에 추가한다', async () => {
-  const { ui, props, map, click, reply } = await openMap();
-  click();
-  const added = [];
-  props.onPlaceSelect = (place) => { added.push(place.name); return true; }; // 부모가 다시 그려지며 함수가 바뀐다
-  ui.refresh();
-  reply();
+test('장소를 누르면 화면이 다시 그려진 뒤에도 최신 정보 창에 그 장소를 연다', async () => {
+  const { ui, map, click, opened } = await openMap();
+  const event = { placeId: 'p1' };
+  click(event);
   await ui.settle();
-  assert.deepEqual(added, ['경복궁']);
-  assert.match(ui.log.alerts.join(), /경복궁 · 일정에 추가했어요/);
+  assert.deepEqual(opened, [{ id: 'p1', isPOI: true }]);
   assert.equal(map.registered, 1);
+  assert.deepEqual(ui.log.alerts, []);
 });
 
-test('화면을 떠난 뒤 온 응답은 버린다', async () => {
-  const { ui, props, listeners, click, reply } = await openMap();
-  const added = [];
-  props.onPlaceSelect = (place) => { added.push(place.name); return true; };
-  ui.refresh();
-  click();
+test('빈 땅을 누르면 이름을 묻는 창 없이 이름을 적을 장소를 연다', async () => {
+  const { ui, click, opened } = await openMap();
+  click({ latLng: { lat: () => 35.1, lng: () => 138.8 } });
+  assert.deepEqual(ui.log.prompts, []);
+  assert.match(opened[0].id, /^custom-/);
+  assert.deepEqual([opened[0].isCustom, opened[0].name, opened[0].lat, opened[0].lng], [true, '', 35.1, 138.8]);
+});
+
+test('화면을 떠나면 더는 듣지 않는다', async () => {
+  const { ui, listeners } = await openMap();
   ui.close();
-  reply();
-  await ui.settle();
-  assert.deepEqual(added, []);
   assert.equal(listeners.size, 0);
 });

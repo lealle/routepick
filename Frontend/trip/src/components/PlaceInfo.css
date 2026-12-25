@@ -1,0 +1,96 @@
+/* 지도 왼쪽. 위는 검색창, 아래는 Google 로고와 날짜 안내 자리를 비운다. */
+.rp-info {
+  position: absolute;
+  top: 112px;
+  left: 16px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 32px));
+  max-height: calc(100% - 200px);
+  background: white;
+  color: #142138;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #142c4638, 0 0 0 1px #1d40651f;
+  font: 500 14px/1.5 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.rp-info:focus { outline: none; }
+.rp-info:focus-visible { outline: 3px solid #103967; }
+.rp-info :is(button, a, input):focus-visible { outline: 3px solid #103967; outline-offset: 2px; }
+.rp-info-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 4px; }
+.rp-info-photo { margin-bottom: 10px; }
+.rp-info-photo img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
+.rp-info h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; line-height: 1.4; }
+.rp-info-body:not(:has(.rp-info-photo)) h2 { padding-right: 36px; }
+.rp-info p { margin: 0 0 4px; }
+.rp-info small { color: #566579; font-size: 12px; }
+.rp-info-closed { color: #b3261e; font-size: 16px; }
+.rp-info-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border: 1px solid #8796a8;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.rp-info-link { display: inline-flex; align-items: center; min-height: 40px; color: #1556cf; text-decoration: underline; text-underline-offset: 3px; }
+.rp-info .rp-info-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffffe8;
+  color: #142138;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.rp-info-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px 14px; }
+.rp-info-actions p { margin: 0; font-weight: 700; }
+.rp-info-actions p:not(:empty) { flex: 1 1 100%; }
+.rp-info-actions button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #1556cf;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rp-info-actions .rp-info-add { background: #1556cf; color: white; }
+.rp-info-actions button:disabled { background: #edf1f6; color: #59697c; cursor: not-allowed; }
+.rp-info .rp-info-retry { min-height: 40px; padding: 0 6px; border: 0; background: none; color: #1556cf; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 840px) {
+  .rp-info { top: auto; bottom: 30px; left: 8px; width: calc(100% - 16px); max-height: 55%; }
+  .rp-info-photo img { height: 110px; }
+  .rp-info-body { padding-top: 12px; }
+}
+@media (max-width: 600px) {
+  /* 목록을 펼친 휴대폰에서는 지도 칸이 몇 px뿐이다. */
+  .sidebar-container.open ~ .map-container .rp-info { visibility: hidden; }
+}
+@media (max-height: 600px) {
+  .rp-info { top: auto; bottom: 30px; max-height: calc(100% - 100px); }
+  .rp-info-photo { display: none; }
+  .rp-info-body h2 { padding-right: 36px; }
+}
