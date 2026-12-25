@@ -18,7 +18,9 @@ import { planNames } from '../lib/planNames';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
+import { draftPlaceIds, draftSize, dropDraft, findDraft, keepDraft, openDraft } from '../lib/draft';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
+import { hasPosition, loadPlaceDetails } from '../lib/placeDetails';
 import { notify } from '../lib/notify';
 import api from './Login/axiosConfig';
 import { protectDraft } from './Login/authInterceptor';
@@ -153,6 +155,13 @@ const PlanComparison = ({ before, after, dayInfo, calendar, period, demo, onRest
   );
 };
 
+// 보관한 때를 '12/25 21:40'처럼 보인다
+const draftTime = (at) => {
+  const date = new Date(at);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 const MAX_TRIP_DAYS = 5; // 새 일정 달력(OwnCalendar)과 같은 한도
 
 const MapPage = ({
@@ -178,6 +187,7 @@ const MapPage = ({
   isOptimized,
   setIsOptimized,
   mapCenter,
+  setMapCenter,
   showButton,
   setShowButton,
   DAY_COLORS,
@@ -380,6 +390,8 @@ const MapPage = ({
   const { schedules, savedDayInfo, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, editConflict, title,
     startDate, endDate } = useRouteLogic();
   const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
+  const { isLoggedIn, user } = useAuth();
+  const memberId = user?.memberId ?? null;
 
   // 저장된 일정은 조회에 성공한 뒤에만 고칠 수 있다. 그 전에 저장하면 기존 일정이 지워진다.
   const canEdit = () => {
@@ -525,7 +537,10 @@ const MapPage = ({
         return;
       }
       // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
-      if (await send()) setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
+      if (await send()) {
+        setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
+        dropDraft(memberId, routeId); // 저장하면 곧 다른 화면으로 옮겨 아래 효과가 돌지 않는다
+      }
       else storedPlaces.current.clear();
     } finally {
       saving.current = false;
@@ -564,7 +579,7 @@ const MapPage = ({
   const onUpdateClick = (overwrite = false) => {
     if (!canEdit()) return;
     submitRoute(() => handleUpdateRoute(routeId, {
-      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount), dayInfo }, overwrite));
+      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount), dayInfo, editVersion }, overwrite));
   };
 
   // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
@@ -578,12 +593,57 @@ const MapPage = ({
 
   // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다.
   const isReady = !routeId || (loadedRouteId === routeId && review !== null);
-  const unsaved = isReady
-    && contentOf(itineraryByDay, dayInfo, trip) !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, savedDayInfo, null));
+  const content = contentOf(itineraryByDay, dayInfo, trip);
+  const unsaved = isReady && content !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, savedDayInfo, null));
   useEffect(() => (unsaved ? warnBeforeLeave(window) : undefined), [unsaved]);
   // 최적화했거나 현재 순서를 유지하기로 한 뒤 바뀌지 않은 일정만 저장 단계로 넘긴다.
   const reviewing = isReady && !pending && totalItineraryCount > 0 && sameItinerary(review?.itinerary, itineraryByDay);
-  const isBusy = isOptimizing || isSaving;
+
+  // 저장하지 않은 내용은 바뀔 때마다 이 브라우저에 보관하고, 다시 열면 이어서 할지 묻는다.
+  // 고르기 전에는 보관한 것을 지금 내용으로 덮지 않는다.
+  const [draft, setDraft] = useState(() => findDraft(memberId, routeId));
+  const [editVersion, setEditVersion] = useState(undefined); // 이어서 하는 내용의 바탕이 된 버전. 그 뒤 고친 일정이면 서버가 알려 준다
+  const [isResuming, setIsResuming] = useState(false);
+  const baseVersion = editVersion ?? currentRoute?.editVersion;
+  const asking = isReady && !isLoading && draft !== null && draft.content !== content;
+  useEffect(() => {
+    if (!isReady || isLoading || asking) return;
+    if (draft) setDraft(null); // 보관한 것과 같은 내용이 이미 열려 있다
+    if (!unsaved) { dropDraft(memberId, routeId); return; }
+    // 날짜를 고르지 않은 새 일정은 언제나 오늘부터 시작한다.
+    const dates = trip ?? (!routeId && scheduleData ? { title: '', startDate: schedule.startDate, endDate: schedule.endDate } : null);
+    keepDraft(memberId, routeId, { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion });
+    // 일정에서 저장되는 값은 모두 content에 들어 있다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, isLoading, asking, unsaved, content, reviewing, dayCount, baseVersion, memberId, routeId]);
+  const resumeDraft = async () => {
+    if (!canEdit()) return;
+    if (unsaved && !window.confirm('지금 담은 내용 대신 보관한 일정을 열까요? 지금 담은 내용은 사라져요.')) return;
+    setIsResuming(true);
+    const details = await loadPlaceDetails(draftPlaceIds(draft), API_KEY);
+    setIsResuming(false);
+    const count = (status) => [...details.values()].filter((place) => place.status === status).length;
+    if (count('failed') > 0) {
+      notify('장소 정보를 받지 못해 아직 열지 못했어요. 보관한 일정은 그대로 있으니 연결을 확인하고 다시 눌러주세요.', 'error');
+      return;
+    }
+    if (count('missing') > 0) notify(`장소 ${count('missing')}곳은 Google 지도에서 찾을 수 없어 이름과 위치를 표시하지 못해요.`, 'warning');
+    const opened = openDraft(draft, details);
+    setItineraryByDay(opened.itinerary);
+    setDayInfo(opened.dayInfo);
+    setLockedIds(new globalThis.Map());
+    if (draft.trip) setTrip(draft.trip);
+    if (draft.reviewed) setReview({ source: 'manual', itinerary: opened.itinerary });
+    setEditVersion(draft.editVersion);
+    const first = Object.values(opened.itinerary).flat().find(hasPosition);
+    if (first && !routeId) setMapCenter({ lat: first.lat, lng: first.lng }); // 저장한 일정은 경로에 맞춰 이미 옮겼다
+    setActiveTab('itinerary');
+    setDraft(null);
+  };
+  const discardDraft = () => {
+    if (window.confirm('보관한 일정을 지울까요? 되돌릴 수 없어요.')) setDraft(null);
+  };
+  const isBusy = isOptimizing || isSaving || isResuming;
   // 경로 조회는 구간마다 Google 요청을 쓰므로, 직접 정한 순서는 누를 때만 지도에 잇는다.
   const canShowRoutes = reviewing && !isOptimized && !demo && DAY_KEYS.some((key) => itineraryByDay[key]?.length > 1);
   const [comparing, setComparing] = useState(false);
@@ -671,7 +731,6 @@ const MapPage = ({
     if (reviewing) setReview({ source: review.source, itinerary: next });
   };
   const save = () => (routeId ? onUpdateClick() : onSaveClick());
-  const { isLoggedIn } = useAuth();
   const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
   // 단계가 바뀌면 같은 자리의 버튼 동작도 바뀐다. 더블클릭의 두 번째 클릭은 무시한다.
   const firstClick = (run) => (event) => { if (!(event?.detail > 1)) run(); };
@@ -761,6 +820,16 @@ const MapPage = ({
                 나의 일정 ({totalItineraryCount})
               </TabButton>
             </div>
+
+            {asking && (
+              <div className="rp-draft" role="status">
+                <p><strong>저장하지 않은 일정이 있어요</strong>{draftTime(draft.at)} · 장소 {draftSize(draft)}곳</p>
+                {routeId && draft.editVersion !== currentRoute?.editVersion && <p>그 뒤에 이 일정을 다시 저장했어요. 이어서 저장할 때 덮어쓸지 다시 물어봐요.</p>}
+                {unsaved && <p>고르기 전에는 지금 담는 내용이 보관되지 않아요.</p>}
+                <button type="button" disabled={isBusy} onClick={resumeDraft}>{isResuming ? '여는 중' : '이어서 하기'}</button>
+                <button type="button" data-quiet disabled={isBusy} onClick={discardDraft}>지우기</button>
+              </div>
+            )}
 
             {isReady && (dayCount > 1 || period || totalItineraryCount > 0) && (
               <div className={dayCount > 1 ? 'rp-days' : 'rp-days rp-single'} role="group" aria-labelledby="rp-days-label">

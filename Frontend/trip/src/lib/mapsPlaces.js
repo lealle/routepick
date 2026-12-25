@@ -1,4 +1,6 @@
 // Keep the itinerary's existing view model independent of the Maps JS SDK.
+import { rememberHours } from './openingHours.js';
+
 // 평점과 영업시간은 같은 요금 등급(Enterprise)이다. 항목을 바꾸면 요금 등급도 확인한다.
 // https://developers.google.com/maps/documentation/javascript/place-class-data-fields
 const fields = ['id', 'displayName', 'location', 'formattedAddress', 'rating',
@@ -35,9 +37,11 @@ function normalize(place) {
       ...creditFields(review.authorAttribution && [review.authorAttribution], review.googleMapsURI),
     })),
   };
-  received.set(place.id, { ...result, openingPeriods: place.regularOpeningHours?.periods?.map(({ open, close }) => ({
+  const openingPeriods = place.regularOpeningHours?.periods?.map(({ open, close }) => ({
     open: pointOf(open), close: close && pointOf(close),
-  })) });
+  }));
+  received.set(place.id, { ...result, openingPeriods });
+  rememberHours(place.id, openingPeriods);
   return result;
 }
 

@@ -10,7 +10,9 @@ import NeedMark from "./NeedMark";
 import MapLink from "./MapLink";
 import { clockText, dayTime } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
+import { googlePlaceIdOf } from "../lib/itinerary";
 import { directionsLink, placeLink } from "../lib/mapLinks";
+import { knownHours, visitProblem } from "../lib/openingHours";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 import "./DayTimeline.css";
@@ -18,6 +20,7 @@ import "./DayTimeline.css";
 const ItineraryListOptimized = ({
   dayColors,
   calendar,
+  weekdays, // 달력을 보이지 않는 화면에서 영업시간을 볼 요일. ['월', '화', ...]
   addDay,
   itineraryByDay,
   removeFromItinerary,
@@ -48,7 +51,7 @@ const ItineraryListOptimized = ({
     .filter(key => key !== 'day0')
     .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const pending = itineraryByDay.day0?.length > 0;
-  const renderPlaces = (dayKey, dayPlaces, time) => (
+  const renderPlaces = (dayKey, dayPlaces, time, problems = []) => (
     <Droppable droppableId={dayKey} type="PLACE">
       {(listProvided, snapshot) => (
         <div
@@ -124,6 +127,7 @@ const ItineraryListOptimized = ({
                       )}
                     </SearchResultItem>
                   </div>
+                  {problems[index] && <p className="rp-hours-problem">{problems[index]}</p>}
                   <div className="rp-stop-row">
                     {time && (
                       <StayTime stop={time.stops[index]} showRest={restFrom === place.id} busy={busy}
@@ -170,6 +174,8 @@ const ItineraryListOptimized = ({
               const { start, end } = dayEnds(dayInfo, night, dayKeys.length);
               const { startTime, endTime } = dayInfo?.[dayKey] ?? {};
               const time = dayTime({ places: dayPlaces, start, end, startTime, endTime }, timeBetween);
+              const weekday = weekdays?.[dayIndex] ?? date?.weekday;
+              const problems = time.stops.map(({ place, arrive, leave }) => visitProblem(knownHours(googlePlaceIdOf(place)), weekday, arrive, leave));
 
               return (
                 // Day 자체를 Draggable로 감싸기
@@ -225,14 +231,14 @@ const ItineraryListOptimized = ({
                       {renderPlans?.(dayKey)}
 
                       <LodgingStop place={start} label="출발 숙소" clock={dayPlaces.length > 0 && startTime} link={mapLinks && start && placeLink(start)} />
-                      {renderPlaces(dayKey, dayPlaces, time)}
+                      {renderPlaces(dayKey, dayPlaces, time, problems)}
                       {time.back && (
                         <LegTime key={`${time.back.from.id}-${end.id}`} leg={time.back} busy={busy} link={mapLinks && directionsLink(time.back)}
                           onChange={onChangeTime && (returnTravel => onChangeTime(dayKey, dayPlaces.length - 1, { returnTravel }))} />
                       )}
                       <LodgingStop place={end} label="돌아갈 숙소" clock={clockText(time.finish)} link={mapLinks && end && placeLink(end)} busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
                         onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
-                      <DayTotal time={time} day={night} startTime={startTime} endTime={endTime} busy={busy}
+                      <DayTotal time={time} day={night} problems={problems.filter(Boolean).length} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />
                       {renderMissed?.(dayKey)}
                     </div>

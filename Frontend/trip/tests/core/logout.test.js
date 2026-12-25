@@ -16,6 +16,7 @@ function pressLogout(respond, session = { access_token: 'fixture', refresh_token
   page.done = vm.runInNewContext(`${body}\nlogout()`, {
     console: { log, warn: log, error: log }, window: { location: page.location },
     localStorage: { getItem: (key) => store.get(key) ?? null, removeItem: (key) => store.delete(key) },
+    dropAllDrafts: () => { page.draftsDropped = true; },
     setUser: (user) => { page.user = user; }, setIsLoggedIn: (active) => { page.active = active; },
     // 실제 제한 시간을 기다리지 않도록 짧게 줄이고, 정한 값만 기록합니다.
     AbortSignal: { timeout: (ms) => {
@@ -34,6 +35,7 @@ function pressLogout(respond, session = { access_token: 'fixture', refresh_token
 
 function assertLoggedOut(page) {
   assert.equal(page.store.size, 0);
+  assert.equal(page.draftsDropped, true, '저장하지 않은 일정도 지운다');
   assert.equal(page.user, null);
   assert.equal(page.active, false);
   assert.equal(page.location.href, '/');

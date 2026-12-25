@@ -33,6 +33,10 @@
   .itinerary-scroll .rp-time-form button.rp-time-save:enabled:hover { background: #1246ad; }
 }
 
+/* 도착 시각이 영업시간과 맞지 않는 곳 */
+.rp-hours-problem { margin: 0; padding: 2px 0 2px calc(var(--rail, 0px) + 34px); color: #a22020; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.rp-day-total .rp-hours-note { margin-top: 4px; color: #a22020; }
+
 /* 저장한 일정에서 Google 지도를 여는 링크 */
 .rp-time-row { display: flex; align-items: center; gap: 12px; }
 .rp-stop-row:has(> .rp-map-link) { align-items: baseline; }
