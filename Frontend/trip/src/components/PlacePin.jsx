@@ -2,8 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { observePhoto, photoFor } from '../lib/displayedPhotos';
+import { NEED_NAMES, NEED_SHAPES } from '../lib/needs';
 import { hasPosition } from '../lib/placeDetails';
 import { registerPin } from '../lib/pinLayout';
+import { UNASSIGNED_COLOR } from '../lib/routePalette';
 import GoogleCredit from './GoogleCredit';
 import './PlacePin.css';
 
@@ -33,7 +35,40 @@ function PinPreview({ photo, name, caption }) {
   );
 }
 
-export default function PlacePin({ place, day, order, color = '#155CC5', onClick, action, showPhotos = true }) {
+// 날짜 색은 담은 곳만 쓴다. 나머지는 무채색에 가깝게 두고 모양으로 나눈다.
+const INK = '#2B3D52';
+const FOOD_ICON = 'M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-3 2-4 6-4 11h4';
+const SIGHT_ICON = 'M3 9l9-6 9 6ZM6 12v6M12 12v6M18 12v6M3 21h18';
+
+function PinFace({ kind, place, day, order }) {
+  if (kind === 'stop') return `${day}·${order}`;
+  if (kind === 'nearby') {
+    return <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path d={place.type === 'restaurant' ? FOOD_ICON : SIGHT_ICON} />
+    </svg>;
+  }
+  if (kind === 'lodging') {
+    return <svg viewBox="0 0 36 42" width="36" height="42" aria-hidden="true">
+      <path d="M18 2 34 16v16a3 3 0 0 1-3 3h-8l-5 5-5-5H5a3 3 0 0 1-3-3V16Z" />
+      <path d="M14 28v-9h8v9Z" />
+    </svg>;
+  }
+  return <i aria-hidden="true" />;
+}
+
+function captionOf({ kind, place, day, order }) {
+  if (kind === 'stop') return `일정 ${day}일차 · ${order}번째`;
+  if (kind === 'unassigned') return '날짜 미지정';
+  if (kind === 'lodging') return '숙소';
+  if (kind === 'search') return '검색 결과';
+  return { restaurant: '주변 맛집', tourist_attraction: '관광명소' }[place.type] ?? '근처 장소';
+}
+
+/**
+ * 지도 핀. kind는 stop(날짜에 담은 곳), unassigned(미지정), search(검색 결과), nearby(주변 장소), lodging(숙소).
+ * optional이 true면 선택 장소, false면 필수 장소 표시를 더하고, 없으면 표시하지 않는다.
+ */
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, action, showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -108,20 +143,23 @@ export default function PlacePin({ place, day, order, color = '#155CC5', onClick
   }, [host, map, maps, lat, lng, color, open, thumb, photo, showPhotos]);
 
   const name = place.name?.trim() || place.placeName || '이름 정보 없음';
-  const caption = day ? `${day}일차 · ${order}번째` : order ? `일정 · ${order}번째` :
-    place.type === 'restaurant' ? '주변 맛집' : place.type === 'tourist_attraction' ? '관광명소' : '검색 결과';
+  const need = typeof optional === 'boolean' ? (optional ? 'optional' : 'must') : null;
+  const caption = [captionOf({ kind, place, day, order }), need && NEED_NAMES[need]].filter(Boolean).join(' · ');
   return createPortal(
     <div className="rp-pin-group"
       onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
-      <button type="button" className="rp-stop" aria-label={[caption, name, action].filter(Boolean).join(', ')}
+      <button type="button" className="rp-stop" data-kind={kind} aria-label={[caption, name, action].filter(Boolean).join(', ')}
         onClick={event => {
           event.stopPropagation();
           if (onClick) { setOpen(false); onClick(); }
           else setOpen(true);
         }}>
-        {day ? `${day}·${order}` : order || <i aria-hidden="true" />}
+        <PinFace kind={kind} place={place} day={day} order={order} />
+        {need && <svg className="rp-need" data-need={need} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d={NEED_SHAPES[need]} />
+        </svg>}
       </button>
       {showPhotos && thumb && photo && <div className="rp-thumb-pin">
         <PreviewPhoto photo={photo} width={224} />
@@ -132,3 +170,4 @@ export default function PlacePin({ place, day, order, color = '#155CC5', onClick
   );
 }
 
+export default PlacePin;

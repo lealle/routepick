@@ -3,7 +3,7 @@ import React from "react";
 import { Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem"; // 🔥 컴포넌트 import 12.10 추가
 
-const ItineraryListNormal = ({ list, removeFromItinerary, onSelectPlace, isToggleOptimized }) => {
+const ItineraryListNormal = ({ list, colors, removeFromItinerary, onSelectPlace, isToggleOptimized }) => {
 
   if (isToggleOptimized) {
         return null;
@@ -25,6 +25,7 @@ const ItineraryListNormal = ({ list, removeFromItinerary, onSelectPlace, isToggl
                     ref={provided.innerRef}
                     {...provided.draggableProps}
                     {...provided.dragHandleProps}
+                    style={{ ...provided.draggableProps.style, '--day-color': colors?.[index] }}
                   >
                     
                     {/* 🔥 복잡한 HTML 대신 이거 하나면 끝! */}

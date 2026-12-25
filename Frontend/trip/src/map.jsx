@@ -1,12 +1,15 @@
 // App.jsx (수정 완료 버전)
 
-import React, { useState, useRef } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { DAY_COLORS } from './lib/routePalette.js';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
+import { dropStaleTravel } from './lib/dayInfo.js';
+import { orderByLodging } from './lib/lodging.js';
+import { chosenPlans, sameItinerary } from './lib/dayPlans.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { hasPosition } from './lib/placeDetails.js';
@@ -70,10 +73,16 @@ const App = () => {
   };
 
   // State 초기값으로 함수(initializeItinerary)를 넣어주면 최초 1회 실행됨
-  const [itineraryByDay, setItineraryByDay] = useState(initializeItinerary);
+  const [itineraryByDay, setItinerary] = useState(initializeItinerary);
+  // 어디서 일정을 바꾸든 앞 장소가 달라진 이동 시간은 버린다
+  const setItineraryByDay = useMemo(() => (next) => setItinerary((prev) =>
+    dropStaleTravel(prev, typeof next === 'function' ? next(prev) : next)), []);
+  const [dayInfo, setDayInfo] = useState({}); // 날짜별 시각, 숙소, 다른 안(lib/dayInfo.js)
   // 최적화를 기다리는 동안 일정이 바뀌었는지 비교하기 위한 최신 값
   const latestItinerary = useRef(itineraryByDay);
   useEffect(() => { latestItinerary.current = itineraryByDay; }, [itineraryByDay]);
+  const latestDayInfo = useRef(dayInfo); // 기다리는 동안 정한 숙소도 순서에 쓴다
+  useEffect(() => { latestDayInfo.current = dayInfo; }, [dayInfo]);
 
   const [isOptimized, setIsOptimized] = useState(false); // 지도에 날짜별 경로를 그릴지
   const [lockedIds, setLockedIds] = useState(() => new Map()); // 날짜를 고정한 장소(lib/itinerary.js의 lockDay)
@@ -138,6 +147,7 @@ const App = () => {
       lat,
       lng,
       photos: photosArray,
+      types: place.types, // 머무는 시간의 기본값을 정한다
       type: 'searched'
       
     };
@@ -234,11 +244,13 @@ const handleOptimize = async () => {
     if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
     // 서버가 fixed_day를 모르는 경우(예제 AI)에도 날짜는 지킨다. 이미 지켜졌으면 아무것도 바꾸지 않는다.
-    const optimized = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
+    const assigned = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
+    // 서버는 숙소를 모른다. 숙소가 있는 날은 숙소에서 출발해 숙소로 돌아오는 순서로 다시 정한다.
+    const optimized = dropStaleTravel(itineraryByDay, orderByLodging(assigned, latestDayInfo.current, dayCount));
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
-      itinerary: itineraryByDay, lockedIds, isOptimized,
-      source: review?.itinerary === itineraryByDay ? review.source : null,
+      itinerary: itineraryByDay, lockedIds, isOptimized, plans: chosenPlans(dayInfo),
+      source: sameItinerary(review?.itinerary, itineraryByDay) ? review.source : null,
     };
     setItineraryByDay(optimized);
     setReview({ source: 'optimized', itinerary: optimized, before });
@@ -405,6 +417,8 @@ const handleNearby = async () => {
 
       itineraryByDay={itineraryByDay}
       setItineraryByDay={setItineraryByDay}
+      dayInfo={dayInfo}
+      setDayInfo={setDayInfo}
 
       handleManualSearch={handleManualSearch}
       addToItinerary={addToItinerary}

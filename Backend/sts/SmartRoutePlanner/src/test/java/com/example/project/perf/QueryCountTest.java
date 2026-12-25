@@ -35,6 +35,7 @@ import com.example.project.review.domain.Review;
 import com.example.project.review.repository.ReviewRepository;
 import com.example.project.review.service.ReviewService;
 import com.example.project.route.domain.Route;
+import com.example.project.route.domain.RouteDay;
 import com.example.project.route.domain.RoutePlace;
 import com.example.project.route.repository.RoutePlaceRepository;
 import com.example.project.route.repository.RouteRepository;
@@ -245,5 +246,32 @@ class QueryCountTest {
                 + " anonymous/public=" + anonymousPublic + " (places=" + PLACES_PER_ROUTE + ", before=5)");
         assertThat(ownerPrivate).isLessThanOrEqualTo(5);
         assertThat(anonymousPublic).isLessThanOrEqualTo(5);
+    }
+
+    @Test
+    void 일정_상세는_날짜별_숙소와_다른_안이_늘어도_쿼리_수가_일정하다() {
+        tx.executeWithoutResult(s -> {
+            Route route = routeRepository.findById(firstRouteId).orElseThrow();
+            route.setTotalDays(6);
+            for (int day = 1; day <= 5; day++) {
+                Place hotel = new Place();
+                hotel.setGooglePlaceId("hotel-" + day);
+                RouteDay saved = new RouteDay(route, day);
+                saved.setLodgingPlace(placeRepository.save(hotel));
+                route.getRouteDays().add(saved);
+                RoutePlace other = new RoutePlace();
+                other.setRoute(route);
+                other.setPlace(saved.getLodgingPlace());
+                other.setDayIndex(day);
+                other.setOrderIndex(1);
+                other.setPlan("B");
+                routePlaceRepository.save(other);
+            }
+        });
+
+        long queries = countQueries(() -> routeService.getRouteDetail(firstRouteId, ownerId));
+
+        assertThat(routeService.getRouteDetail(firstRouteId, ownerId).getDays()).hasSize(6);
+        assertThat(queries).isLessThanOrEqualTo(5);
     }
 }

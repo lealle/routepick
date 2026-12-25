@@ -3,14 +3,15 @@ package com.example.project.route.service;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -24,9 +25,12 @@ import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
 import com.example.project.review.repository.ReviewRepository;
 import com.example.project.route.domain.Route;
+import com.example.project.route.domain.RouteDay;
 import com.example.project.route.domain.RoutePlace;
 import com.example.project.route.dto.PlaceSummaryDto;
 import com.example.project.route.dto.RouteCreateRequestDto;
+import com.example.project.route.dto.RouteDayDto;
+import com.example.project.route.dto.RouteDayDto.LodgingResponse;
 import com.example.project.route.dto.RouteDetailResponseDto;
 import com.example.project.route.dto.RouteListItemDto;
 import com.example.project.route.exception.RouteAccessDeniedException;
@@ -80,28 +84,7 @@ public class RouteService {
 
         Route saved = routeRepository.save(route);
 
-        int dayIndex = 1;
-     // day 변수: 해당 날짜에 방문할 장소들의 리스트 (List<SimplePlaceDto>)
-        for (List<RouteCreateRequestDto.SimplePlaceDto> day : dto.getPlaces()) {
-
-            int orderIndex = 1;
-         // [안쪽 for문]: 해당 날짜의 장소(Place)들을 순회합니다.
-            for (RouteCreateRequestDto.SimplePlaceDto sp : day) {
-
-                Place place = requirePlace(places, sp.getPlaceId());
-
-                RoutePlace rp = new RoutePlace();
-                
-                rp.setRoute(saved);
-                rp.setPlace(place);
-                rp.setDayIndex(dayIndex);
-                rp.setOrderIndex(orderIndex);
-
-                routePlaceRepository.save(rp);
-                orderIndex++;
-            }
-            dayIndex++;
-        }
+        saveContent(saved, RouteContent.of(dto), places);
 
         return saved.getId();
     }
@@ -140,33 +123,29 @@ public class RouteService {
         List<RoutePlace> routePlaces =
                 routePlaceRepository.findByRouteIdOrderByDayIndexAscOrderIndexAsc(routeId);
 
-        // 3. 그룹화 및 Place 데이터 매핑
-        Map<Integer, List<PlaceSummaryDto>> grouped = routePlaces.stream()
-                .collect(Collectors.groupingBy(
-                        RoutePlace::getDayIndex,
-                        LinkedHashMap::new,
-                        Collectors.mapping(rp -> {
-                            // ★ 핵심 2: RoutePlace와 매칭된 Place 객체 데이터를 꺼냄 (JPA가 ID 매칭 처리)
-                            Place p = rp.getPlace(); 
-                            
-                            // Place 정보를 담을 DTO 생성
-                            PlaceSummaryDto dto = new PlaceSummaryDto();
-                            // 이름, 주소, 좌표, 평점은 저장하지 않는다. 화면이 googlePlaceId로 새로 받는다.
-                            dto.setId(p.getId());
-                            dto.setGooglePlaceId(p.getGooglePlaceId());
-                            dto.setOrderIndex(rp.getOrderIndex());
+        // 3. 날짜와 안(A, B, C, 남은 장소)마다 모으기
+        Map<Integer, Map<String, List<PlaceSummaryDto>>> byDay = new HashMap<>();
+        for (RoutePlace rp : routePlaces) {
+            byDay.computeIfAbsent(rp.getDayIndex(), day -> new TreeMap<>())
+                    .computeIfAbsent(rp.getPlan(), plan -> new ArrayList<>()).add(summaryOf(rp));
+        }
+        Map<Integer, RouteDay> dayInfo = route.getRouteDays().stream()
+                .collect(Collectors.toMap(RouteDay::getDayIndex, Function.identity()));
 
-                            return dto;
-                        }, Collectors.toList())
-                ));
-
-        // 4. Map -> 2차원 List 변환 (빈 날짜 처리 포함)
+        // 4. 1일차부터 총 일수(totalDays)까지 고른 안과 나머지로 나누기 (빈 날짜 포함)
         List<List<PlaceSummaryDto>> places2d = new ArrayList<>();
-        
-        // 1일차부터 총 일수(totalDays)까지 루프를 돌며 리스트 생성
+        List<RouteDayDto<LodgingResponse, PlaceSummaryDto>> days = new ArrayList<>();
         for (int i = 1; i <= route.getTotalDays(); i++) {
-            List<PlaceSummaryDto> dayPlaces = grouped.getOrDefault(i, Collections.emptyList());
-            places2d.add(dayPlaces);
+            Map<String, List<PlaceSummaryDto>> plans = byDay.getOrDefault(i, new TreeMap<>());
+            RouteDay info = dayInfo.getOrDefault(i, new RouteDay(route, i));
+            for (String plan : info.getPlans().split("")) {
+                plans.putIfAbsent(plan, List.of()); // 장소가 없는 안
+            }
+            places2d.add(Objects.requireNonNullElse(plans.remove(info.getPlan()), List.of()));
+            List<PlaceSummaryDto> spare = Objects.requireNonNullElse(plans.remove(RoutePlace.SPARE), List.of());
+            days.add(new RouteDayDto<>(info.getStartTime(), info.getEndTime(), lodgingOf(info), info.getPlan(),
+                    plans.entrySet().stream().map(plan -> new RouteDayDto.Plan<>(plan.getKey(), plan.getValue())).toList(),
+                    spare));
         }
 
         // 5. 최종 반환
@@ -178,8 +157,31 @@ public class RouteService {
                 route.getEndDate(),
                 places2d, // ★ Place 객체 데이터가 담긴 2차원 리스트
                 route.isPublic(),
-                route.getEditVersion()
+                route.getEditVersion(),
+                days
         );
+    }
+
+    /** 이름, 주소, 좌표, 평점은 저장하지 않는다. 화면이 googlePlaceId로 새로 받는다. 직접 찍은 장소만 이름과 좌표가 있다. */
+    private static PlaceSummaryDto summaryOf(RoutePlace rp) {
+        PlaceSummaryDto dto = new PlaceSummaryDto();
+        if (rp.getPlace() != null) {
+            dto.setId(rp.getPlace().getId());
+            dto.setGooglePlaceId(rp.getPlace().getGooglePlaceId());
+        }
+        dto.setOrderIndex(rp.getOrderIndex());
+        dto.setCustom(rp.getCustom());
+        dto.setStayMin(rp.getStayMin());
+        dto.setOptional(rp.isOptional());
+        dto.setTravel(rp.getTravel());
+        dto.setReturnTravel(rp.getReturnTravel());
+        return dto;
+    }
+
+    private static LodgingResponse lodgingOf(RouteDay day) {
+        Place place = day.getLodgingPlace();
+        return place == null && day.getLodgingCustom() == null ? null
+                : new LodgingResponse(place == null ? null : place.getGooglePlaceId(), day.getLodgingCustom());
     }
     
     
@@ -197,7 +199,7 @@ public class RouteService {
         }
 
         // 일정마다 첫 장소를 따로 조회하면 일정 수만큼 쿼리가 늘어납니다(N+1).
-        // 모든 일정의 장소를 한 번에 순서대로 가져와 일정별 첫 장소만 고릅니다.
+        // 모든 일정의 Google 장소를 한 번에 순서대로 가져와 일정별 첫 장소만 고릅니다.
         List<Long> routeIds = routes.stream().map(Route::getId).toList();
         Map<Long, Place> firstPlaceByRoute = new HashMap<>();
         for (RoutePlace rp : routePlaceRepository.findAllWithPlaceByRouteIds(routeIds)) {
@@ -223,8 +225,14 @@ public class RouteService {
         Route route = routeRepository.findByIdForUpdate(routeId)
                 .orElseThrow(() -> new IllegalArgumentException("Route not found id=" + routeId));
         checkOwner(route, loginUserId);
+        RouteContent content = RouteContent.of(dto);
+        if (dto.getDays() == null) {
+            // 날짜별 값을 모르는 요청이면 저장된 값을 그대로 다시 저장한다.
+            content = savedContent(route).withPlacesOf(content);
+            places = withSavedPlaces(route, places);
+        }
         if (dto.getEditVersion() != null && dto.getEditVersion() != route.getEditVersion()) {
-            if (isSaved(route, dto)) {
+            if (isSaved(route, dto, content)) {
                 return; // 저장한 뒤 응답을 잃고 다시 보낸 같은 내용
             }
             throw new RouteEditConflictException();
@@ -241,24 +249,60 @@ public class RouteService {
         routePlaceRepository.deleteByRouteId(routeId);
 
         // 3. 새 장소 목록 다시 등록 (Insert All) - createRoute와 동일한 로직 적용
-        int dayIndex = 1;
-        for (List<RouteCreateRequestDto.SimplePlaceDto> day : dto.getPlaces()) {
-            int orderIndex = 1;
-            for (RouteCreateRequestDto.SimplePlaceDto sp : day) {
+        saveContent(route, content, places);
+    }
 
-                // sp.getPlaceId()는 Google placeId(String)입니다. 장소는 미리 조회해 둔 것을 씁니다.
-                Place place = requirePlace(places, sp.getPlaceId());
+    private RouteContent savedContent(Route route) {
+        return RouteContent.of(route.getTotalDays(),
+                routePlaceRepository.findByRouteIdOrderByDayIndexAscOrderIndexAsc(route.getId()), route.getRouteDays());
+    }
 
-                RoutePlace rp = new RoutePlace();
-                rp.setRoute(route);
-                rp.setPlace(place);
-                rp.setDayIndex(dayIndex);
-                rp.setOrderIndex(orderIndex);
+    private Map<String, Place> withSavedPlaces(Route route, Map<String, Place> places) {
+        Map<String, Place> all = new HashMap<>(places);
+        Stream.concat(
+                routePlaceRepository.findByRouteIdOrderByDayIndexAscOrderIndexAsc(route.getId()).stream().map(RoutePlace::getPlace),
+                route.getRouteDays().stream().map(RouteDay::getLodgingPlace))
+                .filter(Objects::nonNull).forEach(place -> all.putIfAbsent(place.getGooglePlaceId(), place));
+        return all;
+    }
 
-                routePlaceRepository.save(rp);
-                orderIndex++;
+    /** 날짜별 장소와 값을 저장합니다. 장소는 미리 조회해 둔 것을 쓰고, 일정에 있던 장소 줄은 먼저 지운 상태여야 합니다. */
+    private void saveContent(Route route, RouteContent content, Map<String, Place> places) {
+        List<RouteDay> saved = route.getRouteDays();
+        saved.removeIf(day -> day.getDayIndex() > content.days().size() || content.days().get(day.getDayIndex() - 1).isPlain());
+        for (int i = 0; i < content.days().size(); i++) {
+            RouteContent.Day day = content.days().get(i);
+            int dayIndex = i + 1;
+            if (!day.isPlain()) {
+                RouteDay row = saved.stream().filter(d -> d.getDayIndex() == dayIndex).findFirst().orElseGet(() -> {
+                    RouteDay added = new RouteDay(route, dayIndex);
+                    saved.add(added);
+                    return added;
+                });
+                row.setStartTime(day.startTime());
+                row.setEndTime(day.endTime());
+                row.setPlan(day.plan());
+                row.setPlans(day.plans());
+                row.setLodgingPlace(day.lodging() == null ? null : placeOf(day.lodging(), places));
+                row.setLodgingCustom(day.lodging() == null ? null : day.lodging().custom());
             }
-            dayIndex++;
+            day.stops().forEach((plan, stops) -> {
+                int orderIndex = 1;
+                for (RouteContent.Stop stop : stops) {
+                    RoutePlace rp = new RoutePlace();
+                    rp.setRoute(route);
+                    rp.setPlace(placeOf(stop.spot(), places));
+                    rp.setCustom(stop.spot().custom());
+                    rp.setDayIndex(dayIndex);
+                    rp.setOrderIndex(orderIndex++);
+                    rp.setPlan(plan);
+                    rp.setStayMin(stop.stayMin());
+                    rp.setOptional(stop.optional());
+                    rp.setTravel(stop.travel());
+                    rp.setReturnTravel(stop.returnTravel());
+                    routePlaceRepository.save(rp);
+                }
+            });
         }
     }
 
@@ -304,21 +348,12 @@ public class RouteService {
         checkOwner(ownerId, loginUserId);
     }
 
-    /** 요청한 제목, 기간, 날짜별 장소와 순서가 저장된 것과 같은지. */
-    private boolean isSaved(Route route, RouteCreateRequestDto dto) {
-        List<List<String>> saved = new ArrayList<>();
-        for (int day = 0; day < route.getTotalDays(); day++) {
-            saved.add(new ArrayList<>());
-        }
-        for (RoutePlace rp : routePlaceRepository.findByRouteIdOrderByDayIndexAscOrderIndexAsc(route.getId())) {
-            saved.get(rp.getDayIndex() - 1).add(rp.getPlace().getGooglePlaceId());
-        }
-        List<List<String>> sent = dto.getPlaces().stream()
-                .map(day -> day.stream().map(RouteCreateRequestDto.SimplePlaceDto::getPlaceId).toList()).toList();
+    /** 요청한 제목, 기간, 날짜별 장소와 값이 저장된 것과 같은지. */
+    private boolean isSaved(Route route, RouteCreateRequestDto dto, RouteContent content) {
         return Objects.equals(route.getTitle(), dto.getTitle())
                 && Objects.equals(route.getStartDate(), dto.getStartDate())
                 && Objects.equals(route.getEndDate(), dto.getEndDate())
-                && saved.equals(sent);
+                && content.equals(savedContent(route));
     }
 
     /**
@@ -336,8 +371,9 @@ public class RouteService {
         boolean shortened = requestedPeriod > 0 && requestedPeriod < savedPeriod;
         int lastDayToKeep = shortened ? requestedPeriod : Math.max(requestedPeriod, route.getTotalDays());
         if (sentDays < lastDayToKeep
-                && routePlaceRepository.existsByRouteIdAndDayIndexBetween(route.getId(), sentDays + 1, lastDayToKeep)) {
-            throw new IllegalArgumentException("장소가 저장된 날이 빠져 있어 저장하지 않았습니다. "
+                && (route.getRouteDays().stream().anyMatch(d -> d.getDayIndex() > sentDays && d.getDayIndex() <= lastDayToKeep)
+                || routePlaceRepository.existsByRouteIdAndDayIndexBetween(route.getId(), sentDays + 1, lastDayToKeep))) {
+            throw new IllegalArgumentException("장소나 날짜별 정보가 저장된 날이 빠져 있어 저장하지 않았습니다. "
                     + lastDayToKeep + "일치가 필요한데 " + sentDays + "일치만 받았습니다.");
         }
     }
@@ -348,6 +384,10 @@ public class RouteService {
             return 0;
         }
         return (int) ChronoUnit.DAYS.between(start, end) + 1;
+    }
+
+    private Place placeOf(RouteContent.Spot spot, Map<String, Place> places) {
+        return spot.placeId() == null ? null : requirePlace(places, spot.placeId());
     }
 
     private Place requirePlace(Map<String, Place> places, String googlePlaceId) {

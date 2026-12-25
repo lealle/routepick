@@ -78,6 +78,7 @@ tasks.named('test') {
     inputs.file('../../../docs/upgrade/S1-route-save-key.sql').withPropertyName('routeSaveKeySql')
     inputs.file('../../../docs/upgrade/N16-route-edit-version.sql').withPropertyName('routeEditVersionSql')
     inputs.file('../../../docs/upgrade/N28-token-expires-at.sql').withPropertyName('tokenExpiresAtSql')
+    inputs.file('../../../docs/upgrade/T3-trip-details.sql').withPropertyName('tripDetailsSql')
     useJUnitPlatform {
         if (!project.hasProperty('includeDbTests')) {
             excludeTags 'db'

@@ -10,6 +10,7 @@ import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.member.domain.TravelUser;
 import com.example.project.review.repository.ReviewRepository;
+import com.example.project.route.repository.RouteDayRepository;
 import com.example.project.route.repository.RoutePlaceRepository;
 import com.example.project.route.repository.RouteRepository;
 import com.example.project.security.token.TokenRepository;
@@ -26,6 +27,7 @@ public class WithdrawnAccountRemover {
     private final TravelUserRepository users;
     private final RouteRepository routes;
     private final RoutePlaceRepository routePlaces;
+    private final RouteDayRepository routeDays;
     private final ReviewRepository reviews;
     private final MemberLikeRouteRepository likes;
     private final TokenRepository tokens;
@@ -58,6 +60,7 @@ public class WithdrawnAccountRemover {
         likes.deleteAllByMember(id);
         reviews.deleteAllByMember(id);
         routePlaces.deleteAllByMember(id);
+        routeDays.deleteAllByMember(id);
         routes.deleteAllByMember(id);
         tokens.deleteAllByMember(id);
         jobs.deleteAllByMember(id);

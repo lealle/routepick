@@ -5,7 +5,7 @@
 ## 순서
 
 1. DB를 백업하고 복사본에서 먼저 실행한다.
-2. `W2-route-public-flag.sql`, `S1-route-save-key.sql`, `N16-route-edit-version.sql`, `N28-token-expires-at.sql`. 각 파일의 0번 조회로 이미 추가된 열이 있는지 확인한다. 이전 서버는 이 상태에서도 그대로 쓸 수 있다.
+2. `W2-route-public-flag.sql`, `S1-route-save-key.sql`, `N16-route-edit-version.sql`, `N28-token-expires-at.sql`, `T3-trip-details.sql`. 각 파일의 0번 조회로 이미 추가된 열이나 테이블이 있는지 확인한다. 이전 서버는 이 상태에서도 그대로 쓸 수 있다.
 3. 이전 서버를 끈다.
 4. `P2-place-content-cleanup.sql`. **되돌릴 수 없고, 실행한 뒤에는 이전 서버로 돌아갈 수 없다.**
 5. 새 서버를 `ddl-auto=validate`로 켠다. 표가 맞지 않으면 켜지지 않는다.
@@ -24,4 +24,4 @@
 - 빈 스키마를 `update`로 만든 뒤 `validate`로 다시 켜기.
 - W2, S1, N16, N28의 되돌리기 문장. 문장이 실행되고 일정이 남는 것까지만 봤고, 되돌린 뒤 이전 서버를 켜지는 않았다.
 
-확인하지 않은 것: 데이터가 많을 때 걸리는 시간, 다른 Oracle 버전, 운영 DB, `Backend/sts/RoutePlanner.sql`로 만든 구형 스키마. 구형 스키마는 표와 열이 달라 이 SQL로 맞출 수 없다([안내](../legacy-routeplanner-sql.md)).
+확인하지 않은 것: 그 뒤에 추가한 `T3-trip-details.sql`(H2의 Oracle 호환 모드에서만 실행), 데이터가 많을 때 걸리는 시간, 다른 Oracle 버전, 운영 DB, `Backend/sts/RoutePlanner.sql`로 만든 구형 스키마. 구형 스키마는 표와 열이 달라 이 SQL로 맞출 수 없다([안내](../legacy-routeplanner-sql.md)).

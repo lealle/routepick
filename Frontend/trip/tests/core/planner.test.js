@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { dragInList, ids, savedRoute, searched, sentIds } from './editorHarness.js';
-import { httpError, lostConnection, openScreen } from './screenHarness.js';
+import { addFromMap, httpError, lostConnection, openScreen } from './screenHarness.js';
 
 const REAL = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
 const DEMO = { DEV: true, MODE: 'docker', SSR: true, ROUTEPICK_LOCAL_API: true };
@@ -69,16 +69,91 @@ const planOf = (ui) => ui.find('drag-context').length === 0 ? [] : ui.find('day-
   return names;
 });
 
-test('지도 선택은 실제로 추가될 때만 성공을 알려 중복 안내와 충돌하지 않는다', async t => {
+test('담기는 실제로 추가될 때만 성공을 알려 중복 안내와 충돌하지 않는다', async t => {
   const ui = await open(t);
-  assert.equal(only(ui, 'map-click').props.onPlaceSelect(searched(1)), true);
+  assert.equal(addFromMap(ui, searched(1)), true);
   ui.refresh();
   await ui.settle();
-  assert.equal(only(ui, 'map-click').props.onPlaceSelect(searched(1)), false);
+  assert.equal(addFromMap(ui, searched(1)), false);
+});
+
+test('지도나 검색 핀을 누르면 정보 창만 열리고, 담기를 눌러야 일정에 들어간다', async (t) => {
+  const state = { ...FIVE_DAYS, placeToAdd: searched(2) };
+  const ui = await open(t, { state, window: { history: { replaceState() {} } } });
+  assert.equal(ui.find('place-info').length, 0);
+  only(ui, 'map-click').props.onPlaceSelect(searched(1));
+  ui.refresh();
+  assert.equal(only(ui, 'place-info').props.place.id, searched(1).id);
+  await ui.press(only(ui, 'map-pin'));
+  assert.equal(only(ui, 'place-info').props.place.id, searched(2).id, '창은 하나이고 내용만 바뀐다');
+  assert.equal(only(ui, 'place-info').props.position, null);
+  assert.match(ui.text, /나의 일정 \( 0 \)/);
+
+  await ui.press(days(ui)[2]);
+  assert.equal(only(ui, 'place-info').props.visitDate.label, '12/31 (목)');
+  only(ui, 'place-info').props.onAdd(searched(2));
+  ui.refresh();
+  assert.match(ui.text, /나의 일정 \( 1 \)/);
+  assert.equal(only(ui, 'place-info').props.position, '3일차 1번째');
+  only(ui, 'place-info').props.onClose();
+  ui.refresh();
+  assert.equal(ui.find('place-info').length, 0);
+});
+
+test('빈 땅을 누르면 고른 자리가 지도에 표시되고, 담으면 일정 핀으로 바뀐다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS });
+  const spot = { id: 'custom-1', isCustom: true, name: '', lat: 35.1, lng: 138.8, photos: [] };
+  only(ui, 'map-click').props.onPlaceSelect(spot);
+  ui.refresh();
+  assert.deepEqual(only(ui, 'marker').props.position, { lat: 35.1, lng: 138.8 });
+  only(ui, 'place-info').props.onAdd({ ...spot, name: '전망 좋은 곳' });
+  ui.refresh();
+  await showPlan(ui);
+  assert.equal(ui.find('marker').length, 0);
+  assert.equal(only(ui, 'map-pin').props.place.name, '전망 좋은 곳');
+});
+
+test('날짜를 정하지 않은 장소는 오늘 요일로 영업시간을 본다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS });
+  await add(ui, searched(1));
+  const { position, visitDate } = only(ui, 'place-info').props;
+  assert.equal(position, '날짜 미지정 · 1번째');
+  assert.equal(visitDate.weekday, '일월화수목금토'[new Date().getDay()]);
+});
+
+for (const [name, optimized] of [['경로를 그리기 전', false], ['경로를 그린 뒤', true]]) {
+  test(`번호 핀을 눌러도 주변 검색은 나가지 않고, 주변 맛집을 누를 때만 그 자리에서 찾는다: ${name}`, async (t) => {
+    const ui = await build(t);
+    if (optimized) { await press(ui, '현재 순서 유지'); await press(ui, '경로 보기'); }
+    await ui.press(ui.find('sidebar-toggle-btn')[0]);
+    await ui.press(ui.find('map-pin')[3]);
+    assert.equal(only(ui, 'place-info').props.place.id, searched(4).id);
+    assert.equal(only(ui, 'place-info').props.position, '4일차 1번째');
+    assert.equal(ui.find('food-search').length, 0);
+    assert.equal(ui.find('food-panel').length, 0);
+
+    const { actions, place } = only(ui, 'place-info').props;
+    const near = [actions(place)].flat(9).flatMap((node) => (node?.type === 'button' ? node : node?.props?.children ?? []))
+      .find((node) => labelOf(node) === '주변 맛집');
+    await ui.press(near);
+    assert.equal(only(ui, 'food-search').props.selectedPlace.id, searched(4).id);
+    assert.equal(only(ui, 'sidebar-container').props.inert, false, '접어 둔 목록 안에 결과가 숨지 않는다');
+    only(ui, 'food-panel').props.onAddRestaurant({ ...searched(8), placeId: searched(8).id });
+    ui.refresh();
+    assert.deepEqual(planOf(ui)[3], [4, 8, 5]);
+  });
+}
+
+test('일정에 없는 장소의 정보 창에는 주변 맛집이 없다', async (t) => {
+  const ui = await open(t);
+  only(ui, 'map-click').props.onPlaceSelect(searched(1));
+  ui.refresh();
+  assert.doesNotMatch(JSON.stringify(only(ui, 'place-info').props.actions?.(searched(1)) ?? null), /주변 맛집/);
 });
 
 async function add(ui, place) {
-  ui.find(ui.find('map-click').length ? 'map-click' : 'place-card')[0].props[ui.find('map-click').length ? 'onPlaceSelect' : 'onAdd'](place);
+  if (ui.find('map-click').length) addFromMap(ui, place);
+  else ui.find('place-card')[0].props.onAdd(place);
   ui.refresh();
   await ui.settle();
 }
@@ -818,4 +893,67 @@ test('경로가 있는 날짜는 달력과 범례에서 실제 선과 같은 색
     assert.equal(days(ui)[i].props.style?.['--day-color'], colors[k]);
     assert.equal(swatches[j].props.style?.['--day-color'], colors[k]);
   }
+});
+
+const PINS = { PlacePin: { default: 'pin' } };
+const pinsOf = (ui) => ui.find('pin').map(({ props }) => [props.place.name.replace('장소 ', ''), props.kind, props.day, props.order, props.color]);
+
+test('담자마자 핀, 날짜 단추, 목록이 같은 날짜 색을 쓰고 경로는 아직 조회하지 않는다', async (t) => {
+  const ui = await build(t, { modules: PINS }, [[1, 2], [3], [], [4], [5]]);
+  const color = (i) => days(ui)[i].props.style?.['--day-color'];
+  assert.equal(new Set([0, 1, 3, 4].map(color)).size, 4);
+  assert.deepEqual(pinsOf(ui), [
+    ['1', 'stop', 1, 1, color(0)], ['2', 'stop', 1, 2, color(0)], ['3', 'stop', 2, 1, color(1)],
+    ['4', 'stop', 4, 1, color(3)], ['5', 'stop', 5, 1, color(4)],
+  ]);
+  const boxes = () => ui.find('day-box').map((box) => box.props.style['--day-color']);
+  assert.deepEqual(boxes(), [0, 1, 2, 3, 4].map(color));
+  assert.equal(ui.find('directions').length, 0);
+
+  const before = pinsOf(ui);
+  await press(ui, '현재 순서 유지');
+  assert.equal(ui.find('directions').length, 0, '경로 보기를 누르기 전에는 선이 없다');
+  await press(ui, '전체 순서');
+  assert.deepEqual(ui.find('place-item').map((row) => row.props.style['--day-color']), [0, 0, 1, 3, 4].map(color));
+  await press(ui, '경로 보기');
+  assert.deepEqual(pinsOf(ui), before);
+  assert.deepEqual(ui.find('directions').map((n) => n.props.color), [color(0)]);
+  assert.deepEqual(ui.find('rp-legend-day').map((n) => n.props.style['--day-color']), [0, 1, 3, 4].map(color));
+});
+
+test('날짜를 정하지 않은 장소는 번호 없는 미지정 핀이고 목록에도 날짜 색과 번호가 없다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS, modules: PINS });
+  await add(ui, searched(1));
+  await showPlan(ui);
+  assert.deepEqual(pinsOf(ui), [['1', 'unassigned', undefined, undefined, undefined]]);
+  assert.equal(only(ui, 'place-card').props.index, '');
+  assert.ok(!days(ui).some((day) => day.props.style['--day-color'] === only(ui, 'rp-unassigned').props.style['--day-color']));
+});
+
+test('장소 찾기 화면에서도 담은 곳은 담은 핀으로 보이고 검색 핀과 겹치지 않는다', async (t) => {
+  const ui = await open(t, { state: { ...FIVE_DAYS, placeToAdd: searched(1) }, modules: PINS });
+  await ui.press(days(ui)[1]);
+  addFromMap(ui, searched(2));
+  ui.refresh();
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 4)), [['1', 'search', undefined, undefined], ['2', 'stop', 2, 1]]);
+  addFromMap(ui, searched(1));
+  ui.refresh();
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 4)), [['2', 'stop', 2, 1], ['1', 'stop', 2, 2]]);
+  assert.equal(ui.find('directions').length, 0);
+});
+
+test('검색 결과와 근처 장소는 다른 종류의 핀이고 근처 음식점도 같은 체계를 쓴다', async (t) => {
+  const ui = await open(t, { state: { ...FIVE_DAYS, placeToAdd: searched(1) }, modules: PINS });
+  assert.deepEqual(pinsOf(ui).map((pin) => pin[1]), ['search']);
+  await add(ui, searched(2));
+  await showPlan(ui);
+  await ui.press(only(ui, 'place-item'));
+  only(ui, 'food-search').props.onResults([{ ...searched(7), type: 'restaurant' }]);
+  ui.refresh();
+  await ui.settle();
+  assert.equal(ui.find('marker').length, 0);
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 2)), [['2', 'unassigned'], ['7', 'nearby']]);
+  addFromMap(ui, searched(7));
+  ui.refresh();
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 2)), [['2', 'unassigned'], ['7', 'unassigned']], '담은 음식점은 핀이 하나다');
 });

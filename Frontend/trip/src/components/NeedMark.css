@@ -1,0 +1,34 @@
+/* 장소 카드 아래 줄. 왼쪽에는 머무는 시간, 오른쪽에는 필수·선택을 둔다. */
+.rp-stop-row { display: flex; align-items: flex-start; justify-content: flex-end; gap: 4px; }
+.rp-stop-row > .rp-time { flex: 1 1 0; min-width: 0; }
+
+.rp-need-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  color: #566579;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rp-need-shape { fill: var(--day-color, #566579); }
+
+/* 목록 안의 단추는 MapPage.css가 24px로 묶으므로 여기서 다시 정한다. */
+.itinerary-scroll button.rp-need-mark {
+  width: auto !important;
+  height: auto !important;
+  padding: 0 4px !important;
+  border: 0;
+  background: transparent;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  cursor: pointer;
+}
+.itinerary-scroll button.rp-need-mark:disabled { opacity: .6; cursor: not-allowed; }
+@media (hover: hover) {
+  .itinerary-scroll button.rp-need-mark:enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (max-width: 840px), (pointer: coarse) {
+  .itinerary-scroll button.rp-need-mark { min-width: 52px !important; min-height: 40px; }
+}

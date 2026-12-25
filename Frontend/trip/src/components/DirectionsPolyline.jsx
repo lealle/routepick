@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMap } from "@vis.gl/react-google-maps";
 import { notify } from "../lib/notify";
+import { rememberTime } from "../lib/routeTimes";
 import { watchRoute } from "../utils/getRoutePath";
 import { resolveEndpoint } from "../utils/resolveEndpoint";
 
@@ -27,7 +28,7 @@ function lineOptions({ path, ends }, color) {
   ];
 }
 
-/** 두 장소 사이의 이동 경로. 대중교통 경로를 먼저 찾고, 없으면 도보 경로를 찾는다. */
+/** 두 장소 사이의 이동 경로. 대중교통 경로를 먼저 찾고, 없으면 도보 경로를 찾는다. 받은 시간은 목록에서 함께 쓴다. */
 const DirectionsPolyline = ({ origin, destination, color }) => {
   const map = useMap();
   const ready = Boolean(map);
@@ -42,9 +43,10 @@ const DirectionsPolyline = ({ origin, destination, color }) => {
     const to = resolveEndpoint(destination, origin).point;
     if (from.lat === to.lat && from.lng === to.lng) return;
 
-    return watchRoute(from, to, ({ path, failed }) => {
-      if (failed) noticeFailure();
-      else setRoute({ leg, path, ends: [from, to] });
+    return watchRoute(from, to, ({ path, mode, durationMin, failed }) => {
+      if (failed) { noticeFailure(); return; }
+      setRoute({ leg, path, ends: [from, to] });
+      rememberTime(origin, destination, { mode, durationMin });
     });
     // 좌표가 같으면 객체가 새로 만들어져도 다시 조회하지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps

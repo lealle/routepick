@@ -1,14 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
 
-const MapRecenter = ({ center, itinerary }) => {
+const MapRecenter = ({ center, itinerary, lodgings = [] }) => {
   const map = useMap();
+  const seenCenter = useRef(null);
 
   useEffect(() => {
     if (!map) return;
-    const stops = Object.values(itinerary ?? {}).flat()
+    const isNewCenter = seenCenter.current !== center;
+    seenCenter.current = center;
+    const stops = Object.values(itinerary ?? {}).flat().concat(itinerary ? lodgings.map(({ place }) => place) : [])
       .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-    const first = stops[0] ?? center;
+    // 보여 주던 경로가 사라진 것만으로는 옮기지 않는다. 보던 자리에서 장소를 이어 담는다.
+    const first = stops[0] ?? (isNewCenter ? center : null);
     if (!first) return;
     if (!stops.some(p => p.lat !== first.lat || p.lng !== first.lng)) {
       map.panTo({ lat: first.lat, lng: first.lng });
@@ -23,6 +27,8 @@ const MapRecenter = ({ center, itinerary }) => {
       top: Math.min(250, Math.floor(clientHeight * .3)),
       bottom: Math.min(95, Math.floor(clientHeight * .13)), left: side, right: side,
     });
+    // 숙소만 바꾼 때는 지도를 옮기지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, center, itinerary]);
 
   return null;

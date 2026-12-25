@@ -1,10 +1,14 @@
 // MapDetailPage.jsx
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
+import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
+import DayPlans from '../components/DayPlans';
+import PlanTimes from '../components/PlanTimes';
+import MissedStops from '../components/MissedStops';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
 import './MapPage.css';
@@ -12,13 +16,17 @@ import { Link, useNavigate } from "react-router-dom";
 import { useParams } from 'react-router-dom'; // ★ 필수 import
 // 12.17 수정
 import Button from 'react-bootstrap/Button';
+import { switchPlan } from '../lib/dayPlans';
 import { sortedDayKeys } from '../lib/itinerary';
+import { lodgingsOf } from '../lib/lodging';
+import { hasOptional } from '../lib/needs';
 
 const CUSTOM_COLOR = "#6C5CE7";
 
 const MapDetailPage = ({
   scheduleData,
-  itineraryByDay,
+  itineraryByDay: savedItinerary, // 저장할 때 고른 안
+  dayInfo: savedDayInfo, // 날짜별 숙소와 다른 안. 모양은 lib/dayInfo.js에 있다
   mapCenter,
   DAY_COLORS,
   API_KEY,
@@ -27,7 +35,13 @@ const MapDetailPage = ({
 }) => {
   const { id } = useParams();
   const navigate = useNavigate();
+  // 여기서 바꿔 본 안은 저장하지 않는다.
+  const [picked, setPicked] = useState({});
+  const { itinerary: itineraryByDay, dayInfo } = useMemo(() => Object.entries(picked)
+    .reduce((state, [day, plan]) => switchPlan(state, day, plan), { itinerary: savedItinerary, dayInfo: savedDayInfo, locks: new globalThis.Map() }),
+  [picked, savedItinerary, savedDayInfo]);
   const dayKeys = sortedDayKeys(itineraryByDay);
+  const showNeeds = hasOptional(itineraryByDay, dayInfo);
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
   const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
@@ -92,10 +106,16 @@ const MapDetailPage = ({
           <div className="itinerary-tab">
             <ItineraryListOptimized
               itineraryByDay={itineraryByDay}
+              dayInfo={dayInfo}
               setItineraryByDay={() => {}} // 읽기 전용이라 빈 함수 전달
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
+              renderPlans={(day) => <>
+                <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />
+                <PlanTimes day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />
+              </>}
+              renderMissed={(day) => <MissedStops day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />}
             />
           </div>
           {isOwner && <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}
@@ -122,7 +142,8 @@ const MapDetailPage = ({
             disableDefaultUI={false}
           >
             {/* 지도 중심 강제 이동 컴포넌트 */}
-            <MapRecenter center={mapCenter} itinerary={itineraryByDay} />
+            <MapRecenter center={mapCenter} itinerary={itineraryByDay} lodgings={lodgingsOf(dayInfo, dayKeys.length)} />
+            <LodgingLayer days={dayKeys} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS} showRoutes />
 
             {/* 일정 마커 및 경로 표시 */}
             {dayKeys.map((dayKey, dayIndex) => {
@@ -135,8 +156,8 @@ const MapDetailPage = ({
                     {dayPlaces.map((place, idx) => (
                       <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
-                        place={place} day={dayIndex + 1} order={idx + 1}
-                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]}
+                        place={place} kind="stop" day={dayIndex + 1} order={idx + 1}
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} optional={showNeeds ? place.optional === true : undefined}
                       />
                     ))}
 

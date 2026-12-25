@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ids, savedRoute, searched, sentIds } from './editorHarness.js';
-import { httpError, lostConnection, openScreen } from './screenHarness.js';
+import { addFromMap, httpError, lostConnection, openScreen } from './screenHarness.js';
 
 const nested = {
   TabButton: 'components/TabButton.jsx', ItineraryListNormal: 'components/ItineraryListNormal.jsx',
@@ -68,7 +68,7 @@ test('장소를 지우고 바로 저장하다 거절돼도 최신 일정 링크�
 test('날짜를 정하지 않은 장소가 있으면 덮어쓰기를 누를 수 없다', async () => {
   const ui = await open(conflict);
   await press(ui, '수정하기');
-  ui.find('map-click')[0].props.onPlaceSelect(searched(3));
+  addFromMap(ui, searched(3));
   ui.refresh();
   await ui.settle();
   assert.equal(button(ui, OVERWRITE).props.disabled, true);

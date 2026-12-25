@@ -1,7 +1,17 @@
 // components/ItineraryListOptimized.jsx
-import React from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem";
+import LodgingStop from "./LodgingStop";
+import LegTime from "./LegTime";
+import StayTime from "./StayTime";
+import DayTotal from "./DayTotal";
+import NeedMark from "./NeedMark";
+import { dayTime } from "../lib/dayTime";
+import { dayEnds } from "../lib/lodging";
+import { hasOptional } from "../lib/needs";
+import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
+import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 
 const ItineraryListOptimized = ({
   dayColors,
@@ -14,10 +24,20 @@ const ItineraryListOptimized = ({
   onAssignDay,
   lockedIds,
   onToggleLock,
+  renderPlans, // 날짜 제목 아래에 그 날의 안을 고르는 탭을 그린다
+  renderMissed, // 하루 합계 아래에 지금 안에서 빠진 선택 장소를 그린다
   busy,
   isToggleOptimized,
+  dayInfo,
+  onPickLodging, // 읽기 전용 상세 화면은 숙소 단추를 두지 않는다
+  onRemoveLodging,
+  onChangeTime, // (dayKey, index, { travel | returnTravel | stayMin }). 없으면 시간을 읽기만 한다
+  onChangeDayTime, // (dayKey, { startTime | endTime })
+  onChangeNeed, // (dayKey, index, optional). 없으면 필수·선택을 읽기만 한다
   inEditor = false,
 }) => {
+  useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 다시 그린다
+  const [restFrom, setRestFrom] = useState(null); // 남은 시간을 펼친 장소의 id
   // 1) 방어 코드
   if (!itineraryByDay) return null;
 
@@ -25,7 +45,8 @@ const ItineraryListOptimized = ({
     .filter(key => key !== 'day0')
     .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const pending = itineraryByDay.day0?.length > 0;
-  const renderPlaces = (dayKey, dayPlaces) => (
+  const showNeeds = onChangeNeed || hasOptional(itineraryByDay, dayInfo);
+  const renderPlaces = (dayKey, dayPlaces, time) => (
     <Droppable droppableId={dayKey} type="PLACE">
       {(listProvided, snapshot) => (
         <div
@@ -68,10 +89,16 @@ const ItineraryListOptimized = ({
                     onSelectPlace?.(place, dayKey, index); // 읽기 전용 상세 화면은 넘기지 않는다
                   }}
                 >
+                  {time?.stops[index].leg && (
+                    <LegTime key={time.stops[index].leg.from.id} leg={time.stops[index].leg} busy={busy}
+                      onChange={onChangeTime && (travel => onChangeTime(dayKey, index, { travel }))} />
+                  )}
                   <SearchResultItem
                     place={place}
+                    onIndex={time && (event => { event.stopPropagation(); setRestFrom(restFrom === place.id ? null : place.id); })}
+                    indexPressed={restFrom === place.id}
                     indexColor={inEditor ? undefined : 'var(--day-color, #1976d2)'}
-                    index={index + 1}
+                    index={dayKey === 'day0' ? '' : index + 1}
                     onDelete={removeFromItinerary}
                     isToggleOptimized={isToggleOptimized}
                   >
@@ -92,6 +119,13 @@ const ItineraryListOptimized = ({
                       </button>
                     )}
                   </SearchResultItem>
+                  <div className="rp-stop-row">
+                    {time && (
+                      <StayTime stop={time.stops[index]} showRest={restFrom === place.id} busy={busy}
+                        onChange={onChangeTime && (stayMin => onChangeTime(dayKey, index, { stayMin }))} />
+                    )}
+                    {showNeeds && <NeedMark place={place} busy={busy} onChange={onChangeNeed && (optional => onChangeNeed(dayKey, index, optional))} />}
+                  </div>
                 </div>
               )}
             </Draggable>
@@ -107,7 +141,8 @@ const ItineraryListOptimized = ({
   return (
     <Scope>
       {pending && (
-        <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소">
+        <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소"
+          style={{ '--day-color': UNASSIGNED_COLOR }}>
           <h3>미지정 <span className="rp-count">{itineraryByDay.day0.length}곳</span>
             <span className="rp-key-tip">숫자 1~{dayKeys.length}로 일차 지정</span>
           </h3>
@@ -125,6 +160,10 @@ const ItineraryListOptimized = ({
             {dayKeys.map((dayKey, dayIndex) => {
               const dayPlaces = itineraryByDay[dayKey] || [];
               const date = calendar?.[Number(dayKey.slice(3)) - 1];
+              const night = dayIndex + 1;
+              const { start, end } = dayEnds(dayInfo, night, dayKeys.length);
+              const { startTime, endTime } = dayInfo?.[dayKey] ?? {};
+              const time = dayTime({ places: dayPlaces, start, end, startTime, endTime }, timeBetween);
 
               return (
                 // Day 자체를 Draggable로 감싸기
@@ -166,14 +205,29 @@ const ItineraryListOptimized = ({
                             {date && <span className="rp-stop-date">{date.stamp} {date.weekday}</span>}
                           </span>}
                         </h3>
+                        {onPickLodging && night < dayKeys.length && (
+                          <button type="button" className="rp-lodging-set" disabled={busy} aria-label={`${night}일차 밤 숙소 ${end ? '바꾸기' : '정하기'}`}
+                            onClick={event => { event.stopPropagation(); onPickLodging(night); }}>{end ? '숙소 바꾸기' : '숙소 정하기'}</button>
+                        )}
                         {calendar && <span className="rp-count">
                           {dayKey === addDay && <span className="rp-target-label">추가 대상</span>}
                           {dayPlaces.length}곳
                         </span>}
                         <span style={{ fontSize: '12px', color: '#999' }}>↕</span>
                       </div>
+                      {renderPlans?.(dayKey)}
 
-                      {renderPlaces(dayKey, dayPlaces)}
+                      <LodgingStop place={start} label="출발 숙소" />
+                      {renderPlaces(dayKey, dayPlaces, time)}
+                      {time.back && (
+                        <LegTime key={`${time.back.from.id}-${end.id}`} leg={time.back} busy={busy}
+                          onChange={onChangeTime && (returnTravel => onChangeTime(dayKey, dayPlaces.length - 1, { returnTravel }))} />
+                      )}
+                      <LodgingStop place={end} label="돌아갈 숙소" busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
+                        onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
+                      <DayTotal time={time} day={night} startTime={startTime} endTime={endTime} busy={busy}
+                        onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />
+                      {renderMissed?.(dayKey)}
                     </div>
                   )}
                 </Draggable>

@@ -7,8 +7,9 @@ import { displayPhoto, observePhoto, photoFor } from '../../src/lib/displayedPho
 const center = { lat: 35, lng: 135 };
 const end = { lat: 35.01, lng: 135.01 };
 
-async function draw(itinerary) {
+async function openMap() {
   const calls = [];
+  const kept = {};
   class Bounds {
     points = [];
     extend(p) { this.points.push(p); }
@@ -20,9 +21,14 @@ async function draw(itinerary) {
   };
   const Component = await loadScreen('components/MapRecenter.jsx', {
     env: { window: { google: { maps: { LatLngBounds: Bounds } } } },
-    fakes: { react: { useEffect: fn => fn() }, 'react-google-maps': { useMap: () => map } },
+    fakes: { react: { useEffect: fn => fn(), useRef: () => kept }, 'react-google-maps': { useMap: () => map } },
   });
-  Component({ center, itinerary });
+  return { calls, show: (itinerary, at = center) => Component({ center: at, itinerary }) };
+}
+
+async function draw(itinerary) {
+  const { calls, show } = await openMap();
+  show(itinerary);
   return calls;
 }
 
@@ -37,6 +43,18 @@ test('경로를 열면 모든 날짜의 장소가 보이고 사진을 위한 위
 test('검색과 같은 위치의 두 장소는 과도하게 확대하지 않는다', async () => {
   assert.deepEqual(await draw(), [['pan', center]]);
   assert.deepEqual(await draw({ day1: [end, end] }), [['pan', end]]);
+});
+
+test('경로를 보다가 장소를 담거나 검색 탭을 열어도 처음 위치로 돌아가지 않는다', async () => {
+  const { calls, show } = await openMap();
+  show(null);
+  show({ day1: [center], day2: [end] });
+  calls.length = 0;
+  show(null);
+  assert.deepEqual(calls, []);
+  const found = { lat: 35.2, lng: 138.9 };
+  show(null, found);
+  assert.deepEqual(calls, [['pan', found]]);
 });
 
 test('축소하면 숫자만 보이고 확대해도 사진이 위쪽의 다른 핀이나 검색창을 가리지 않는다', () => {

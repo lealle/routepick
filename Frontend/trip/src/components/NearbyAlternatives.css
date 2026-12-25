@@ -1,0 +1,20 @@
+.rp-around { flex: 1 1 100%; min-width: 0; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; }
+.rp-around ul { margin: 4px 0; padding: 0; list-style: none; }
+.rp-around li { display: flex; align-items: center; gap: 8px; border-top: 1px solid #e3e9f0; }
+.rp-around li button { flex: 0 0 auto; }
+.rp-around li .rp-around-place {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 0;
+  background: none;
+  color: #142138;
+  text-align: left;
+}
+.rp-around .rp-around-place :is(strong, small) { display: block; }
+.rp-around .rp-around-place small { font-weight: 500; }
+/* 스크롤 칸이 초점 테두리를 자르지 않게 안쪽에 그린다. */
+.rp-info .rp-around button:focus-visible { outline-offset: -3px; }
+
+@media (max-width: 840px) {
+  .rp-around { max-height: 26vh; }
+}

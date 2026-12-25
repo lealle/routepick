@@ -5,7 +5,8 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import useRouteLogic from './pages/Route/useRouteLogic.jsx'; 
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
-import { daySpan, fromDays } from './lib/itinerary.js';
+import { mapDayInfo } from './lib/dayInfo.js';
+import { daySpan, distinctDays, fromDays } from './lib/itinerary.js';
 import { hasPosition } from './lib/placeDetails.js';
 import { loginPath } from './lib/loginReturn.js';
 import { useAuth } from './pages/Login/AuthContext';
@@ -24,6 +25,12 @@ const toSavedPlace = (place) => ({
   rating: place.rating,
   reviews: place.reviews,
   type: 'saved',
+  types: place.types,
+  isCustom: place.isCustom,
+  stayMin: place.stayMin,
+  optional: place.optional,
+  travel: place.travel,
+  returnTravel: place.returnTravel,
 });
 
 const App = () => {
@@ -36,6 +43,7 @@ const App = () => {
   const { 
     handleGetRouteDetail, 
     schedules: hookSchedule, 
+    savedDayInfo,
     title: hookTitle,
     startDate: hookStartDate,
     endDate: hookEndDate,
@@ -71,7 +79,8 @@ const App = () => {
   const scheduleData = hookStartDate && hookEndDate
     ? { title: hookTitle, startDate: hookStartDate, endDate: hookEndDate, diffDays: daySpan(hookStartDate, hookEndDate) - 1 }
     : null;
-  const itineraryByDay = useMemo(() => fromDays(hookSchedule.map((day) => day.map(toSavedPlace))), [hookSchedule]);
+  const itineraryByDay = useMemo(() => fromDays(distinctDays(hookSchedule.map((day) => day.map(toSavedPlace)))), [hookSchedule]);
+  const dayInfo = useMemo(() => mapDayInfo(savedDayInfo, toSavedPlace), [savedDayInfo]);
   const mapCenter = useMemo(() => {
     const first = Object.values(itineraryByDay).flat().find(hasPosition);
     return first ? { lat: first.lat, lng: first.lng } : DEFAULT_CENTER;
@@ -105,6 +114,7 @@ const App = () => {
     <MapDetailPage
       scheduleData={scheduleData}
       itineraryByDay={itineraryByDay}
+      dayInfo={dayInfo}
       mapCenter={mapCenter}
       DAY_COLORS={DAY_COLORS}
       API_KEY={API_KEY}

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ids, keyOf, openEditor, savedRoute, searched, sentIds } from './editorHarness.js';
-import { httpError, lostConnection, openScreen } from './screenHarness.js';
+import { addFromMap, httpError, lostConnection, openScreen } from './screenHarness.js';
 import { DRAFT, jwt, openTab } from './authHarness.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -168,7 +168,7 @@ const AS_NEW = '새 일정으로 저장';
 async function conflicted(server) {
   const state = { schedule: { startDate: '2026-12-01', endDate: '2026-12-01', diffDays: 0 } };
   const ui = await openScreen('map.jsx', { nested, state, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, api: { post: server.post } });
-  ui.addPlace = async (n) => { ui.find('map-click')[0].props.onPlaceSelect(searched(n)); ui.refresh(); await ui.settle(); };
+  ui.addPlace = async (n) => { addFromMap(ui, searched(n)); ui.refresh(); await ui.settle(); };
   await ui.addPlace(1);
   await ui.press(ui.find((node) => node.type === 'button' && /^나의 일정/.test([node.props.children].flat(9).join('')))[0]);
   await press(ui, '현재 순서 유지');
