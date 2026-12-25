@@ -6,6 +6,7 @@
 |---|---|---|
 | 기본 예제 5173 | Git, Docker Desktop, 최초 패키지 다운로드 | 키 없이 화면과 로그인, Spring, H2, 모의 AI 계약 확인 |
 | 실제 연동 5174 | 위 준비와 Python 3, 별도 브라우저용 키 및 서버용 키 2개 | 실제 장소 검색, 이동 경로, AI 분석. 사용량에 따라 비용 발생 가능 |
+| 휴대폰용 5175 | 5174와 같은 키, `cloudflared` | 정한 사람만 휴대폰으로 여는 서버. DB가 따로다. [휴대폰으로 열기](#휴대폰으로-열기) 참고 |
 | Docker 없이 5183 | JDK 17, Node.js, 최초 패키지 다운로드 | 키와 Docker 없이 가입, 직접 일정 만들기, 저장 확인. [Docker 없이 켜기](#docker-없이-켜기) 참고 |
 
 5173의 정상 실행은 실제 지도나 AI까지 검증했다는 의미가 아니다. 5173과 5174는 컨테이너, 내부 키 볼륨과 H2 계정이 분리된다. 개발자마다 따로 실행한다. Compose 구성을 변경한 뒤에는 다시 빌드해야 한다. 아래의 명령은 각자 실행 시점을 결정해서 사용한다.
@@ -408,6 +409,48 @@ docker compose --env-file NUL up -d --wait
 - 포트 충돌이 나면 5173을 쓰는 프로그램을 원래 켠 곳에서 종료한다. 꼭 다른 포트가 필요하면 `ROUTEPICK_PORT`를 쓴다. Compose가 화면 포트와 Spring의 허용 주소를 함께 바꾼다. Docker 없이 켤 때는 `APP_CORS_ALLOWED_ORIGINS`에 실제 브라우저 주소를 적는다. 이 값은 기본 목록에 더하지 않고 전체를 대체하므로 쓸 주소를 쉼표로 모두 적는다. 5174는 실제 연동 전용으로 비워 둔다. 로그인이 풀리면 재로그인한다.
 - 같은 PC에서 두 작업 폴더를 동시에 띄울 때는 포트와 함께 `$env:COMPOSE_PROJECT_NAME = 'routepick-b'`도 바꾼다. 포트는 `ROUTEPICK_PORT`로 지정한다. 이후 ps, logs, down 모두 같은 터미널에서 실행한다.
 - 홈은 뜨는데 요청이 실패하면 먼저 ps와 smoke.py를 본다. 403 응답이 `Invalid CORS request`이면 브라우저 주소를 확인한다. smoke.py는 Origin을 함께 보낸다. 가입, 설문, 최적화는 `127.0.0.1`, 주변 맛집은 `localhost` 주소를 쓰므로 둘 중 하나라도 허용 목록에서 빠지면 실패한다. 그 밖의 주소와 실제 브라우저의 동작은 검사하지 않는다. 그 밖의 401은 로그인이 없거나 만료된 것이므로 다시 로그인한다. 403은 권한이 없는 것이다. 400은 요청의 기간·목적지·태그를 확인한다. 429라면 재시도를 멈추고 제한이 풀릴 때까지 기다린다. 502나 503은 api와 ai 상태부터 확인한다. 로그 공유 전 인증 정보, 주소, 요청 본문을 지운다.
+
+## 휴대폰으로 열기
+
+내 PC를 서버로 쓰고, 정한 이메일로 인증한 사람만 휴대폰에서 연다. [Cloudflare 임시 터널](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)을 쓴다. 시험용이라 끊기지 않는다는 보장이 없다.
+
+빌드한 화면을 보여 주므로 소스를 고쳐도 바뀌지 않는다. 새 코드를 넣을 때만 `up`을 다시 실행한다. DB는 5173, 5174와 별개다. 5174에서 만든 일정은 보이지 않는다.
+
+### 준비
+
+1. `winget install --id Cloudflare.cloudflared --exact`. 2026.9.2 이상이어야 이메일 확인이 된다.
+2. 저장소 루트에 `.env.trip.mails` 파일을 만들고 들어올 사람의 이메일을 한 줄에 하나씩 적는다. Git에는 올라가지 않는다. 파일이 없거나 비어 있으면 터널을 열지 않는다. `*@gmail.com` 같은 주소는 아무나 들어올 수 있어 거절한다.
+3. Google 콘솔에서 예산 알림을 건다. 브라우저 키에 허용 주소를 정해 뒀으면 `https://*.trycloudflare.com/*`을 더한다. 다른 사람의 임시 터널에서도 그 키가 통하므로 여행이 끝나면 지운다.
+
+### 켜기
+
+```powershell
+python -B dev/trip.py up
+# 새 창에서. 이 창을 닫으면 접속이 끊긴다
+python -B dev/trip.py tunnel
+```
+
+키는 `providers.py`처럼 환경변수에서 읽고 없으면 입력받는다. `.env.providers.local`에 적어 뒀으면 `--local-env`를 붙인다. 브라우저와 서버가 같은 Google 키를 쓰면 `--allow-shared-google-key`를 붙인다. 이때 화면을 열 수 있는 사람은 서버 키도 볼 수 있다.
+
+`tunnel` 창에 나오는 `https://….trycloudflare.com` 주소를 보낸다. 받은 사람은 이메일을 넣고, 메일로 온 번호를 넣은 뒤 루트픽에 로그인한다.
+
+### 알아 둘 것
+
+- 주소는 터널을 열 때마다 바뀐다. 이메일을 더할 때도 터널을 다시 열어야 하므로 처음에 모두 적는다.
+- PC를 끄거나 절전에 들어가면 끊긴다. 전원을 연결해 두고 Windows 업데이트를 멈춘다.
+- PC를 다시 켜면 Windows에 로그인해야 Docker Desktop이 켜지고 서버도 켜진다. Docker Desktop의 `Start Docker Desktop when you sign in`을 켜 둔다. 터널은 직접 다시 열고 새 주소를 보낸다.
+- 다른 PC에서도 같은 방법으로 켤 수 있다. DB는 PC마다 따로라 일정은 옮겨지지 않는다.
+- 연결이 안 될 때를 대비해 날짜별 화면을 캡처해 둔다.
+
+상태는 `python -B dev/trip.py ps`, 끄기는 `python -B dev/trip.py stop`이다. 끈 뒤에도 계정과 일정은 `routepick-trip_database` 볼륨에 남는다. 새 코드를 넣기 전에 서버를 끄고 백업한다.
+
+```powershell
+python -B dev/trip.py stop
+New-Item -ItemType Directory -Force ..\routepick-backup | Out-Null
+docker cp routepick-trip-api-1:/data/routepick.mv.db "..\routepick-backup\trip-$(Get-Date -Format yyyyMMdd-HHmmss).mv.db"
+```
+
+실행기 검사는 `python -B dev/test_trip.py`다. 컨테이너와 터널은 켜지 않는다.
 
 ## Git으로 둘이 작업하기
 
