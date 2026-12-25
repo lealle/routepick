@@ -81,6 +81,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   const slot = useRef(null);
   const subscribe = useCallback(fn => observePhoto(place, fn), [place]);
   const photo = useSyncExternalStore(subscribe, () => photoFor(place), () => undefined);
+  // 일정 핀 사진은 마우스를 올리거나 키보드로 초점을 맞춘 경우에만 표시한다.
+  const autoPhoto = kind !== 'stop' && showPhotos && photo && !photo.previewOnly;
   const { lat, lng } = place;
 
   useEffect(() => {
@@ -127,8 +129,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   }, [open, showPhotos, place, photo]);
 
   useEffect(() => {
-    slot.current?.ready(Boolean(photo && !photo.previewOnly && showPhotos));
-  }, [photo, showPhotos, map, maps, lat, lng]);
+    slot.current?.ready(Boolean(autoPhoto));
+  }, [autoPhoto, map, maps, lat, lng]);
 
   useEffect(() => {
     host.style.setProperty('--pin-color', color);
@@ -166,7 +168,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
           <path d={NEED_SHAPES[need]} />
         </svg>}
       </button>
-      {showPhotos && thumb && photo && !photo.previewOnly && <div className="rp-thumb-pin">
+      {thumb && autoPhoto && <div className="rp-thumb-pin">
         <PreviewPhoto photo={photo} width={224} />
         <GoogleCredit credits={photo.credits} source={photo.source} />
       </div>}

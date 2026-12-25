@@ -5,6 +5,7 @@ import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-
 import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
+import { scrollToStop } from '../lib/scrollToStop';
 import { hasPosition } from '../lib/placeDetails';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
@@ -232,10 +233,18 @@ const MapPage = ({
   const showFoodPanel = Boolean(foodDay);
   const restaurants = showFoodPanel ? (foodResults ?? []).filter(item => !hasPlace(itineraryByDay, item)) : [];
 
-  // 일정 핀은 정보창과 지도만 갱신하고 기존 맛집 검색 기준은 유지한다.
+  // 접힌 목록이나 검색 탭에서도 일정이 렌더링된 뒤 스크롤한다. 같은 핀을 다시 눌러도 동작한다.
+  const itineraryList = useRef(null);
+  const [pinSelection, setPinSelection] = useState(null);
+  useEffect(() => {
+    if (pinSelection) scrollToStop(itineraryList.current, pinSelection.id);
+  }, [pinSelection]);
   const selectStopPin = place => {
+    setActiveTab('itinerary');
+    setIsSidebarOpen(true);
+    if (window.matchMedia?.('(max-width: 1180px)').matches) closeFoodPanel();
     setOpenPlace(place);
-    setMapFocus({ place });
+    setPinSelection({ id: place.id });
   };
   const handleSelectPlaceForFood = place => {
     if (demo) return;
@@ -737,7 +746,7 @@ const MapPage = ({
 
   return (
     <Provider {...providerProps}>
-      <div className="mappage-container">
+      <div className="mappage-container" data-stop-info={Boolean(opened && openPlace.id === pinSelection?.id) || undefined}>
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
@@ -881,7 +890,7 @@ const MapPage = ({
                 {!notice && <p className={pending || !totalItineraryCount || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
                   {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
                   {editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
-                <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
+                <div ref={itineraryList} className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
                     <div className="rp-empty" role={notice.role}>
                       <strong>{notice.title}</strong>
@@ -1064,7 +1073,7 @@ const MapPage = ({
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setFoodResults} />
             )}
-            <MapRecenter focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
+            <MapRecenter pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (

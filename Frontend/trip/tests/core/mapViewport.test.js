@@ -23,7 +23,7 @@ async function openMap() {
     env: { window: { google: { maps: { LatLngBounds: Bounds } } } },
     fakes: { react: { useEffect: fn => fn(), useRef: () => kept }, 'react-google-maps': { useMap: () => map } },
   });
-  return { calls, show: (itinerary, at = center) => Component({ center: at, itinerary }) };
+  return { calls, show: (itinerary, at = center, pinSelection) => Component({ center: at, itinerary, pinSelection }) };
 }
 
 async function draw(itinerary) {
@@ -97,4 +97,15 @@ test('화면 밖 추천 사진은 미리보기를 열 때 같은 목록 이미�
   displayPhoto(place, { image: next, previewOnly: true })();
   requestPreview(place);
   assert.equal(next.loading, 'lazy');
+});
+
+test('번호 핀으로 일정 탭을 열면 전체 경로 맞춤을 생략하고 이후 경로 변경 시 다시 맞춘다', async () => {
+  const { calls, show } = await openMap();
+  const selection = { id: 'stop-1' };
+  show(null);
+  calls.length = 0;
+  show({ day1: [center, end] }, center, selection);
+  assert.deepEqual(calls, []);
+  show({ day1: [end, center] }, center, selection);
+  assert.equal(calls[0][0], 'fit');
 });

@@ -2,14 +2,16 @@ import { useEffect, useRef } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
 import { flyToPlace } from '../lib/mapFlight';
 
-const MapRecenter = ({ center, itinerary, lodgings = [], focus }) => {
+const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) => {
   const map = useMap();
   const previous = useRef({});
 
   useEffect(() => {
     if (!map) return;
     const last = previous.current ?? {};
-    previous.current = { center, focus, itinerary };
+    previous.current = { center, focus, itinerary, pinSelection };
+    // 핀으로 검색 탭에서 일정 탭을 열 때도 전체 경로 맞춤으로 시점을 바꾸지 않는다.
+    if (pinSelection && pinSelection !== last.pinSelection) return;
     // 맛집 추가와 경로 변경이 한 번에 일어나도 전체 경로 맞춤이 이동을 덮지 않는다.
     if (focus && focus !== last.focus) return flyToPlace(map, focus);
     const isNewCenter = last.center !== center;
@@ -34,7 +36,7 @@ const MapRecenter = ({ center, itinerary, lodgings = [], focus }) => {
     });
     // 숙소만 바꾼 때는 지도를 옮기지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, center, itinerary, focus]);
+  }, [map, center, itinerary, focus, pinSelection]);
 
   return null;
 };

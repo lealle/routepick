@@ -21,6 +21,7 @@ const ItineraryListNormal = ({ list, colors, removeFromItinerary, onSelectPlace,
               <Draggable key={place.id} draggableId={String(place.id)} index={index}>
                 {(provided, snapshot) => (
                   <div
+                    data-stop-id={encodeURIComponent(place.id)}
                     className={`place-item ${snapshot.isDragging ? "dragging" : ""}`}
                     ref={provided.innerRef}
                     {...provided.draggableProps}

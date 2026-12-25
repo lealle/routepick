@@ -958,15 +958,22 @@
 
 /* 휴대폰에서도 기준 장소, 추천 사진과 지도 핀을 함께 보인다. */
 @media (max-width: 740px) {
+  .mappage-container[data-stop-info]:has(.sidebar-container.open),
   .mappage-container:has(.open .food-sidebar) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 56% 44%;
   }
+  [data-stop-info] .sidebar-container.open,
   .sidebar-container.open:has(.food-sidebar) { grid-row: 2; }
+  [data-stop-info] .sidebar-container.open .rp-planner { width: 100%; overflow-y: auto; }
+  [data-stop-info] .rp-planner :is(.itinerary-tab, .itinerary-scroll) { flex: none; overflow: visible; }
+  [data-stop-info] .sidebar-container.open + .rp-fold,
   .sidebar-container.open:has(.food-sidebar) .rp-planner,
   .sidebar-container.open:has(.food-sidebar) + .rp-fold { display: none; }
+  [data-stop-info] .sidebar-container.open ~ .map-container,
   .sidebar-container.open:has(.food-sidebar) ~ .map-container { grid-row: 1; }
+  [data-stop-info] .sidebar-container.open ~ .map-container .rp-info,
   .sidebar-container.open:has(.food-sidebar) ~ .map-container .rp-info {
     visibility: visible;
     top: auto;

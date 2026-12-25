@@ -48,26 +48,44 @@ async function editor(t, reply) {
   return { ui, requests, lat };
 }
 
-test('일정 핀은 누를 때마다 해당 위치로 이동하고 정보창을 열되 주변 맛집 검색은 바꾸지 않는다', async t => {
+test('일정 핀은 목록만 스크롤하고 주변 맛집 버튼으로 시점을 옮겨 새로 검색한다', async t => {
   const { ui, requests } = await editor(t);
   const secondPin = () => ui.find('map-pin').filter(pin => pin.props.kind === 'stop')[1];
+  const second = secondPin().props.place;
+  await ui.press(ui.find('tab-button')[0]);
+  await ui.press(ui.find('sidebar-toggle-btn')[0]);
   await ui.press(secondPin());
-  const first = focus(ui);
-  assert.equal(first.place.name, '장소 2');
+  assert.equal(focus(ui), null);
+  assert.equal(ui.find('sidebar-container')[0].props.inert, false);
   assert.equal(ui.find('rp-info').length, 1);
   assert.equal(ui.find('food-sidebar').length, 0);
   assert.equal(requests.length, 0);
   await ui.press(secondPin());
-  assert.notEqual(focus(ui), first);
-  assert.equal(focus(ui).place, first.place);
+  assert.equal(ui.log.scrolls.length, 2);
+  for (const { node } of ui.log.scrolls) assert.equal(node.props['data-stop-id'], encodeURIComponent(second.id));
 
   await ui.press(ui.find('place-item')[0]);
-  assert.equal(focus(ui).place.name, '장소 1');
-  assert.equal(requests.length, 1);
+  const first = focus(ui);
+  assert.equal(first.place.name, '장소 1');
   await ui.press(secondPin());
-  assert.equal(focus(ui).place.name, '장소 2');
+  assert.equal(focus(ui), first);
   assert.match(ui.text, /기준: 장소 1/);
   assert.equal(requests.length, 1);
+  await ui.press(ui.find(node => node.type === 'button' && node.props.children === '주변 맛집')[0]);
+  assert.equal(focus(ui).place, second);
+  assert.match(ui.text, /기준: 장소 2/);
+  assert.equal(requests.length, 2);
+});
+
+test('전체 순서에서도 핀으로 해당 일정에 스크롤하고 지도는 그대로 둔다', async t => {
+  const { ui } = await editor(t);
+  const button = text => ui.find(node => node.type === 'button' && node.props.children === text)[0];
+  await ui.press(button('현재 순서 유지'));
+  await ui.press(button('전체 순서'));
+  const pin = ui.find('map-pin').filter(node => node.props.kind === 'stop')[1];
+  await ui.press(pin);
+  assert.equal(ui.log.scrolls[0].node.props['data-stop-id'], encodeURIComponent(pin.props.place.id));
+  assert.equal(focus(ui), null);
 });
 
 test('추천 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시 검색한다', async t => {
