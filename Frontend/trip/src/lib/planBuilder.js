@@ -5,7 +5,7 @@ import { emptyDayInfo } from './dayInfo.js';
 import { EXACT_LIMIT, shortestPaths } from './dayOrder.js';
 import { choose } from './dayPlans.js';
 import { dayTime, legOf, stayOf } from './dayTime.js';
-import { distinctIds } from './itinerary.js';
+import { distinctIds, tripEnds } from './itinerary.js';
 import { dayEnds } from './lodging.js';
 import { placeKey } from './needs.js';
 import { hasPosition } from './placeDetails.js';
@@ -13,6 +13,7 @@ import { planNames } from './planNames.js';
 
 const PER_METER = 1e-9; // 분이 같으면 가까운 순서를 고른다. 하루를 모두 더해도 1분이 되지 않는다
 const SAME = 1e-7;
+const NEVER = 1e6; // 자리를 지킬 장소 말고 다른 곳에서 시작하거나 끝나는 순서에 더하는 분
 
 const infoOf = (dayInfo, day) => ({ ...emptyDayInfo(), ...dayInfo?.[day] });
 const numberOf = (day) => Number(day.slice(3));
@@ -160,8 +161,13 @@ export function buildPlans(state, day, count, timeBetween) {
   const cost = (from, to) => (from && to ? minutes(from, to).min + metersOf(from, to) * PER_METER : 0);
   const places = pool.map(({ place }) => place);
   const between = places.map((from) => places.map((to) => cost(from, to)));
-  const first = places.map((place) => cost(ends.start, place));
-  const last = places.map((place) => cost(place, ends.end));
+  // 고정한 첫날의 첫 장소와 마지막 날의 끝 장소는 자리를 지킨다. 뺄 수 있는 선택 장소는 지키지 않는다.
+  const kept = tripEnds(state.itinerary, count, state.locks);
+  const awayFrom = (isEndDay, id) => (isEndDay && places.some((place) => place.id === id && place.optional !== true)
+    ? (place) => (place.id === id ? 0 : NEVER) : () => 0);
+  const [notFirst, notLast] = [awayFrom(numberOf(day) === 1, kept.first), awayFrom(numberOf(day) === count, kept.last)];
+  const first = places.map((place) => cost(ends.start, place) + notFirst(place));
+  const last = places.map((place) => cost(place, ends.end) + notLast(place));
   const pathOf = shortestPaths(between, first, last);
   const window = dayTime({ places: [], startTime: info.startTime, endTime: info.endTime }).leftMin;
 
@@ -170,10 +176,10 @@ export function buildPlans(state, day, count, timeBetween) {
   const orderOf = (set) => {
     const { length, order } = pathOf(set);
     // 걸리는 시간이 같으면 지금 안의 순서를 지킨다. 같은 숙소로 돌아오는 날은 거꾸로 돌아도 시간이 같다.
-    const kept = old.map((plan) => plan.places.map((place) => indexOf.get(placeKey(place))).filter((i) => set & (1 << i)))
+    const unchanged = old.map((plan) => plan.places.map((place) => indexOf.get(placeKey(place))).filter((i) => set & (1 << i)))
       .find((now) => now.length === order.length
         && now.reduce((sum, at, i) => sum + (i ? between[now[i - 1]][at] : first[at]), last[now.at(-1)]) < length + SAME);
-    return kept ?? order;
+    return unchanged ?? order;
   };
 
   const known = knownTravels(state, day, ends);

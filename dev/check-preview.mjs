@@ -51,7 +51,7 @@ try {
   }));
   assert.deepEqual(shown, DAYS.map((names, i) => ({title: `${i + 1}\uC77C\uCC28`, names})), 'Each day must list its own places in order');
   assert.deepEqual(all(html, /class="rp-day"[^>]*data-rfd-droppable-id="calendar-(day\d+)"/g), DAYS.map((_, i) => `day${i + 1}`), 'Every day must be selectable');
-  const [, attributes = 'disabled'] = html.match(/<button type="button" class="rp-primary"([^>]*)>[^<]*\uC800\uC7A5\uD558\uAE30/) ?? [];
+  const [, attributes = 'disabled'] = html.match(/<button type="button" class="rp-primary"([^>]*)>\uC800\uC7A5</) ?? [];
   assert.ok(!attributes.includes('disabled'), 'The save button must be shown and enabled');
   assert.ok(html.includes('class="demo-map" role="note"'), 'The keyless example notice must replace the map');
   assert.ok(!/googleapis|maps\.google/.test(html), 'The keyless page must not refer to Google Maps');

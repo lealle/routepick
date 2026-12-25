@@ -97,10 +97,11 @@ test('최적화해도 직접 찍은 장소와 값이 남고, 앞 장소가 달�
   assert.deepEqual(ui.log.alerts, []);
   await ui.act(() => ui.update());
   const [day] = contentOf(ui.log.put[0].body).places;
+  // 저장한 일정의 첫날 첫 장소(1)는 자리를 지켜 이동 값도 남는다. 전망은 앞 장소가 2로 바뀌어 비운다.
   assert.deepEqual(day, [
+    { placeId: 'test-place-01', custom: null, ...NONE, stayMin: 60, travel: train },
     { placeId: 'test-place-02', custom: null, ...NONE, stayMin: 0 },
-    { placeId: 'test-place-01', custom: null, ...NONE, stayMin: 60 },
-    { placeId: null, custom: VIEW, ...NONE, optional: true, travel: walk },
+    { placeId: null, custom: VIEW, ...NONE, optional: true },
   ]);
   assert.deepEqual(contentOf(ui.log.put[0].body).days, contentOf(route).days);
 });

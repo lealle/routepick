@@ -68,7 +68,7 @@ test('편집 화면에서 필수를 누르면 선택으로 바뀌고, 지도에�
   assert.match(ui.find('rp-need-mark')[1].props['aria-label'], /장소 2.*선택.*필수/);
   assert.deepEqual(pins(ui), [false, true, false]);
   assert.match(ui.text, /저장된 일정입니다/, '순서가 그대로라 확인한 상태가 남는다');
-  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '수정하기')[0]);
+  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '저장')[0]);
   assert.deepEqual(ui.log.put[0].body.places.map((day) => day.map((p) => p.optional)), [[false, true], [false]]);
   await ui.press(ui.find('rp-need-mark')[1]);
   assert.deepEqual(marks(ui), ['선택으로', '선택으로', '선택으로']);

@@ -78,6 +78,19 @@ export function unlockDay(locks, id) {
   return next;
 }
 
+/** 날짜가 정해진 장소를 모두 고정한다. 고정 여부는 저장하지 않으므로, 저장하거나 보관한 일정을 다시 열면 그 날짜를 지킨다. */
+export const lockAssigned = (itinerary) => new Map(Object.entries(itinerary)
+  .filter(([day]) => day !== 'day0').flatMap(([, places]) => places.map(({ id }) => [id, 'chosen'])));
+
+/**
+ * 순서를 다시 정해도 자리를 지킬 장소의 id { first, last }. 없으면 null.
+ * 날짜를 고정한 첫날의 첫 장소와 마지막 날의 끝 장소다. 도착하고 떠나는 공항이 하루 가운데로 들어가지 않게 한다.
+ */
+export function tripEnds(itinerary, count, locks) {
+  const keep = (place) => (count > 1 && place && locks?.has(place.id) ? place.id : null);
+  return { first: keep(itinerary.day1?.[0]), last: keep(itinerary[`day${count}`]?.at(-1)) };
+}
+
 // 서버가 반환한 순서를 최대한 유지한다. 고정 장소가 빠진 날에 자리가 없으면
 // 그날의 마지막 자유 장소를 빈자리로 보내고, 모두 고정이면 날짜별 개수를 조정한다.
 export function applyDateLocks(days, before, locks) {

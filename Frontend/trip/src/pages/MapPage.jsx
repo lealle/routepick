@@ -7,7 +7,7 @@ import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { scrollToStop } from '../lib/scrollToStop';
 import { searchText } from '../lib/mapsPlaces';
-import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
+import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockAssigned, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { setDayTime, setPlaceTime } from '../lib/dayTime';
@@ -453,6 +453,7 @@ const MapPage = ({
     const index = places.findIndex(item => item.id === selectedPlace.id);
     places.splice(index + 1, 0, added);
     setItineraryByDay({ ...itineraryByDay, [foodDay]: places });
+    if (foodDay !== 'day0') keepDay(added);
     handleSelectPlaceForFood(added);
     return true;
   };
@@ -540,6 +541,7 @@ const MapPage = ({
   // 장소 등록부터 일정 저장이 끝날 때까지 한 번만 실행한다. 실패해도 편집 내용은 그대로 남는다.
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
+  const [saveFailed, setSaveFailed] = useState(false); // 마지막 저장을 마치지 못했는지. 이유는 알림으로 보여 준다
   // 서버 응답(일정 조회, 장소 등록)으로 저장을 확인한 장소. 예제 장소를 다시 등록하지 않는 데만 쓴다.
   const storedPlaces = useRef(new Set());
   useEffect(() => {
@@ -558,6 +560,7 @@ const MapPage = ({
     }
     saving.current = true;
     setIsSaving(true);
+    let saved = false;
     try {
       try {
         await registerDemoPlaces(api, demoPlaces, storedPlaces.current, checkAccount);
@@ -567,7 +570,8 @@ const MapPage = ({
         return;
       }
       // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
-      if (await send()) {
+      saved = await send();
+      if (saved) {
         setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
         dropDraft(memberId, routeId); // 저장하면 곧 다른 화면으로 옮겨 아래 효과가 돌지 않는다
       }
@@ -575,6 +579,7 @@ const MapPage = ({
     } finally {
       saving.current = false;
       setIsSaving(false);
+      setSaveFailed(!saved);
     }
   };
 
@@ -618,11 +623,29 @@ const MapPage = ({
     const saved = fromDays(schedules);
     setItineraryByDay(saved);
     setDayInfo(savedDayInfo);
+    setLockedIds(lockAssigned(saved));
     setReview({ source: 'saved', itinerary: saved });
-  }, [currentRoute, schedules, savedDayInfo, setItineraryByDay, setDayInfo, setReview]);
+    setAppliedRoute(currentRoute);
+  }, [currentRoute, schedules, savedDayInfo, setItineraryByDay, setDayInfo, setLockedIds, setReview]);
 
-  // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다.
-  const isReady = !routeId || (loadedRouteId === routeId && review !== null);
+  // 메뉴 바깥을 누르거나 Esc를 누르면 닫는다. 지도가 이벤트를 막아도 받도록 capture로 듣는다.
+  useEffect(() => {
+    if (!showSaveMenu) return undefined;
+    const close = (event) => {
+      const leaving = event.type === 'keydown' ? event.key === 'Escape' : !event.target.closest?.('.save-dropdown-wrapper');
+      if (leaving) setShowSaveMenu(false);
+    };
+    window.addEventListener('pointerdown', close, true);
+    window.addEventListener('keydown', close, true);
+    return () => {
+      window.removeEventListener('pointerdown', close, true);
+      window.removeEventListener('keydown', close, true);
+    };
+  }, [showSaveMenu]);
+
+  // 저장된 일정은 조회한 내용이 화면에 반영된 뒤부터 다룬다. review는 복원하면 비므로 이 판단에 쓰지 않는다.
+  const [appliedRoute, setAppliedRoute] = useState(null);
+  const isReady = !routeId || (loadedRouteId === routeId && appliedRoute === currentRoute);
   const content = contentOf(itineraryByDay, dayInfo, trip);
   const unsaved = isReady && content !== (savedContent ?? contentOf(routeId ? fromDays(schedules) : {}, savedDayInfo, null));
   useEffect(() => (unsaved ? warnBeforeLeave(window) : undefined), [unsaved]);
@@ -661,7 +684,7 @@ const MapPage = ({
     const opened = openDraft(draft, details);
     setItineraryByDay(opened.itinerary);
     setDayInfo(opened.dayInfo);
-    setLockedIds(new globalThis.Map());
+    setLockedIds(lockAssigned(opened.itinerary));
     if (draft.trip) setTrip(draft.trip);
     if (draft.reviewed) setReview({ source: 'manual', itinerary: opened.itinerary });
     setEditVersion(draft.editVersion);
@@ -759,7 +782,8 @@ const MapPage = ({
   };
   const save = () => (routeId ? onUpdateClick() : onSaveClick());
   const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
-  // 단계가 바뀌면 같은 자리의 버튼 동작도 바뀐다. 더블클릭의 두 번째 클릭은 무시한다.
+  const canOpenMenu = !pending && totalItineraryCount > 0;
+  // 누르면 같은 자리의 버튼이 바뀔 수 있다. 더블클릭의 두 번째 클릭은 무시한다.
   const firstClick = (run) => (event) => { if (!(event?.detail > 1)) run(); };
 
   // 목록 대신 보여 줄 안내. 장소가 있으면 null
@@ -782,16 +806,15 @@ const MapPage = ({
 
   const getNote = () => {
     // 고친 뒤 바로 저장하다 거절된 때도 이유와 다음 선택지를 먼저 보여 준다.
+    if (editConflict === 'unsure') return "앞서 보낸 저장이 이미 반영됐을 수 있습니다. 최신 일정을 확인하고, 지금 내용과 다르면 덮어써주세요.";
     if (editConflict) return "이 일정을 다른 곳에서 먼저 고쳤습니다. 덮어쓰면 그 내용은 사라집니다.";
     if (totalItineraryCount === 0) return "이 플랜에는 장소가 없습니다. 장소를 담거나 다른 플랜을 골라주세요.";
     if (pending) return demo
       ? "날짜로 끌어 놓거나 예제로 나눠 보세요. 실제 경로 계산이 아닙니다."
       : "날짜로 끌어 놓거나 코스 최적화로 전체를 배치하세요.";
-    if (!reviewing && review) {
-      return `확인한 뒤 일정이 바뀌었습니다. ${demo ? "다시 나누거나" : "다시 최적화하거나"} 현재 순서를 유지해 확인해주세요.`;
-    }
+    if (!reviewing && review) return "일정이 바뀌었습니다. 저장하면 지금 순서 그대로 반영됩니다.";
     if (!reviewing) {
-      return demo ? "예제 규칙으로 날짜만 나눕니다. 실제 경로 계산이 아닙니다." : "최적화하면 동선을 줄여 날짜를 나눕니다. 지금 순서 그대로 저장해도 됩니다.";
+      return demo ? "더 보기에서 예제 규칙으로 날짜만 나눌 수 있습니다. 실제 경로 계산이 아닙니다." : "지금 순서 그대로 저장합니다. 동선을 줄이려면 더 보기에서 최적화하세요.";
     }
     if (saveKeyReused) {
       return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
@@ -808,13 +831,32 @@ const MapPage = ({
   };
   const note = getNote();
 
+  // 큰 버튼은 언제나 저장이다. 날짜나 순서를 다시 정하는 동작은 같은 자리에 두지 않는다.
   const getPrimaryLabel = () => {
     if (isOptimizing) return demo ? "나누는 중입니다" : "최적화하는 중입니다";
     if (isSaving) return "저장하는 중입니다";
-    if (!reviewing) return demo ? `${dayCount}일 예제로 나누기` : `${dayCount}일 코스로 최적화하기`;
-    return routeId ? "수정하기" : "일정 저장하기";
+    return saveFailed ? "다시 저장" : "저장";
   };
   const primaryLabel = getPrimaryLabel();
+  const getOptimizeLabel = () => {
+    if (reviewing) return demo ? "예제로 다시 나누기" : "다시 최적화";
+    return demo ? `${dayCount}일 예제로 나누기` : `${dayCount}일 코스로 최적화하기`;
+  };
+  // 최적화가 날짜를 얼마나 바꾸는지 누르기 전에 알린다
+  const getPinGuide = () => {
+    if (dayCount === 1) return null;
+    if (!lockedIds.size) return pending ? null : "날짜까지 다시 나눠요. 핀을 누른 장소는 그 날짜에 남아요.";
+    if (lockedIds.size < totalItineraryCount - unassigned.length) return `날짜를 고정한 ${lockedIds.size}곳만 그 날짜에 남고, 나머지는 바뀔 수 있어요.`;
+    return `${pending ? "미지정 장소만 날짜를 나누고, 나머지는" : "날짜는 그대로 두고"} 순서만 바꿔요. 첫날 첫 장소와 마지막 날 끝 장소는 그대로예요.`;
+  };
+  const pinGuide = getPinGuide();
+  const optimizeLabel = getOptimizeLabel();
+  const optimizeProps = { type: 'button', disabled: isBusy, 'aria-describedby': pinGuide ? 'rp-pin-guide' : undefined,
+    onClick: firstClick(() => {
+      setShowSaveMenu(false);
+      sidebarTabs.current?.parentElement?.scrollTo(0, 0); // 휴대폰에서는 결과 안내와 전후 비교가 목록 위에 있다
+      handleOptimize();
+    }) };
 
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
@@ -1023,49 +1065,51 @@ const MapPage = ({
                   <div className="rp-actions">
                     {!isLoggedIn && (
                       <p className="rp-login-tip">
-                        저장하려면 로그인이 필요해요. <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>하고 돌아오면 이어서 저장할 수 있어요.
+                        저장하려면 <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>하고 돌아와주세요.
                       </p>
                     )}
-                    {dayCount > 1 && totalItineraryCount > unassigned.length && !showMerged && (
-                      <p className="rp-pin-guide" role="status">
-                        {!lockedIds.size ? '핀을 누르면 장소의 날짜가 고정돼요.'
-                          : lockedIds.size >= totalItineraryCount ? '모든 장소의 날짜를 직접 골랐어요. 나누면 날짜는 그대로 두고 순서만 바꿔요. 핀을 누르면 고정이 풀려요.'
-                          : `날짜 고정 ${lockedIds.size}곳 · 나머지 장소만 날짜를 바꿔요.`}
-                      </p>
+                    {saveFailed && !isSaving && !editConflict && !saveKeyReused && (
+                      <p className="rp-save-failed" role="status"><strong>저장을 마치지 못했어요.</strong> 고친 내용은 이 화면에 그대로 있어요.</p>
                     )}
-                    {totalItineraryCount > 0 && <div className="save-dropdown-wrapper">
-                      <button type="button" className="rp-primary" disabled={isBusy}
-                        onClick={firstClick(!reviewing ? handleOptimize : routeId ? onUpdateClick : onSaveClick)}>
+                    <div className="save-dropdown-wrapper">
+                      <button type="button" className="rp-primary" disabled={isBusy || pending}
+                        aria-describedby={pending ? 'rp-save-reason' : undefined} onClick={firstClick(save)}>
                         {primaryLabel}
                       </button>
-                      {reviewing && !demo && (
-                        <button type="button" className="btn-save-toggle" aria-label="다른 동작 보기" aria-expanded={showSaveMenu}
-                          onClick={() => setShowSaveMenu((prev) => !prev)}>▼</button>
+                      {canOpenMenu && (
+                        <button type="button" className="btn-save-toggle" aria-expanded={showSaveMenu}
+                          onClick={() => setShowSaveMenu((prev) => !prev)}>더 보기</button>
                       )}
-                      {reviewing && !demo && showSaveMenu && (
-                        <div className="save-dropdown-menu">
-                          <button type="button" className="save-dropdown-item" onClick={() => {
+                      {canOpenMenu && (
+                        <div className="save-dropdown-menu" hidden={!showSaveMenu}>
+                          <button className="save-dropdown-item" {...optimizeProps}>{optimizeLabel}</button>
+                          {pinGuide && <p className="rp-pin-guide" id="rp-pin-guide">{pinGuide}</p>}
+                          {dayCount > 1 && lockedIds.size > 0 && (
+                            <button type="button" className="save-dropdown-item" disabled={isBusy}
+                              onClick={() => { setLockedIds(new globalThis.Map()); setShowSaveMenu(false); }}>날짜 고정 모두 풀기</button>
+                          )}
+                          {!reviewing && (
+                            <button type="button" className="save-dropdown-item" disabled={isBusy}
+                              onClick={firstClick(() => { setShowSaveMenu(false); onKeepOrder(); })}>현재 순서 유지</button>
+                          )}
+                          {!demo && (
+                            <button type="button" className="save-dropdown-item" onClick={() => {
                               handleNearby();
                               setShowNearbyResult(true);
                               closeFoodPanel();
                               setShowSaveMenu(false);
-                            }}>
-                            주변 맛집 찾기
-                          </button>
+                            }}>주변 맛집 찾기</button>
+                          )}
                         </div>
                       )}
-                    </div>}
-                    {!reviewing && (
+                    </div>
+                    {pending && (
                       <>
-                        <button type="button" className="rp-save" disabled={isBusy || pending}
-                          aria-describedby={pending ? 'rp-save-reason' : undefined} onClick={firstClick(save)}>
-                          {routeId ? "수정하기" : "일정 저장하기"}
-                        </button>
-                        {pending && (
-                          <p className="rp-save-reason" id="rp-save-reason">
-                            날짜를 정하지 않은 장소 {unassigned.length}곳을 날짜로 옮기거나 위 버튼으로 나누면 저장할 수 있어요.
-                          </p>
-                        )}
+                        <p className="rp-save-reason" id="rp-save-reason">
+                          날짜를 정하지 않은 장소 {unassigned.length}곳을 날짜로 옮기거나 아래 버튼으로 나누면 저장할 수 있어요.
+                        </p>
+                        <button className="rp-secondary" {...optimizeProps}>{optimizeLabel}</button>
+                        {pinGuide && <p className="rp-pin-guide" id="rp-pin-guide">{pinGuide}</p>}
                       </>
                     )}
                     {reviewing && saveKeyReused && (
@@ -1075,12 +1119,6 @@ const MapPage = ({
                     {editConflict && (
                       <button type="button" className="rp-secondary" disabled={isBusy || pending}
                         onClick={firstClick(() => onUpdateClick(true))}>내 내용으로 덮어쓰기</button>
-                    )}
-                    {!pending && totalItineraryCount > 0 && (
-                      <button type="button" className="rp-secondary" disabled={isBusy}
-                        onClick={firstClick(reviewing ? handleOptimize : onKeepOrder)}>
-                        {!reviewing ? "현재 순서 유지" : demo ? "예제로 다시 나누기" : "다시 최적화"}
-                      </button>
                     )}
                   </div>
                 )}

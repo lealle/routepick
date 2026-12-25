@@ -230,7 +230,7 @@ test('자동으로 짜기를 누르면 묻고 세 안을 만들어 첫 안을 �
   assert.match(ui.text, /시간에 맞춰 만든 플랜/, '만든 안끼리 바꿔 볼 때는 다시 확인하지 않는다');
   await press(ui, '자동으로 플랜 짜기');
   assert.equal(asked.length, 2, '고치지 않은 안은 묻지 않는다');
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   const [day] = ui.log.put[0].body.days;
   assert.deepEqual([day.plan, day.otherPlans.map(({ plan, places }) => [plan, places.length]), day.spare], ['A', [['B', 3], ['C', 4]], []]);
   assert.ok([ui.log.put[0].body.places[0], ...day.otherPlans.map(({ places }) => places)].flat().every(({ travel, returnTravel }) => !travel && !returnTravel), '어림한 시간은 저장하지 않는다');

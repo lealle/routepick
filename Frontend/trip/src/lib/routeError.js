@@ -19,10 +19,18 @@ export const isSaveKeyReused = (error) => error?.response?.data?.code === 'SAVE_
 /** 일정을 연 뒤 다른 창이나 기기에서 먼저 고쳐 수정이 거절됐는지. */
 export const isEditConflict = (error) => error?.response?.data?.code === 'ROUTE_EDIT_CONFLICT';
 
-/** 저장된 일정을 고치지 못한 이유. */
-export const updateFailure = (error) => (isEditConflict(error)
-  ? '이 일정을 다른 곳에서 먼저 고쳤습니다. 지금 고친 내용은 저장하지 않았고 이 화면에 그대로 있습니다.'
-  : '수정 중 오류가 발생했습니다.');
+/** 저장된 일정을 고치지 못한 이유. unsure는 바로 앞의 수정 요청이 응답을 받지 못했는지다. 그 요청이 처리됐으면 다시 보낸 수정이 충돌한다. */
+export function updateFailure(error, unsure = false) {
+  if (isEditConflict(error)) {
+    return unsure
+      ? '앞서 보낸 저장이 이미 반영됐거나, 다른 곳에서 먼저 고쳤을 수 있습니다. 고친 내용은 이 화면에 그대로 있습니다.'
+      : '이 일정을 다른 곳에서 먼저 고쳤습니다. 지금 고친 내용은 저장하지 않았고 이 화면에 그대로 있습니다.';
+  }
+  if (isResponseLost(error)) {
+    return '응답을 받지 못해 일정이 저장됐는지 확인하지 못했습니다. 고친 내용은 이 화면에 그대로 있으니 연결을 확인하고 다시 저장해주세요.';
+  }
+  return '저장하지 못했습니다. 고친 내용은 이 화면에 그대로 있습니다. 잠시 뒤 다시 저장해주세요.';
+}
 
 const CHECK_MY_ROUTES = "새 탭에서 '나의 여행지'(내 일정)를 열어 먼저 확인해주세요.";
 

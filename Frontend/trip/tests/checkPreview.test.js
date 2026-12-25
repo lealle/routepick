@@ -47,8 +47,8 @@ for (const [name, reason, file, from, to] of [
   ['날짜 제목이 틀리면', PLACES, 'components/ItineraryListOptimized.jsx', '{dayIndex + 1}일차', '{dayIndex}일차'],
   ['날짜 선택이 없으면', SELECT, 'pages/MapPage.jsx', '{dayCount > 1 && (', '{false && ('],
   ['고를 수 있는 날짜가 하루뿐이면', SELECT, 'pages/MapPage.jsx', '{DAY_KEYS.map((key, i) => {', '{DAY_KEYS.slice(1).map((key, i) => {'],
-  ['저장 단추가 비활성이면', SAVE, 'pages/MapPage.jsx', 'className="rp-primary" disabled={isBusy}', 'className="rp-primary" disabled'],
-  ['저장 단추가 없으면', SAVE, 'pages/MapPage.jsx', 'className="rp-primary" disabled={isBusy}', 'hidden disabled={isBusy}'],
+  ['저장 단추가 비활성이면', SAVE, 'pages/MapPage.jsx', 'className="rp-primary" disabled={isBusy || pending}', 'className="rp-primary" disabled'],
+  ['저장 단추가 없으면', SAVE, 'pages/MapPage.jsx', 'className="rp-primary" disabled={isBusy || pending}', 'hidden disabled={isBusy || pending}'],
   ['키 없는 예제 안내가 없으면', /example notice must replace/, 'pages/MapPage.jsx', '{demo ? <DemoMap /> : <Map', '{demo ? null : <Map'],
   ['Google 주소가 들어가면', /must not refer to Google Maps/, 'components/DemoPlaces.jsx', '<strong>RoutePick', '<img src="https://maps.googleapis.com/x" /><strong>RoutePick'],
 ]) {

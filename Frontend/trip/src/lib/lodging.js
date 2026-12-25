@@ -87,15 +87,21 @@ export function changeLodging({ dayInfo, itinerary, review }, night, place, coun
   return { dayInfo: nextInfo, itinerary: next, review: nextReview };
 }
 
-/** 숙소가 있는 날만 숙소를 시작과 끝으로 고정해 순서를 다시 정한다. 숙소가 없는 날은 그대로 둔다. */
-export function orderByLodging(itinerary, dayInfo, count) {
+/**
+ * 숙소가 있는 날만 숙소를 시작과 끝으로 고정해 순서를 다시 정한다. 숙소가 없는 날은 그대로 둔다.
+ * ends는 자리를 지킬 장소다(lib/itinerary.js의 tripEnds). 첫날은 ends.first에서 시작하고 마지막 날은 ends.last에서 끝난다.
+ */
+export function orderByLodging(itinerary, dayInfo, count, ends = {}) {
   const located = (place) => (place && hasPosition(place) ? place : null);
   let result = itinerary;
   for (let day = 1; day <= count; day++) {
     const places = itinerary[`day${day}`] ?? [];
     const { start, end } = dayEnds(dayInfo, day, count);
-    const ordered = orderDay(places, { start: located(start), end: located(end) });
-    if (ordered === places) continue;
+    const first = (day === 1 && ends.first !== null && places.find(({ id }) => id === ends.first)) || null;
+    const last = (day === count && ends.last !== null && places.find(({ id }) => id === ends.last)) || null;
+    const middle = places.filter((place) => place !== first && place !== last);
+    const ordered = [first, ...orderDay(middle, { start: first ?? located(start), end: last ?? located(end) }), last].filter(Boolean);
+    if (ordered.every((place, i) => place === places[i])) continue;
     result = { ...result, [`day${day}`]: ordered.map((place, i) => {
       const moved = { ...place, visit_order: i + 1 };
       delete moved.dist_from_prev_km; // 앞 장소가 달라졌을 수 있다
