@@ -1,3 +1,11 @@
+import { calcDistance } from '../utils/calcDistance.js';
+
+const ZOOM_DISTANCE_METRES = 2000;
+// 정확히 2km인 좌표를 라디안으로 변환할 때 생기는 부동소수점 오차를 보정한다.
+const DISTANCE_EPSILON_METRES = 1e-7;
+const needsZoom = (start, end) =>
+  calcDistance(start.lat, start.lng, end.lat, end.lng) >= ZOOM_DISTANCE_METRES - DISTANCE_EPSILON_METRES;
+
 // Web Mercator의 줌 0은 한 바퀴가 256 CSS px이다. 화면의 1 CSS cm에 지상 100 m를 맞춘다.
 const TILE = 256;
 const RAD = Math.PI / 180;
@@ -25,42 +33,46 @@ function flightProgress(zoomAt) {
   };
 }
 
-export function cameraPath(start, zoom, { lat, lng }, panOnly, width, height) {
+export function cameraPath(start, zoom, place, width, height) {
+  const { lat, lng } = place;
   const deltaLng = ((lng - start.lng + 540) % 360) - 180;
   const y = mercator(start.lat);
   const deltaY = mercator(lat) - y;
+  const centerAt = p => p >= 1 ? { lat, lng } : {
+    lat: Math.atan(Math.sinh(y + deltaY * p)) / RAD,
+    lng: start.lng + deltaLng * p,
+  };
+  // 가까운 곳은 현재 확대 수준을 유지한 채 중심만 이동한다.
+  if (!needsZoom(start, place)) {
+    return { duration: 1000, at: t => ({ center: centerAt(ease(t)) }) };
+  }
+
   const distance = Math.hypot(deltaLng / 360, deltaY / (2 * Math.PI)) * TILE;
   const endZoom = stopZoom(lat);
   const span = Math.max(128, Math.min(width, height) * .7);
   const farZoom = Math.max(0, Math.min(zoom - .6, endZoom - .6, Math.log2(span / distance)));
   const zoomAt = t => farZoom + ((t < .5 ? zoom : endZoom) - farZoom) * Math.cos(Math.PI * t) ** 2;
-  const progress = panOnly ? ease : flightProgress(zoomAt);
-  const duration = panOnly ? 1000 : Math.min(1800, 950 + 145 * (endZoom - farZoom));
+  const progress = flightProgress(zoomAt);
+  const duration = Math.min(1800, 950 + 145 * (endZoom - farZoom));
 
   return {
     duration,
     at(t) {
-      const p = progress(t);
-      const center = t >= 1 ? { lat, lng } : {
-        lat: Math.atan(Math.sinh(y + deltaY * p)) / RAD,
-        lng: start.lng + deltaLng * p,
-      };
-      // 맛집을 담을 때는 현재 줌을 읽어 다시 쓰지도 않는다.
-      return panOnly ? { center } : { center, zoom: t >= 1 ? endZoom : zoomAt(t) };
+      return { center: centerAt(progress(t)), zoom: t >= 1 ? endZoom : zoomAt(t) };
     },
   };
 }
 
-export function flyToPlace(map, { place, panOnly }) {
+export function flyToPlace(map, { place }) {
   const start = map.getCenter()?.toJSON();
   const zoom = map.getZoom();
   const div = map.getDiv();
   if (!start || !Number.isFinite(zoom) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     const center = { lat: place.lat, lng: place.lng };
-    map.moveCamera(panOnly ? { center } : { center, zoom: stopZoom(place.lat) });
+    map.moveCamera(start && needsZoom(start, place) ? { center, zoom: stopZoom(place.lat) } : { center });
     return;
   }
-  const path = cameraPath(start, zoom, place, panOnly, div.clientWidth, div.clientHeight);
+  const path = cameraPath(start, zoom, place, div.clientWidth, div.clientHeight);
   const begin = performance.now();
   let frame;
   const stop = () => {

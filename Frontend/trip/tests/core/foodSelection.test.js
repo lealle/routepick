@@ -53,7 +53,6 @@ test('추천 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시
   await ui.press(ui.find('place-item')[0]);
   const first = focus(ui);
   assert.equal(first.place.name, '장소 1');
-  assert.equal(first.panOnly, false);
   assert.equal(pins(ui).length, 2);
   assert.equal(ui.find('food-preview').length, 2);
   await ui.press(ui.find('food-preview')[1]);
@@ -72,13 +71,12 @@ test('추천 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시
   await ui.press(ui.find('food-add-icon')[0]);
   assert.deepEqual(stops(ui), ['장소 1', '식당 1', '장소 2']);
   assert.equal(focus(ui).place.name, '식당 1');
-  assert.equal(focus(ui).panOnly, true);
   assert.equal(ui.find('rp-info').length, 0);
   assert.equal(pins(ui).length, 1);
   assert.deepEqual(requests[1], { center: { lat: lat + .001, lng: 127 }, radius: 700 });
   await ui.press(ui.find('food-add-icon')[0]);
   assert.deepEqual(stops(ui), ['장소 1', '식당 1', '식당 2', '장소 2']);
-  assert.equal(focus(ui).panOnly, true);
+  assert.equal(focus(ui).place.name, '식당 2');
   assert.equal(requests.length, 3);
   assert.equal(pins(ui).length, 0);
 });

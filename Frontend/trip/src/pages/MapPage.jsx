@@ -232,7 +232,7 @@ const MapPage = ({
   const showFoodPanel = Boolean(foodDay);
   const restaurants = showFoodPanel ? (foodResults ?? []).filter(item => !hasPlace(itineraryByDay, item)) : [];
 
-  const focusForFood = (place, panOnly) => {
+  const handleSelectPlaceForFood = place => {
     if (demo) return;
     if (!hasPosition(place)) {
       notify('위치 정보가 없어 지도에 표시할 수 없습니다.', 'warning');
@@ -242,10 +242,9 @@ const MapPage = ({
     setAround(null);
     setFoodSelection(null);
     if (place !== selectedPlace) setFoodResults(null);
-    setFoodFocus({ place, panOnly });
+    setFoodFocus({ place });
     setShowNearbyResult(false);
   };
-  const handleSelectPlaceForFood = place => focusForFood(place, false);
   const handleSelectDayForFood = day => {
     const first = itineraryByDay[day]?.[0];
     if (first) handleSelectPlaceForFood(first);
@@ -421,7 +420,7 @@ const MapPage = ({
     const index = places.findIndex(item => item.id === selectedPlace.id);
     places.splice(index + 1, 0, added);
     setItineraryByDay({ ...itineraryByDay, [foodDay]: places });
-    focusForFood(added, true);
+    handleSelectPlaceForFood(added);
     return true;
   };
   const opened = openPlace && findPlace(itineraryByDay, openPlace);
