@@ -3,7 +3,10 @@ import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { searchText, selectPrediction } from '../lib/mapsPlaces';
 import './SearchBox.css';
 
-export default function SearchBox({ onPlaceSelect }) {
+const MAX_RESULTS = 5; // 자동완성이 보이는 수와 같다. 몇 곳을 받아도 검색 요청은 한 번이다
+
+/** 고른 장소나 Enter로 찾은 장소들을 onFound에 배열로 넘긴다. */
+export default function SearchBox({ onFound }) {
   const lib = useMapsLibrary('places');
   const map = useMap(); // 검색창은 지도 밖에 있지만 지도가 하나라 그 지도를 받는다
   const session = useRef(null);
@@ -47,14 +50,14 @@ export default function SearchBox({ onPlaceSelect }) {
     reset();
     const current = revision.current;
     try {
-      const place = prediction
-        ? await selectPrediction(prediction)
-        : (await searchText(lib, query, 1, map?.getBounds()))[0];
+      const places = prediction
+        ? [await selectPrediction(prediction)].filter(Boolean)
+        : await searchText(lib, query, MAX_RESULTS, map?.getBounds());
       if (current !== revision.current) return;
-      if (!place) return setError('검색 결과가 없습니다.');
+      if (!places.length) return setError('검색 결과가 없습니다.');
       setError('');
       setQuery('');
-      onPlaceSelect(place);
+      onFound(places);
     } catch {
       if (current === revision.current) setError('장소 검색에 실패했습니다.');
     }

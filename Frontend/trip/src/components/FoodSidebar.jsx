@@ -22,6 +22,7 @@ const FoodSidebar = ({
   onRadiusChange,
   onAddRestaurant,
   onHighlight,
+  onShowInfo,
   selection,
   loading,
   busy,
@@ -110,7 +111,8 @@ const FoodSidebar = ({
 
               {/* 평점 및 리뷰 */}
               <div className="food-item-sub">
-                ⭐ {r.rating || "-"} · 리뷰 {r.reviews || 0}
+                <span>⭐ {r.rating || "-"} · 리뷰 {r.reviews || 0}</span>
+                <button type="button" className="food-info" aria-label={`${r.name} 정보 보기`} onClick={() => onShowInfo(r)}>정보 보기</button>
               </div>
             </div>
           ))

@@ -2,7 +2,8 @@ import React from 'react';
 import './SearchResultItem.css';
 import PlacePhoto from './PlacePhoto';
 
-const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, children }) => {
+// addedTo는 검색 결과를 이미 담은 자리('2일차', '미지정')다. 있으면 다시 담지 않는다.
+const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, addedTo, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -34,12 +35,13 @@ const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOpti
       <button
         type="button"
         className="result-add-btn"
+        aria-disabled={Boolean(addedTo) || undefined}
         onClick={(e) => {
           e.stopPropagation();
-          onAdd(place);
+          if (!addedTo) onAdd(place);
         }}
       >
-        추가
+        {addedTo ? '담음' : '추가'}
       </button>
     );
   }
@@ -127,6 +129,7 @@ const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOpti
             )}
           </div>
         )}
+        {addedTo && <p className="result-added">{addedTo}에 담았어요</p>}
       </div>
       
       {children}

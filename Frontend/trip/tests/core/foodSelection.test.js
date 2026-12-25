@@ -21,6 +21,7 @@ async function editor(t, reply) {
     id: `restaurant-${lat}-${n}`, displayName: `식당 ${n}`, rating, userRatingCount: 112,
     formattedAddress: `테스트로 ${n}`, location: { lat: () => lat + n / 1000, lng: () => 127 },
     photos: [{ getURI: () => `photo-${n}` }],
+    regularOpeningHours: { periods: [2, 3].map(day => ({ open: { day, hour: 9, minute: 0 }, close: { day, hour: 18, minute: 0 } })) },
   });
   const lib = { Place: class {
     constructor({ id }) { this.id = id; }
@@ -203,4 +204,26 @@ test('사진이 없는 추천도 선택할 수 있고 반경을 바꾸면 강조
   assert.deepEqual(requests.map(r => r.radius), [700, 1200]);
   await ui.press(ui.find('food-add-icon')[0]);
   assert.equal(requests[2].radius, 1200);
+});
+
+test('맛집 카드의 정보 보기는 그 식당의 정보 창을 열고, 거기서 담아도 기준 장소 뒤에 넣는다', async t => {
+  const { ui, requests } = await editor(t);
+  await ui.press(ui.find('place-item')[0]);
+  const base = focus(ui);
+  await ui.press(ui.find('food-info')[1]);
+  assert.equal(ui.find('rp-info').length, 1);
+  assert.equal(ui.find('h2').at(-1).props.children, '식당 2');
+  assert.deepEqual(pins(ui).map(pin => pin.props.selected), [false, true]);
+  assert.equal(focus(ui), base, '지도와 맛집 목록은 그대로 둔다');
+  assert.equal(requests.length, 1);
+  await ui.press(ui.find('rp-info-add')[0]);
+  assert.deepEqual(stops(ui), ['장소 1', '식당 2', '장소 2']);
+  assert.equal(ui.find('rp-info').length, 0);
+});
+
+test('맛집 정보 창의 영업시간은 그 식당을 담을 날을 기준으로 본다', async t => {
+  const { ui } = await editor(t); // 담을 날짜는 2일차(12/30)이고 기준 장소는 1일차(12/29)에 있다
+  await ui.press(ui.find('place-item')[0]);
+  await ui.press(ui.find('food-info')[0]);
+  assert.match(ui.text, /12\/29 \(화\)/);
 });

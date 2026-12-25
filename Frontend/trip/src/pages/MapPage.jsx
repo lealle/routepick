@@ -421,17 +421,23 @@ const MapPage = ({
     // 추천을 선택한 동안에는 빈 곳을 한 번 눌러 강조만 해제한다.
     if (place.isCustom && showFoodPanel && foodSelection) {
       setFoodSelection(null);
+      setOpenPlace(null);
       return;
     }
     setOpenPlace(place);
+  };
+  // 핀과 카드 강조는 그대로 두고 영업시간이 있는 정보 창만 연다.
+  const showFoodInfo = restaurant => {
+    selectFood(restaurant, false);
+    setOpenPlace(restaurant);
   };
   const closeFoodPanel = () => {
     setFoodSelection(null);
     setSelectedPlace(null);
   };
-  const searchFromMap = place => {
+  const searchFromMap = places => {
     closeFoodPanel();
-    handleManualSearch(place);
+    handleManualSearch(places);
   };
   const addRestaurant = restaurant => {
     if (!canEdit() || isBusy || !foodDay || !hasPosition(restaurant)) return false;
@@ -449,6 +455,16 @@ const MapPage = ({
     setItineraryByDay({ ...itineraryByDay, [foodDay]: places });
     handleSelectPlaceForFood(added);
     return true;
+  };
+  // 맛집 카드에서 연 정보 창은 카드의 + 단추처럼 기준 장소 바로 뒤에 담는다.
+  const isFoodOpen = Boolean(openPlace) && restaurants.some(item => item.id === openPlace.id);
+  const addFromInfo = place => (isFoodOpen ? addRestaurant(place) : onAddPlace(place));
+  // 검색 결과를 담은 자리. 담지 않았으면 undefined
+  const addedTo = place => {
+    const found = findPlace(itineraryByDay, place);
+    if (!found) return undefined;
+    if (found.dayKey === 'day0') return '미지정';
+    return dayCount === 1 ? '일정' : `${found.dayKey.slice(3)}일차`;
   };
   const opened = openPlace && findPlace(itineraryByDay, openPlace);
   // '근처 다른 곳'의 결과. 그 장소나 결과의 장소를 열어 둔 동안만 보인다. 결과의 장소는 바꿔 넣을 날을 기준으로 본다.
@@ -512,7 +528,7 @@ const MapPage = ({
   };
   const showNeeds = hasOptional(itineraryByDay, dayInfo);
   const changeDayTime = (day, values) => { if (canEdit()) setDayInfo(prev => setDayTime(prev, day, values)); };
-  const visitDay = opened?.dayKey ?? (choice ? swapTarget.dayKey : addDay);
+  const visitDay = opened?.dayKey ?? (choice ? swapTarget.dayKey : isFoodOpen ? foodDay : addDay);
   const visitDate = calendar[Number(visitDay.slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
@@ -814,7 +830,7 @@ const MapPage = ({
         }}>
           {demo
             ? <DemoSearchBox initialKeyword={initialSearchKeyword} onResults={setSearchResults} />
-            : <SearchBox onPlaceSelect={searchFromMap} />}
+            : <SearchBox onFound={searchFromMap} />}
         </div>
 
         {/* 사이드바 + 패널 컨테이너 */}
@@ -920,7 +936,7 @@ const MapPage = ({
                   ) : (
                     <ul className="search-results-list">
                       {searchResults.map((place) => (
-                        <SearchResultItem key={place.id} place={place} onAdd={pickNight ? undefined : onAddPlace}>
+                        <SearchResultItem key={place.id} place={place} onAdd={pickNight ? undefined : onAddPlace} addedTo={pickNight ? undefined : addedTo(place)}>
                           {pickNight && <button type="button" className="result-add-btn" disabled={isBusy} onClick={() => setLodging(pickNight, place)}>숙소로 정하기</button>}
                         </SearchResultItem>
                       ))}
@@ -1087,7 +1103,7 @@ const MapPage = ({
                     <p className="nearby-empty">추천 결과가 없습니다.</p>
                   ) : (
                     recommendedRestaurants.map((restaurant) => (
-                      <SearchResultItem key={restaurant.id || restaurant.placeId || restaurant.place_id} place={restaurant} onAdd={onAddPlace} />
+                      <SearchResultItem key={restaurant.id || restaurant.placeId || restaurant.place_id} place={restaurant} onAdd={onAddPlace} addedTo={addedTo(restaurant)} />
                     ))
                   )}
                 </div>
@@ -1104,6 +1120,7 @@ const MapPage = ({
               selection={foodSelection}
               busy={isBusy}
               onHighlight={restaurant => selectFood(restaurant, false)}
+              onShowInfo={showFoodInfo}
               onRadiusChange={radius => {
                 setFoodSelection(null);
                 setFoodResults(null);
@@ -1135,7 +1152,7 @@ const MapPage = ({
           >
             <MapClickHandler onPlaceSelect={selectMapPlace} />
             {initialSearchKeyword && (
-              <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={searchFromMap} />
+              <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={place => searchFromMap([place])} />
             )}
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setFoodResults} />
@@ -1187,7 +1204,7 @@ const MapPage = ({
             ))}
           </Map>}
           {!demo && openPlace && (
-            <PlaceInfo onAdd={onAddPlace} onClose={() => { setOpenPlace(null); setAround(null); }}
+            <PlaceInfo onAdd={addFromInfo} onClose={() => { setOpenPlace(null); setAround(null); }}
               place={opened?.place ?? lodged?.place ?? openPlace} visitDate={visitDate} lodging={lodged && nightsText(lodged.nights)}
               position={opened && `${opened.dayKey === 'day0' ? '날짜 미지정 ·' : `${opened.dayKey.slice(3)}일차`} ${opened.index + 1}번째`}
               actions={(place) => (choice ? <>

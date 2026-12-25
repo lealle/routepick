@@ -104,7 +104,8 @@ const App = () => {
   /* ============================================================
      📍 장소 검색창에서 직접 검색
   ============================================================ */
-  const handleManualSearch = (place) => {
+  // 검색으로 받은 장소를 목록에 쓰는 모양으로 바꾼다. 위치를 모르면 null.
+  const toSearchResult = (place) => {
     // 좌표를 여러 방식으로 안전하게 꺼내도록 개선함
     const lat = 
     place.geometry?.location?.lat?.() ??
@@ -120,10 +121,7 @@ const App = () => {
     place.longitude ??
     null;
 
-    if (lat === null || lng === null) {
-      notify("장소 정보를 가져올 수 없습니다.", 'error');
-      return;
-    }
+    if (lat === null || lng === null) return null;
     const photoUrl = 
       place.photos?.[0]?.getUrl({ maxWidth: 500, maxHeight: 500 }) ?? null;
      
@@ -138,7 +136,7 @@ const App = () => {
           ]
         : [];
 
-    const newPlace = {
+    return {
       id: place.place_id || Date.now().toString(),
       name: place.name || "이름없음",
       formatted_address: place.formatted_address || "",  // 주소 필드 추가
@@ -151,9 +149,16 @@ const App = () => {
       type: 'searched'
       
     };
+  };
 
-    setMapCenter({ lat, lng });
-    setSearchResults([newPlace]);
+  const handleManualSearch = (places) => {
+    const found = places.map(toSearchResult).filter(Boolean);
+    if (!found.length) {
+      notify("장소 정보를 가져올 수 없습니다.", 'error');
+      return;
+    }
+    setMapCenter({ lat: found[0].lat, lng: found[0].lng });
+    setSearchResults(found);
     setActiveTab('search');
     setShowButton(false);
   };

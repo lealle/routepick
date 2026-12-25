@@ -73,6 +73,10 @@
   font-weight: bold;
 }
 
+.result-add-btn[aria-disabled], .result-add-btn[aria-disabled]:hover { background: none; color: #1b6b3f; cursor: default; }
+.result-add-btn[aria-disabled]:focus:not(:focus-visible) { outline: none; }
+.result-added { margin: 4px 0 0; color: #1b6b3f; font-size: 14px; font-weight: 600; }
+
 .result-add-btn:hover {
   background: #bbdefb;
 }

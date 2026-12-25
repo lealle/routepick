@@ -120,6 +120,9 @@
 
 /* ⭐ 평점 / 리뷰 */
 .food-item-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: 0.85rem;
   color: #666;
   margin-top: 1px;        
@@ -142,6 +145,7 @@
   .sidebar-container .food-sidebar { position: absolute; inset: 0; width: 100%; }
   .mappage-container:has(.open .food-sidebar) .searchbox-overlay { visibility: hidden; }
   .food-sidebar .food-add-icon { min-width: 44px; min-height: 44px; }
+  .food-sidebar .food-info { min-height: 40px; }
 }
 
 /* 음식점 hover 효과 */
@@ -180,7 +184,18 @@
   background: transparent;
   cursor: pointer;
 }
-.food-preview:focus-visible, .food-add-icon:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; }
+.food-info {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1565c0;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.food-info:hover { text-decoration: underline; text-underline-offset: 3px; }
+.food-preview:focus-visible, :is(.food-add-icon, .food-info):focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; }
 .food-item[data-active] {
   border-radius: 10px;
   background: #eff6ff;
