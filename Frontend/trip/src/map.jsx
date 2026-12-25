@@ -147,6 +147,7 @@ const App = () => {
       lat,
       lng,
       photos: photosArray,
+      types: place.types, // 머무는 시간의 기본값을 정한다
       type: 'searched'
       
     };

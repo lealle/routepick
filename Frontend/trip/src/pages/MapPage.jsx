@@ -9,6 +9,7 @@ import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
+import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
 import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
@@ -478,6 +479,13 @@ const MapPage = ({
     setLastSwap(null); // 되돌리면 예전 숙소로 가던 이동 시간이 살아난다
     if (pickNight) setActiveTab('itinerary');
   };
+  const changeTime = (day, index, values) => {
+    if (!canEdit()) return;
+    const next = setPlaceTime({ itinerary: itineraryByDay, review }, day, index, values);
+    setItineraryByDay(next.itinerary);
+    setReview(next.review);
+  };
+  const changeDayTime = (day, values) => { if (canEdit()) setDayInfo(prev => setDayTime(prev, day, values)); };
   const visitDate = calendar[Number((opened ?? (choice && swapTarget))?.dayKey.slice(3) ?? addDay.slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
@@ -863,6 +871,9 @@ const MapPage = ({
                       dayInfo={dayInfo}
                       onPickLodging={pickLodging}
                       onRemoveLodging={(night) => setLodging(night, null)}
+                      onChangeTime={changeTime}
+                      onChangeDayTime={changeDayTime}
+                      startDate={firstDate}
                       inEditor
                     />
                   )}

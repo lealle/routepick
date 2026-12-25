@@ -74,6 +74,22 @@ class LocalAuthFlowTest {
         assertThat(user.has("password")).isFalse();
     }
 
+    /** 연락처를 넣지 않은 기본 설정에서는 전철 시간 조회가 꺼져 있습니다. */
+    @Test
+    void transitLookupNeedsLoginAndIsOffByDefault() throws Exception {
+        String leg = "{\"from\":{\"lat\":35.68,\"lng\":139.76},\"to\":{\"lat\":35.1,\"lng\":138.85},\"departAt\":\"2026-12-28T09:30\"}";
+        assertThat(mvc.perform(post("/api/transit/leg").contentType("application/json").content(leg))
+                .andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(mvc.perform(get("/api/transit")).andReturn().getResponse().getStatus()).isEqualTo(401);
+
+        String token = "Bearer " + submit("register", Map.of("email", "transit@example.invalid", "password", UUID.randomUUID().toString(),
+                "nickname", "transit", "over14", true, "termsAgreed", true)).path("access_token").asText();
+        assertThat(mvc.perform(get("/api/transit").header("Authorization", token))
+                .andReturn().getResponse().getContentAsString()).isEqualTo("{\"enabled\":false}");
+        assertThat(mvc.perform(post("/api/transit/leg").header("Authorization", token).contentType("application/json").content(leg))
+                .andReturn().getResponse().getContentAsString()).isEqualTo("{\"status\":\"off\"}");
+    }
+
     @Test
     void rapidLoginsReturnDistinctTokens() throws Exception {
         String email = "rapid@example.invalid";

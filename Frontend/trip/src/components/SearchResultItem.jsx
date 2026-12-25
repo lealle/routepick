@@ -2,7 +2,7 @@ import React from 'react';
 import './SearchResultItem.css';
 import PlacePhoto from './PlacePhoto';
 
-const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized, children }) => {
+const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized, onIndex, indexPressed, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -44,13 +44,17 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
     );
   }
 
+  const Index = onIndex ? 'button' : 'div'; // onIndex가 있으면 번호를 누를 수 있다
+
   return (
     <li className="result-card">
 
       {/* 🔥 1. 순서 번호 (일정 모드일 때만 표시) */}
       {index !== undefined && (
-        <div
+        <Index
           className="result-index"
+          {...(onIndex && { type: 'button', 'aria-pressed': indexPressed, onClick: onIndex,
+            'aria-label': `${index}번째 ${place.name || '장소'}부터 남은 시간`, title: '여기부터 하루 끝까지 걸리는 시간' })}
           style={{
             fontWeight: 'bold',
             fontSize: 'var(--stop-size, 1.2rem)',
@@ -59,7 +63,7 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
           }}
         >
           {index}
-        </div>
+        </Index>
       )}
 
       {/* 썸네일 이미지와 사진 작성자 */}
