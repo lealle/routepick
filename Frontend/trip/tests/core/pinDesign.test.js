@@ -1,7 +1,9 @@
-// 날짜 색이 서로 구분되는지지 확인합니다.
+// 날짜 색이 서로 구분되는지와, 핀 종류마다 모양·글자·읽어 주는 이름이 다른지 확인합니다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY_COLORS, UNASSIGNED_COLOR } from '../../src/lib/routePalette.js';
+import { openScreen } from './screenHarness.js';
+import { searched } from './editorHarness.js';
 
 const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const rgb = (hex) => [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255));
@@ -49,4 +51,51 @@ for (const [vision, matrix] of Object.entries(VISION)) {
 
 test('핀 색 위의 흰 글자는 대비가 4.5 이상이다', () => {
   for (const color of [...DAY_COLORS, UNASSIGNED_COLOR]) assert.ok(whiteContrast(color) >= 4.5, `${color} ${whiteContrast(color)}`);
+});
+
+async function pin(props) {
+  const styles = {};
+  const host = { style: { setProperty: (name, value) => { styles[name] = value; } } };
+  const ui = await openScreen('components/PlacePin.jsx', {
+    props: { place: searched(1), ...props },
+    modules: { 'react-google-maps': { useMap: () => null, useMapsLibrary: () => null }, pinLayout: {}, displayedPhotos: { observePhoto: () => () => {}, photoFor: () => undefined } },
+    document: { createElement: () => host },
+  });
+  const button = ui.find('rp-stop')[0];
+  return { ui, styles, button, kind: button.props['data-kind'], label: button.props['aria-label'], text: ui.text };
+}
+
+test('날짜에 담은 핀은 일차와 순서를 적고, 다른 핀은 번호 없이 종류마다 다른 그림을 쓴다', async () => {
+  const stop = await pin({ kind: 'stop', day: 2, order: 3, color: '#123456' });
+  assert.deepEqual([stop.kind, stop.text, stop.styles['--pin-color']], ['stop', '2·3', '#123456']);
+  assert.match(stop.label, /2일차 · 3번째, 장소 1/);
+
+  const drawings = new Set();
+  for (const [kind, name] of [['unassigned', /날짜 미지정/], ['search', /검색 결과/], ['nearby', /근처 장소/], ['lodging', /숙소/]]) {
+    const other = await pin({ kind });
+    assert.equal(other.kind, kind);
+    assert.equal(other.text, '', `${kind}에는 번호가 없다`);
+    assert.match(other.label, name);
+    drawings.add(`${kind === 'unassigned' || kind === 'search' ? kind : JSON.stringify(other.ui.find('path').map((n) => n.props.d))}`);
+  }
+  assert.equal(drawings.size, 4);
+  assert.equal((await pin({ kind: 'unassigned' })).styles['--pin-color'], UNASSIGNED_COLOR);
+});
+
+test('주변 핀은 음식점과 다른 장소를 그림과 이름으로 나눈다', async () => {
+  const food = await pin({ kind: 'nearby', place: { ...searched(1), type: 'restaurant' } });
+  const sight = await pin({ kind: 'nearby', place: { ...searched(1), type: 'tourist_attraction' } });
+  assert.match(food.label, /주변 맛집/);
+  assert.match(sight.label, /관광명소/);
+  assert.notDeepEqual(food.ui.find('path').map((n) => n.props.d), sight.ui.find('path').map((n) => n.props.d));
+});
+
+test('필수와 선택은 값이 있을 때만 다른 모양과 이름으로 표시한다', async () => {
+  const [must, maybe, none] = [await pin({ kind: 'stop', day: 1, order: 1, optional: false }),
+    await pin({ kind: 'stop', day: 1, order: 1, optional: true }), await pin({ kind: 'stop', day: 1, order: 1 })];
+  const mark = ({ ui }) => ui.find('rp-need').map((n) => n.props['data-need']);
+  assert.deepEqual([mark(must), mark(maybe), mark(none)], [['must'], ['optional'], []]);
+  assert.match(must.label, /필수/);
+  assert.match(maybe.label, /선택/);
+  assert.doesNotMatch(none.label, /필수|선택/);
 });

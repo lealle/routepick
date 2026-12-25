@@ -79,6 +79,12 @@ function createHooks() {
       },
       useRef: (value) => next(() => ({ current: value })),
       useEffect,
+      useLayoutEffect: useEffect,
+      useCallback(fn, deps) {
+        const slot = next(() => ({}));
+        if (!slot.deps || deps.some((d, i) => !Object.is(d, slot.deps[i]))) Object.assign(slot, { deps, fn });
+        return slot.fn;
+      },
     },
     instance() {
       const own = [];

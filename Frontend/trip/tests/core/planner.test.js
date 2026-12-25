@@ -819,3 +819,51 @@ test('경로가 있는 날짜는 달력과 범례에서 실제 선과 같은 색
     assert.equal(swatches[j].props.style?.['--day-color'], colors[k]);
   }
 });
+
+const PINS = { PlacePin: { default: 'pin' } };
+const pinsOf = (ui) => ui.find('pin').map(({ props }) => [props.place.name.replace('장소 ', ''), props.kind, props.day, props.order, props.color]);
+
+test('담자마자 핀, 날짜 단추, 목록이 같은 날짜 색을 쓰고 경로는 아직 조회하지 않는다', async (t) => {
+  const ui = await build(t, { modules: PINS }, [[1, 2], [3], [], [4], [5]]);
+  const color = (i) => days(ui)[i].props.style?.['--day-color'];
+  assert.equal(new Set([0, 1, 3, 4].map(color)).size, 4);
+  assert.deepEqual(pinsOf(ui), [
+    ['1', 'stop', 1, 1, color(0)], ['2', 'stop', 1, 2, color(0)], ['3', 'stop', 2, 1, color(1)],
+    ['4', 'stop', 4, 1, color(3)], ['5', 'stop', 5, 1, color(4)],
+  ]);
+  const boxes = () => ui.find('day-box').map((box) => box.props.style['--day-color']);
+  assert.deepEqual(boxes(), [0, 1, 2, 3, 4].map(color));
+  assert.equal(ui.find('directions').length, 0);
+
+  const before = pinsOf(ui);
+  await press(ui, '현재 순서 유지');
+  assert.equal(ui.find('directions').length, 0, '경로 보기를 누르기 전에는 선이 없다');
+  await press(ui, '전체 순서');
+  assert.deepEqual(ui.find('place-item').map((row) => row.props.style['--day-color']), [0, 0, 1, 3, 4].map(color));
+  await press(ui, '경로 보기');
+  assert.deepEqual(pinsOf(ui), before);
+  assert.deepEqual(ui.find('directions').map((n) => n.props.color), [color(0)]);
+  assert.deepEqual(ui.find('rp-legend-day').map((n) => n.props.style['--day-color']), [0, 1, 3, 4].map(color));
+});
+
+test('날짜를 정하지 않은 장소는 번호 없는 미지정 핀이고 목록에도 날짜 색과 번호가 없다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS, modules: PINS });
+  await add(ui, searched(1));
+  await showPlan(ui);
+  assert.deepEqual(pinsOf(ui), [['1', 'unassigned', undefined, undefined, undefined]]);
+  assert.equal(only(ui, 'place-card').props.index, '');
+  assert.ok(!days(ui).some((day) => day.props.style['--day-color'] === only(ui, 'rp-unassigned').props.style['--day-color']));
+});
+
+test('검색 결과와 근처 장소는 다른 종류의 핀이고 근처 음식점도 같은 체계를 쓴다', async (t) => {
+  const ui = await open(t, { state: { ...FIVE_DAYS, placeToAdd: searched(1) }, modules: PINS });
+  assert.deepEqual(pinsOf(ui).map((pin) => pin[1]), ['search']);
+  await add(ui, searched(2));
+  await showPlan(ui);
+  await ui.press(only(ui, 'place-item'));
+  only(ui, 'nearby-food').props.onResults([{ ...searched(7), type: 'restaurant' }]);
+  ui.refresh();
+  await ui.settle();
+  assert.equal(ui.find('marker').length, 0);
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 2)), [['2', 'unassigned'], ['7', 'nearby']]);
+});

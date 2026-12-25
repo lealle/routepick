@@ -135,7 +135,7 @@ const MapDetailPage = ({
                     {dayPlaces.map((place, idx) => (
                       <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
-                        place={place} day={dayIndex + 1} order={idx + 1}
+                        place={place} kind="stop" day={dayIndex + 1} order={idx + 1}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]}
                       />
                     ))}

@@ -2,6 +2,7 @@
 import React from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem";
+import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 
 const ItineraryListOptimized = ({
   dayColors,
@@ -71,7 +72,7 @@ const ItineraryListOptimized = ({
                   <SearchResultItem
                     place={place}
                     indexColor={inEditor ? undefined : 'var(--day-color, #1976d2)'}
-                    index={index + 1}
+                    index={dayKey === 'day0' ? '' : index + 1}
                     onDelete={removeFromItinerary}
                     isToggleOptimized={isToggleOptimized}
                   >
@@ -107,7 +108,8 @@ const ItineraryListOptimized = ({
   return (
     <Scope>
       {pending && (
-        <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소">
+        <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소"
+          style={{ '--day-color': UNASSIGNED_COLOR }}>
           <h3>미지정 <span className="rp-count">{itineraryByDay.day0.length}곳</span>
             <span className="rp-key-tip">숫자 1~{dayKeys.length}로 일차 지정</span>
           </h3>

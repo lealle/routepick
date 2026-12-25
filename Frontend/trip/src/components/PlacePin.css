@@ -68,8 +68,44 @@
   border-bottom: 2.5px solid white;
   border-right: 2.5px solid white;
 }
-.rp-pin-group .rp-stop:has(i) { min-width: 28px; height: 28px; padding: 0; }
-.rp-stop i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+/* 담은 곳만 크게 채운다. 검색 결과는 작은 흰 동그라미, 주변 장소는 그림이 든 흰 네모, 숙소는 집 모양이다. */
+.rp-pin-group .rp-stop:is([data-kind="unassigned"], [data-kind="search"], [data-kind="nearby"]) { min-width: 28px; height: 28px; padding: 0; }
+.rp-pin-group .rp-stop:is([data-kind="search"], [data-kind="nearby"]) {
+  color: var(--pin-color);
+  background: white;
+  border: 2px solid var(--pin-color);
+}
+.rp-pin-group .rp-stop[data-kind="search"] { min-width: 22px; height: 22px; }
+.rp-pin-group .rp-stop[data-kind="nearby"] { min-width: 26px; height: 26px; border-radius: 6px; }
+.rp-stop:is([data-kind="search"], [data-kind="nearby"])::after {
+  width: 7px;
+  height: 7px;
+  background: white;
+  border-color: var(--pin-color);
+  border-width: 0 2px 2px 0;
+}
+.rp-stop[data-kind="nearby"] > svg:first-child {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rp-pin-group .rp-stop[data-kind="lodging"] { min-width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: none; }
+.rp-stop[data-kind="lodging"]::after { content: none; }
+.rp-stop[data-kind="lodging"] > svg:first-child { position: absolute; top: 0; left: 0; overflow: visible; }
+.rp-stop[data-kind="lodging"] > svg:first-child path { fill: var(--pin-color); stroke: white; stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; }
+.rp-stop[data-kind="lodging"] > svg:first-child path + path { fill: white; stroke: none; }
+/* 필수는 별, 선택은 세모. 색이 아니라 모양으로 읽는다. */
+.rp-need { position: absolute; top: -5px; right: -7px; overflow: visible; }
+.rp-need path { fill: var(--pin-color); stroke: white; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+/* 보이는 크기는 그대로 두고 손가락이 닿는 넓이만 40px 이상으로 넓힌다. */
+@media (max-width: 840px), (pointer: coarse) {
+  .rp-stop::before { content: ""; position: absolute; inset: -6px; }
+  .rp-stop:is([data-kind="search"], [data-kind="nearby"])::before { inset: -12px; }
+  .rp-stop[data-kind="unassigned"]::before { inset: -9px; }
+}
+.rp-stop i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .rp-pin-group:has(.rp-peek) .rp-stop, .rp-stop:focus-visible {
   outline: 3px solid var(--pin-color);
   outline-offset: 1px;
