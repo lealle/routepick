@@ -930,6 +930,18 @@ test('날짜를 정하지 않은 장소는 번호 없는 미지정 핀이고 목
   assert.ok(!days(ui).some((day) => day.props.style['--day-color'] === only(ui, 'rp-unassigned').props.style['--day-color']));
 });
 
+test('장소 찾기 화면에서도 담은 곳은 담은 핀으로 보이고 검색 핀과 겹치지 않는다', async (t) => {
+  const ui = await open(t, { state: { ...FIVE_DAYS, placeToAdd: searched(1) }, modules: PINS });
+  await ui.press(days(ui)[1]);
+  addFromMap(ui, searched(2));
+  ui.refresh();
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 4)), [['1', 'search', undefined, undefined], ['2', 'stop', 2, 1]]);
+  addFromMap(ui, searched(1));
+  ui.refresh();
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 4)), [['2', 'stop', 2, 1], ['1', 'stop', 2, 2]]);
+  assert.equal(ui.find('directions').length, 0);
+});
+
 test('검색 결과와 근처 장소는 다른 종류의 핀이고 근처 음식점도 같은 체계를 쓴다', async (t) => {
   const ui = await open(t, { state: { ...FIVE_DAYS, placeToAdd: searched(1) }, modules: PINS });
   assert.deepEqual(pinsOf(ui).map((pin) => pin[1]), ['search']);

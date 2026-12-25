@@ -946,11 +946,12 @@ const MapPage = ({
             )}
 
             {/* 마커 렌더링 */}
-            {activeTab === "search" && searchResults.map((place) => (
+            {activeTab === "search" && searchResults.filter((place) => !hasPlace(itineraryByDay, place)).map((place) => (
                 <PlacePin key={place.id} place={place} kind={['restaurant', 'tourist_attraction'].includes(place.type) ? 'nearby' : 'search'} onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
 
-            {activeTab === "itinerary" && DAY_KEYS.map((dayKey, dayIndex) => {
+            {/* 담은 곳은 어느 탭에서나 보인다. 경로 선은 일정 탭에서만 조회한다 */}
+            {DAY_KEYS.map((dayKey, dayIndex) => {
                 const dayPlaces = itineraryByDay[dayKey];
                 if (!dayPlaces || dayPlaces.length === 0) return null;
                 return (
@@ -959,7 +960,7 @@ const MapPage = ({
                       <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => setOpenPlace(place)} />
                     ))}
-                    {isOptimized && dayPlaces.map((place, idx) => {
+                    {activeTab === "itinerary" && isOptimized && dayPlaces.map((place, idx) => {
                       if (idx === dayPlaces.length - 1) return null;
                       return <DirectionsPolyline key={`${dayKey}-route-${idx}`} origin={{ lat: dayPlaces[idx].lat, lng: dayPlaces[idx].lng }} destination={{ lat: dayPlaces[idx + 1].lat, lng: dayPlaces[idx + 1].lng }} color={DAY_COLORS[dayIndex % DAY_COLORS.length]} />;
                     })}
@@ -967,7 +968,7 @@ const MapPage = ({
                 );
               })}
 
-            {activeTab === "itinerary" && unassigned.map((place) => (
+            {unassigned.map((place) => (
                 <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="unassigned" onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
             {openPlace?.isCustom && !opened && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
