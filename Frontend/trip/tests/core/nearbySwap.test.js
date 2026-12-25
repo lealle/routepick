@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { searched } from './editorHarness.js';
 import { openScreen } from './screenHarness.js';
 
-const nested = { TabButton: 'components/TabButton.jsx', NearbyAlternatives: 'components/NearbyAlternatives.jsx',
+const nested = { TabButton: 'components/TabButton.jsx', NearbyAlternatives: 'components/NearbyAlternatives.jsx', LodgingAction: 'components/LodgingAction.jsx',
   PlaceInfo: 'components/PlaceInfo.jsx', MapPage: 'pages/MapPage.jsx' };
 // 1일차는 12/31 (목), 2일차는 1/1 (금)
 const state = { schedule: { startDate: '2026-12-31', endDate: '2027-01-01', diffDays: 1 } };
@@ -161,4 +161,15 @@ test('주변 맛집 핀을 누르면 정보 창이 열린다', async (t) => {
   await ui.press(pins(ui, 'nearby')[0]);
   assert.match(ui.text, /장소 8/);
   assert.ok(button(ui, '담기'));
+});
+
+test('바꿔 넣은 뒤 숙소를 정하면 예전 숙소의 이동 시간이 살아나지 않게 되돌리기를 거둔다', async (t) => {
+  const { ui } = await open(t);
+  await ui.press(pins(ui, 'stop')[0]);
+  await press(ui, '근처 다른 곳');
+  await press(ui, '공원 바꿔 넣기');
+  assert.ok(button(ui, '되돌리기'));
+  await press(ui, '숙소로 정하기');
+  assert.equal(button(ui, '되돌리기'), undefined);
+  assert.equal(names(ui, 'stop')[0], '공원');
 });

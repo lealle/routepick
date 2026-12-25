@@ -4,6 +4,15 @@ import react from '@vitejs/plugin-react'
 import { isLocalApi } from './src/lib/demoPlaces.js'
 
 const api = process.env.ROUTEPICK_API || 'http://localhost:8080'
+// 빌드한 화면을 바깥 주소로 열 때만 쓴다(compose.trip.yaml). 예: .trycloudflare.com
+const hosts = (process.env.ROUTEPICK_HOSTS || '').split(',').map((host) => host.trim()).filter(Boolean)
+
+// 임시 터널은 주소가 매번 바뀌어 Spring의 허용 목록에 적을 수 없다. 이 화면에서 보낸 요청이면 Origin을 빼고,
+// 다른 사이트에서 보낸 요청은 그대로 넘겨 Spring이 거절하게 한다.
+const dropOwnOrigin = (proxy) => proxy.on('proxyReq', (proxyReq, req) => {
+  const { origin, host } = req.headers
+  if (origin === `https://${host}` || origin === `http://${host}`) proxyReq.removeHeader('origin')
+})
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
@@ -16,9 +25,11 @@ export default defineConfig(({ command }) => ({
       target: api,
       changeOrigin: true,
       rewrite: (path) => path.replace(/^\/sts/, ''),
+      ...(hosts.length && { configure: dropOwnOrigin }),
     },
   }
 },
+  preview: hosts.length ? { allowedHosts: hosts } : {},
   // vitest 설정: 순수 로직만 테스트하므로 DOM 없는 node 환경을 쓴다. tests/는 node --test가 돌린다.
   test: {
     environment: 'node',
