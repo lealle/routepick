@@ -63,16 +63,46 @@ export async function nearby({ Place }, center, radius, type) {
   return places.map(normalize).filter(Boolean);
 }
 
-const around = new Map();
-/** 같은 자리, 반경, 종류는 새로고침하기 전까지 한 번만 묻는다. 실패한 검색은 다시 물을 수 있다. */
-export function nearbyOnce(lib, { lat, lng }, radius, type) {
-  const key = [lat, lng, Number(radius), type].join();
-  if (!around.has(key)) {
-    const request = nearby(lib, { lat, lng }, radius, type);
-    around.set(key, request);
-    request.catch(() => around.delete(key));
+/** 새로고침하기 전까지 같은 key는 한 번만 묻는다. 실패한 요청은 다시 물을 수 있다. */
+function once(asked, key, ask) {
+  if (!asked.has(key)) {
+    const request = ask();
+    asked.set(key, request);
+    request.catch(() => asked.delete(key));
   }
-  return around.get(key);
+  return asked.get(key);
+}
+
+const around = new Map();
+/** 같은 자리, 반경, 종류는 새로고침하기 전까지 한 번만 묻는다. */
+export function nearbyOnce(lib, { lat, lng }, radius, type) {
+  return once(around, [lat, lng, Number(radius), type].join(), () => nearby(lib, { lat, lng }, radius, type));
+}
+
+const reviewOf = (review) => ({
+  text: review.text,
+  rating: review.rating,
+  when: review.relativePublishTimeDescription,
+  // 프랑스 장소의 리뷰는 방문한 달을 꼭 보여야 한다. visitDateMonth는 0부터 센다.
+  visited: review.visitDateYear && review.visitDateMonth != null ? `${review.visitDateYear}년 ${review.visitDateMonth + 1}월` : null,
+  translated: Boolean(review.originalTextLanguageCode && review.textLanguageCode
+    && review.originalTextLanguageCode !== review.textLanguageCode),
+  photo: review.authorAttribution?.photoURI,
+  ...creditFields(review.authorAttribution && [review.authorAttribution], review.googleMapsURI),
+});
+
+const reviews = new Map();
+/**
+ * 장소의 리뷰. Google이 관련성 순으로 최대 5개를 준다. 개수와 순서는 고를 수 없다.
+ * 장소 정보보다 비싼 등급(Enterprise + Atmosphere)이라 사용자가 보려고 할 때만 부르고, 다른 항목을 함께 받지 않는다.
+ * 새로고침하기 전까지만 갖고 있고 저장하지 않는다.
+ */
+export function getReviews({ Place }, id) {
+  return once(reviews, id, async () => {
+    const place = new Place({ id, requestedLanguage: 'ko' });
+    await place.fetchFields({ fields: ['reviews'] });
+    return (place.reviews ?? []).map(reviewOf);
+  });
 }
 
 async function details(place, includeReviews) {

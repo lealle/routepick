@@ -35,7 +35,7 @@ async function openInfo(place, { lib = google(), document, ...more } = {}) {
   const props = { place, position: null, visitDate: THURSDAY, onAdd: (item) => { props.added.push(item); return true; }, onClose() { props.closed = true; }, added: [], ...more };
   const listeners = new Set();
   const ui = await openScreen('components/PlaceInfo.jsx', {
-    props, modules: { 'react-google-maps': { useMapsLibrary: () => lib } },
+    props, nested: { PlaceReviews: 'components/PlaceReviews.jsx' }, modules: { 'react-google-maps': { useMapsLibrary: () => lib } },
     document: { addEventListener: (_, run) => listeners.add(run), removeEventListener: (_, run) => listeners.delete(run), ...document },
   });
   const key = (name, target = {}) => { [...listeners].forEach((run) => run({ key: name, target })); ui.refresh(); };

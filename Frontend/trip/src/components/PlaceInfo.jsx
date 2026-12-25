@@ -7,6 +7,7 @@ import { loadPlaceInfo, receivedPlace } from '../lib/mapsPlaces';
 import { hoursOn } from '../lib/openingHours';
 import { hasPosition } from '../lib/placeDetails';
 import PlacePhoto from './PlacePhoto';
+import PlaceReviews from './PlaceReviews';
 import './PlaceInfo.css';
 
 // 일정에는 화면에 쓰는 값만 담는다. 영업시간은 담지 않는다.
@@ -88,6 +89,8 @@ const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, action
   const address = place.formatted_address || place.vicinity || place.address || info?.formatted_address;
   const rating = place.rating || info?.rating;
   const reviews = [place.reviews, place.user_ratings_total, info?.user_ratings_total].find((n) => typeof n === 'number' && n > 0);
+  const canReview = Boolean(googleId) && reviews > 0;
+  const link = placeLink({ ...(known ?? place), name, place_id: googleId });
   const hours = hoursOn(info?.openingPeriods, visitDate.weekday);
   const photoSource = [place, info].find((item) => item?.photos?.length || item?.photo_reference || item?.photoUrl);
 
@@ -107,7 +110,7 @@ const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, action
             }} />
         )}
         {address && <p>{address}</p>}
-        {(rating || reviews) && <p>{rating ? `★ ${rating}` : ''}{rating && reviews ? ' · ' : ''}{reviews ? `리뷰 ${reviews.toLocaleString('ko-KR')}개` : ''}</p>}
+        {!canReview && (rating || reviews) && <p>{rating ? `★ ${rating}` : ''}{rating && reviews ? ' · ' : ''}{reviews ? `리뷰 ${reviews.toLocaleString('ko-KR')}개` : ''}</p>}
         {hours && (
           <p>{visitDate.label} {hours.closed
             ? <strong className="rp-info-closed">이날은 쉽니다</strong>
@@ -117,8 +120,9 @@ const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, action
           <p role="alert">장소 정보를 가져올 수 없습니다. <button type="button" className="rp-info-retry" onClick={() => setFailedId(null)}>다시 시도</button></p>
         )}
         {(googleId || known) && (
-          <a className="rp-info-link" href={placeLink({ ...(known ?? place), name, place_id: googleId })} target="_blank" rel="noopener noreferrer">Google 지도에서 보기</a>
+          <a className="rp-info-link" href={link} target="_blank" rel="noopener noreferrer">Google 지도에서 보기</a>
         )}
+        {canReview && <PlaceReviews key={googleId} placeId={googleId} rating={rating} count={reviews} link={link} />}
       </div>
       <div className="rp-info-actions">
         <p role="status">{[position, lodging].filter(Boolean).join(' · ')}</p>
