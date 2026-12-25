@@ -713,7 +713,10 @@
 
 /* 저장한 일정 */
 .trip-detail .result-rating[data-unrated] { display: none; }
-.trip-detail .day-box > :is(.rp-lodging, .rp-time, .rp-day-total) { margin-inline: 10px; } /* .day-places 안쪽 여백과 같게 */
+.trip-detail .day-box > :is(.rp-lodging, .rp-time, .rp-day-total, .rp-plan-times, .rp-missed-stops) { margin-inline: 10px; } /* .day-places 안쪽 여백과 같게 */
+@media (max-width: 840px) {
+  .rp-planner .day-box > :is(.rp-lodging, .rp-day-total, .rp-plan-times, .rp-missed-stops) { margin-inline: 10px; } /* 날짜 테두리에 글자가 붙지 않게 */
+}
 .trip-detail .itinerary-tab {
   flex: 1;
   overflow: auto;
