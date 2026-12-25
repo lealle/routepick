@@ -7,6 +7,10 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.example.project.route.domain.CustomPlace;
+import com.example.project.route.domain.Travel;
+import com.example.project.route.dto.RouteDayDto.LodgingRequest;
+
 /**
  * RouteCreateRequestDto
  * ---------------------------------------
@@ -53,6 +57,9 @@ public class RouteCreateRequestDto {
      */
     private List<List<SimplePlaceDto>> places;
 
+    /** places와 같은 순서의 날짜별 값. 없으면 새 일정은 기본값, 수정은 저장된 값을 그대로 둡니다. */
+    private List<RouteDayDto<LodgingRequest, SimplePlaceDto>> days;
+
     /**
      * 일정 생성 시 장소 하나를 표현하는 DTO
      */
@@ -61,5 +68,10 @@ public class RouteCreateRequestDto {
     public static class SimplePlaceDto {
         private String placeId;
         private String placeName;
+        private CustomPlace custom;            // 지도에서 직접 찍은 장소. placeId와 둘 중 하나만 있음
+        private Integer stayMin;               // 머무는 시간(분)
+        private boolean optional;              // 선택 장소면 true
+        private Travel travel;                 // 앞 장소(그날 첫 장소면 전날 숙소)에서 오는 이동
+        private Travel returnTravel;           // 그날 마지막 장소에서 숙소로 가는 이동
     }
 }

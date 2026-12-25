@@ -9,6 +9,8 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import com.example.project.global.exception.CustomException;
+import com.example.project.route.domain.CustomPlace;
+import com.example.project.route.domain.Travel;
 import com.example.project.route.dto.RouteCreateRequestDto;
 
 /**
@@ -16,7 +18,7 @@ import com.example.project.route.dto.RouteCreateRequestDto;
  *
  * @param key  사용자 번호와 키의 해시. 사용자마다 달라 다른 계정의 일정에 닿지 않습니다.
  *             DB가 유니크 위반 로그에 열 값을 찍기 때문에 받은 키를 그대로 저장하지 않습니다.
- * @param hash 저장되는 내용(제목, 날짜, 일자별 장소 ID와 순서)의 해시
+ * @param hash 저장되는 내용(제목, 날짜, 일자별 장소와 순서, 날짜별 값)의 해시
  */
 public record RouteSaveKey(String key, String hash) {
 
@@ -47,7 +49,45 @@ public record RouteSaveKey(String key, String hash) {
                 }
             }
         }
+        // 새 값이 없으면 이 값들이 생기기 전과 해시가 같아야 이전에 보낸 저장의 재시도를 알아본다.
+        RouteContent details = RouteContent.of(dto);
+        if (details.hasDetails()) {
+            details.days().forEach(day -> appendDay(content, day));
+        }
         return content.toString();
+    }
+
+    private static void appendDay(StringBuilder content, RouteContent.Day day) {
+        append(content, day.startTime());
+        append(content, day.endTime());
+        append(content, day.plan());
+        append(content, day.lodging() == null ? null : day.lodging().placeId());
+        appendCustom(content, day.lodging() == null ? null : day.lodging().custom());
+        append(content, day.stops().size());
+        day.stops().forEach((plan, stops) -> {
+            append(content, plan);
+            appendSize(content, stops);
+            for (RouteContent.Stop stop : stops) {
+                append(content, stop.spot().placeId());
+                appendCustom(content, stop.spot().custom());
+                append(content, stop.stayMin());
+                append(content, stop.optional());
+                appendTravel(content, stop.travel());
+                appendTravel(content, stop.returnTravel());
+            }
+        });
+    }
+
+    private static void appendCustom(StringBuilder content, CustomPlace custom) {
+        append(content, custom == null ? null : custom.name());
+        append(content, custom == null ? null : custom.lat());
+        append(content, custom == null ? null : custom.lng());
+    }
+
+    private static void appendTravel(StringBuilder content, Travel travel) {
+        append(content, travel == null ? null : travel.mode());
+        append(content, travel == null ? null : travel.min());
+        append(content, travel == null ? null : travel.source());
     }
 
     private static void append(StringBuilder content, Object value) {

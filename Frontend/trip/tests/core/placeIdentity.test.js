@@ -45,7 +45,6 @@ for (const [name, place] of [
   ['place_id가 없는 AI 식당', { ...at, id: 'dining_test-place-01_점심', place_id: null, name: '번호 없는 식당' }],
   ['내부 번호만 있는 장소', { ...at, id: 101, name: '번호 없는 식당' }],
   ['시각으로 만든 번호만 있는 장소', { ...at, id: '1766361600000', name: '번호 없는 식당' }],
-  ['지도에서 직접 찍은 장소', { ...at, id: 'custom-1766361600000', name: '번호 없는 식당' }],
 ]) {
   test(`Google ID가 없으면 보내지 않고 이름을 알린다: ${name}`, async () => {
     const ui = await openEditor({
@@ -57,6 +56,18 @@ for (const [name, place] of [
     assert.match(ui.log.alerts.join(), /번호 없는 식당/);
   });
 }
+
+test('지도에서 직접 찍은 장소는 custom- 번호 대신 이름과 위치를 보낸다', async () => {
+  const place = { ...at, id: 'custom-1766361600000', name: '직접 찍은 곳' };
+  const ui = await openEditor({
+    state: { generateRequest: { days: 1 }, aiResult: { optimized_places: [[searched(1), place]] } },
+  });
+  await ui.settle();
+  await ui.act(() => ui.save());
+  const [, sent] = ui.log.post[0].body.places[0];
+  assert.equal(sent.placeId, null);
+  assert.deepEqual(sent.custom, { name: '직접 찍은 곳', ...at });
+});
 
 test('저장된 일정에 같은 Google 장소를 다시 추가하지 않는다', async () => {
   const ui = await openEditor({ routeId: 'hash-55', api: { get: () => savedRoute([[1], [2]]) } });

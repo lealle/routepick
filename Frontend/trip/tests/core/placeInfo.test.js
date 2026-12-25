@@ -142,6 +142,7 @@ test('빈 땅은 조회하지 않고, 적은 이름으로 담는다', async () =
   const { ui, props, lib, show } = await openInfo(custom());
   assert.deepEqual(lib.calls, []);
   assert.equal(ui.focused.type, 'input');
+  assert.equal(ui.find('input')[0].props.maxLength, 100, '서버가 받는 이름의 최대 길이');
   const type = (value) => { ui.find('input')[0].props.onChange({ target: { value } }); ui.refresh(); };
   type('전망 좋은 곳');
   ui.find('input')[0].props.onKeyDown({ key: 'Enter', nativeEvent: { isComposing: true }, preventDefault() {} });

@@ -1,12 +1,13 @@
 // App.jsx (수정 완료 버전)
 
-import React, { useState, useRef } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { DAY_COLORS } from './lib/routePalette.js';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
+import { dropStaleTravel } from './lib/dayInfo.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { hasPosition } from './lib/placeDetails.js';
@@ -70,7 +71,11 @@ const App = () => {
   };
 
   // State 초기값으로 함수(initializeItinerary)를 넣어주면 최초 1회 실행됨
-  const [itineraryByDay, setItineraryByDay] = useState(initializeItinerary);
+  const [itineraryByDay, setItinerary] = useState(initializeItinerary);
+  // 어디서 일정을 바꾸든 앞 장소가 달라진 이동 시간은 버린다
+  const setItineraryByDay = useMemo(() => (next) => setItinerary((prev) =>
+    dropStaleTravel(prev, typeof next === 'function' ? next(prev) : next)), []);
+  const [dayInfo, setDayInfo] = useState({}); // 날짜별 시각, 숙소, 다른 안(lib/dayInfo.js)
   // 최적화를 기다리는 동안 일정이 바뀌었는지 비교하기 위한 최신 값
   const latestItinerary = useRef(itineraryByDay);
   useEffect(() => { latestItinerary.current = itineraryByDay; }, [itineraryByDay]);
@@ -234,7 +239,7 @@ const handleOptimize = async () => {
     if (optimizedDays.length !== dayCount) throw new Error('최적화 결과의 일수가 다릅니다.');
 
     // 서버가 fixed_day를 모르는 경우(예제 AI)에도 날짜는 지킨다. 이미 지켜졌으면 아무것도 바꾸지 않는다.
-    const optimized = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
+    const optimized = dropStaleTravel(itineraryByDay, fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds)));
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
       itinerary: itineraryByDay, lockedIds, isOptimized,
@@ -405,6 +410,8 @@ const handleNearby = async () => {
 
       itineraryByDay={itineraryByDay}
       setItineraryByDay={setItineraryByDay}
+      dayInfo={dayInfo}
+      setDayInfo={setDayInfo}
 
       handleManualSearch={handleManualSearch}
       addToItinerary={addToItinerary}

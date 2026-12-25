@@ -2,7 +2,6 @@ package com.example.project.route.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -48,6 +47,7 @@ public class RouteCommandService {
         if (idempotencyKey == null) {
             return createRoute(dto, loginUserId);
         }
+        RouteContent.of(dto); // 저장할 수 없는 값은 이미 쓴 키라도 이유를 알린다
         RouteSaveKey saveKey = RouteSaveKey.of(idempotencyKey, loginUserId, dto);
         Optional<Long> saved = routeService.findSaved(saveKey);
         if (saved.isPresent()) {
@@ -73,13 +73,6 @@ public class RouteCommandService {
     }
 
     static List<String> placeIdsOf(RouteCreateRequestDto dto) {
-        if (dto.getPlaces() == null) {
-            return List.of();
-        }
-        return dto.getPlaces().stream()
-                .filter(Objects::nonNull)
-                .flatMap(List::stream)
-                .map(RouteCreateRequestDto.SimplePlaceDto::getPlaceId)
-                .toList();
+        return RouteContent.of(dto).placeIds();
     }
 }
