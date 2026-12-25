@@ -217,3 +217,10 @@ test('저장한 일정 화면에는 시간과 합계가 읽기 전용으로 보�
   assert.equal(ui.find((node) => ['input', 'select', 'form'].includes(node.type)).length, 0);
   assert.equal(ui.find((node) => node.type === 'button' && /rp-(leg|stay)-time/.test(node.props.className)).length, 0);
 });
+
+test('안을 바꿨다 돌아와 일정 객체가 달라도, 목록이 같으면 시간을 적은 뒤에도 확인한 상태로 남는다', () => {
+  const itinerary = { day1: [{ id: 'a' }], day2: [] };
+  const next = setPlaceTime({ itinerary, review: { source: 'optimized', itinerary: { ...itinerary } } }, 'day1', 0, { stayMin: 30 });
+  assert.equal(next.itinerary.day1[0].stayMin, 30);
+  assert.equal(next.review.itinerary, next.itinerary);
+});

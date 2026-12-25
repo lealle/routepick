@@ -2,6 +2,7 @@
 // 모르는 시간은 다른 값으로 채우지 않고 미입력으로 센다. 분은 모두 정수다.
 import { calcDistance } from '../utils/calcDistance.js';
 import { emptyDayInfo } from './dayInfo.js';
+import { sameItinerary } from './dayPlans.js';
 import { hasPosition } from './placeDetails.js';
 
 export const MODE_NAMES = { WALK: '도보', TRANSIT: '전철', BUS: '버스', CAR: '자동차' };
@@ -113,7 +114,7 @@ export function dayTime({ places, start = null, end = null, startTime = null, en
 /** 그 자리의 장소에 values(travel, returnTravel, stayMin)를 넣는다. 순서는 그대로이므로 확인한 일정은 확인한 상태로 둔다. */
 export function setPlaceTime({ itinerary, review }, day, index, values) {
   const next = { ...itinerary, [day]: itinerary[day].with(index, { ...itinerary[day][index], ...values }) };
-  return { itinerary: next, review: review?.itinerary === itinerary ? { ...review, itinerary: next } : review };
+  return { itinerary: next, review: sameItinerary(review?.itinerary, itinerary) ? { ...review, itinerary: next } : review };
 }
 
 /** 그날의 시작 시각이나 돌아갈 시각을 바꾼다. */
