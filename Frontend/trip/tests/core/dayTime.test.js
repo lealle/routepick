@@ -161,7 +161,7 @@ test('구간, 머무는 시간, 합계를 보이고 직접 적은 값을 저장�
   assert.match(lines(ui, 'rp-day-total')[0], /20분 초과/);
   assert.match(ui.text, /저장된 일정/, '시간만 고치면 확인한 상태가 남는다');
 
-  await press(ui, /수정하기/);
+  await press(ui, /^저장$/);
   const { places, days } = ui.log.put[0].body;
   assert.deepEqual(places[0].map(({ stayMin, travel, returnTravel }) => [stayMin, travel, returnTravel]),
     [[90, null, null], [45, manual('CAR', 30), manual('TRANSIT', 20)]]);
@@ -178,7 +178,7 @@ test('경로를 그리며 받은 도보 시간은 화면에만 쓰고 저장하�
   const input = () => ui.find((node) => node.props['aria-label'] === '이동 시간(분)')[0];
   assert.equal(input().props.value, '', '받은 값을 직접 적은 값처럼 채우지 않는다');
   await submit(ui);
-  await press(ui, /수정하기/);
+  await press(ui, /^저장$/);
   assert.equal(ui.log.put[0].body.places[1][0].travel, null);
 });
 

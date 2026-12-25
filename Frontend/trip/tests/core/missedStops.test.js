@@ -113,7 +113,7 @@ test('빠진 장소를 누르면 넣고, 경로를 새로 조회하지 않으며
   assert.equal(rows(ui).length, 1);
   assert.equal(ui.find('directions').length, 0);
   assert.doesNotMatch(ui.text, /확인한 뒤 일정이 바뀌었습니다/);
-  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '수정하기')[0]);
+  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '저장')[0]);
   const { places, days } = ui.log.put[0].body;
   assert.deepEqual([places[0].length, days[0].spare, days[0].otherPlans[0].places.length], [3, [], 3]);
 });

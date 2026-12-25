@@ -46,7 +46,6 @@ const only = (ui, name) => {
   return nodes[0];
 };
 const primary = (ui) => only(ui, 'rp-primary');
-const secondary = (ui) => only(ui, 'rp-secondary');
 const press = (ui, label, event) => {
   assert.ok(button(ui, label), `버튼이 있어야 함: ${label}`);
   return ui.press(button(ui, label), event);
@@ -174,10 +173,9 @@ async function build(t, { keepPins, ...options } = {}, plan = PLAN) {
   return ui;
 }
 const NO_REVIEW = [/전체 순서/, /다시 최적화/];
-const SAVE = /^(일정 저장하기|수정하기)$/;
-/** 확인 단계가 아니다. 저장은 주 동작이 아니고, 장소가 없으면 저장도 없다. */
+const SAVE = /^(다시 )?저장$/;
+/** 확인 단계가 아니다. 저장은 언제나 주 동작이고, 장소가 없으면 저장도 없다. */
 function assertEditing(ui) {
-  for (const node of ui.find('rp-primary')) assert.doesNotMatch(labelOf(node), SAVE);
   if (!ui.find('place-card').length) assert.equal(has(ui, SAVE), false);
   for (const label of NO_REVIEW) assert.equal(has(ui, label), false, `편집 중에 보임: ${label}`);
 }
@@ -221,7 +219,7 @@ test('loose places before optimization', async (t) => {
   assert.equal(request.places.length, 3);
   assert.deepEqual(planOf(ui), [[2], [3], [1], [], []]); // 직접 옮긴 장소 2는 그 날짜에 남는다
   assert.equal(ui.find('rp-unassigned').length, 0);
-  assert.equal(labelOf(primary(ui)), '일정 저장하기');
+  assert.equal(labelOf(primary(ui)), '저장');
 });
 
 test('미지정 장소를 모두 직접 배치하면 현재 순서로 저장 가능하다', async (t) => {
@@ -231,7 +229,7 @@ test('미지정 장소를 모두 직접 배치하면 현재 순서로 저장 가
   await drag(ui, { type: 'PLACE', source: { droppableId: 'day0', index: 0 }, destination: { droppableId: 'day5', index: 0 } });
   assert.deepEqual(planOf(ui), [[], [], [], [], [1]]);
   await press(ui, '현재 순서 유지');
-  assert.equal(labelOf(primary(ui)), '일정 저장하기');
+  assert.equal(labelOf(primary(ui)), '저장');
   assert.deepEqual(ui.ai, []);
 });
 
@@ -284,7 +282,7 @@ test('desktop photo switch: 사진이 기본이고 간결한 목록을 선택해
   await ui.press(toggle());
   assert.equal(toggle().props['aria-checked'], true);
   assert.equal(ui.find('rp-compact').length, 0);
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
   assert.deepEqual(ui.ai, []);
 });
@@ -385,17 +383,18 @@ test('장소를 모두 지우면 다시 빈 화면이 된다', async (t) => {
   assertEditing(ui);
 });
 
-test('장소가 있으면 기간에 맞는 최적화가 주 동작이고 저장은 보조 동작이다', async (t) => {
+test('장소가 있으면 저장이 주 동작이고 기간에 맞는 최적화는 더 보기 안에 있다', async (t) => {
   const ui = await build(t);
-  assert.equal(labelOf(primary(ui)), '5일 코스로 최적화하기');
-  assert.equal(labelOf(secondary(ui)), '현재 순서 유지');
+  assert.equal(labelOf(primary(ui)), '저장');
+  assert.equal(primary(ui).props.disabled, false);
+  assert.equal(only(ui, 'save-dropdown-menu').props.hidden, true);
+  assert.deepEqual(ui.find('save-dropdown-item').map(labelOf), ['5일 코스로 최적화하기', '현재 순서 유지', '주변 맛집 찾기']);
   assertEditing(ui);
-  assert.equal(button(ui, '일정 저장하기').props.disabled, false);
 });
 
 test('나누거나 순서를 확인하지 않아도 보이는 순서 그대로 저장한다', async (t) => {
   const ui = await build(t, { api: { post: () => 55 } });
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
   assert.deepEqual(ui.ai, []);
 });
@@ -404,7 +403,7 @@ test('날짜를 정하지 않은 장소가 있으면 저장 버튼이 이유와 
   const ui = await open(t, { state: FIVE_DAYS });
   await add(ui, searched(1));
   await showPlan(ui);
-  assert.equal(button(ui, '일정 저장하기').props.disabled, true);
+  assert.equal(button(ui, '저장').props.disabled, true);
   assert.match(ui.text, /날짜를 정하지 않은 장소 ?1 ?곳/);
 });
 
@@ -412,7 +411,7 @@ test('저장된 일정을 고치면 확인하지 않아도 바로 수정할 수 
   const ui = await open(t, { routeId: 'hash-55', api: { get: () => savedRoute(PLAN), put: () => 55 } });
   await showPlan(ui);
   await drag(ui, dragInList(0, 1, 'day4'));
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[1, 2], [3], [], [5, 4], [6]]));
 });
 
@@ -452,7 +451,7 @@ test('저장된 일정의 제목과 날짜를 고쳐 저장한다', async (t) =>
   assert.equal(ui.find('rp-trip-form').length, 0);
   assert.equal(labelOf(only(ui, 'rp-period')), '02.27 - 03.01');
   assert.deepEqual(planOf(ui), [[1], [2], []]);
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   const { title, startDate, endDate } = ui.log.put[0].body;
   assert.deepEqual([title, startDate, endDate], ['새 제목', '2027-02-27', '2027-03-01']);
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[1], [2], []]));
@@ -466,7 +465,7 @@ test('새 일정에서 정한 제목과 날짜로 묻지 않고 저장한다', a
   change(ui, 'endDate', '2027-04-02');
   await applyInfo(ui);
   assert.deepEqual(planOf(ui), [[1], [2]]); // 뒤쪽의 빈 날은 뺀다
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(ui.log.prompts, []);
   const { title, startDate, endDate } = ui.log.post[0].body;
   assert.deepEqual([title, startDate, endDate], ['봄 여행', '2027-04-01', '2027-04-02']);
@@ -508,9 +507,9 @@ test('현재 순서 유지는 요청 없이 확인 단계로만 넘어가고, �
   assert.equal(ui.find('directions').length, 0); // 경로 표시도 Google에 요청한다
   assert.match(ui.text, /직접 정한 순서/);
   assert.doesNotMatch(ui.text, /최적화한 결과|최적화 완료/);
-  assert.equal(labelOf(primary(ui)), '일정 저장하기');
-  assert.equal(labelOf(secondary(ui)), '다시 최적화');
-  await press(ui, '일정 저장하기');
+  assert.equal(labelOf(primary(ui)), '저장');
+  assert.equal(has(ui, '다시 최적화'), true);
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
   assert.deepEqual([ui.log.post[0].body.startDate, ui.log.post[0].body.endDate], ['2026-12-29', '2027-01-02']);
   assert.deepEqual(ui.ai, []);
@@ -529,7 +528,7 @@ test('현재 순서를 유지한 다음 경로 보기를 누른 경우에만 같
 test('장소가 하나여도 현재 순서를 유지해 저장할 수 있다', async (t) => {
   const ui = await build(t, { state: trip('2026-12-29', '2026-12-29', 0), api: { post: () => 55 } }, [[1]]);
   await press(ui, '현재 순서 유지');
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids([[1]]));
 });
 
@@ -544,7 +543,7 @@ test('보기를 바꿔도 날짜, 순서, 빈 날, 요청이 그대로다', asyn
   await press(ui, '날짜별');
   assert.deepEqual(planOf(ui), PLAN);
   await press(ui, '전체 순서');
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
   assert.deepEqual(ui.ai, []);
 });
@@ -576,7 +575,7 @@ test('lock date during optimization', async (t) => {
   assert.equal(ui.find('rp-pin').filter(x => x.props['aria-pressed']).length, 1);
   await press(ui, '전후 비교');
   await press(ui, '결과 유지');
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(after));
   assert.deepEqual(ui.ai, ['optimize']);
 });
@@ -631,7 +630,7 @@ test('최적화에 성공하면 결과 확인 단계로 넘어가고 다시 최�
   assert.match(ui.text, /최적화한 결과/);
   await press(ui, '다시 최적화');
   assert.deepEqual(ui.ai, ['optimize', 'optimize']);
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.equal(ui.log.post.length, 1);
 });
 
@@ -655,24 +654,24 @@ test('확인한 일정을 다시 최적화하다 실패하면 확인한 내용�
   await press(ui, '현재 순서 유지');
   await press(ui, '다시 최적화');
   assert.match(ui.text, /직접 정한 순서/);
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
 });
 
 test('최적화를 기다리는 동안 다시 눌러도 요청은 한 번이고 저장과 현재 순서 유지를 막는다', async (t) => {
   let finish;
   const ui = await build(t, { ai: { optimize: (body) => new Promise((resolve) => { finish = () => resolve(spread(body)); }) } });
-  const start = primary(ui); // 다시 그려지기 전의 같은 버튼
+  const start = button(ui, '5일 코스로 최적화하기'); // 다시 그려지기 전의 같은 버튼
   start.props.onClick({});
   await ui.press(start);
   assert.deepEqual(ui.ai, ['optimize']);
   assert.match(labelOf(primary(ui)), /최적화하는 중/);
-  assert.deepEqual([primary(ui), secondary(ui)].map((node) => node.props.disabled), [true, true]);
+  assert.deepEqual([primary(ui), button(ui, '5일 코스로 최적화하기'), button(ui, '현재 순서 유지')].map((node) => node.props.disabled), [true, true, true]);
   assertEditing(ui);
   finish();
   await ui.settle();
   assert.deepEqual(planOf(ui), SPREAD);
-  assert.equal(has(ui, '일정 저장하기'), true);
+  assert.equal(has(ui, '저장'), true);
 });
 
 test('최적화하는 동안 일정을 바꾸면 늦은 결과를 버리고 바꾼 초안을 남긴다', async (t) => {
@@ -700,7 +699,7 @@ test('화면을 떠난 뒤 온 최적화 응답은 완료라고 알리지 않는
 test('더블클릭의 두 번째 클릭이 바뀐 버튼을 누르지 않는다', async (t) => {
   const ui = await build(t);
   await press(ui, '현재 순서 유지', { detail: 1 });
-  await ui.press(secondary(ui), { detail: 2 });
+  await ui.press(button(ui, '다시 최적화'), { detail: 2 });
   assert.deepEqual(ui.ai, []);
   assert.match(ui.text, /직접 정한 순서/);
 });
@@ -721,7 +720,7 @@ for (const [name, change, expected] of [
     assert.doesNotMatch(ui.text, /최적화한 결과/);
     await press(ui, '현재 순서 유지');
     assert.match(ui.text, /직접 정한 순서/);
-    await press(ui, '일정 저장하기');
+    await press(ui, '저장');
     assert.deepEqual(sentIds(ui.log.post[0]), ids(expected));
     assert.deepEqual(ui.ai, ['optimize']);
   });
@@ -731,11 +730,11 @@ test('저장이 실패해도 확인 단계와 초안이 남아 다시 저장할 
   let respond = () => { throw lostConnection(); };
   const ui = await build(t, { api: { post: () => respond() } });
   await press(ui, '현재 순서 유지');
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.match(ui.log.alerts[0], /확인하지 못했습니다/);
   assert.deepEqual(planOf(ui), PLAN);
   respond = () => 55;
-  await press(ui, '일정 저장하기');
+  await press(ui, '다시 저장');
   assert.deepEqual(ui.log.post.map(sentIds), [ids(PLAN), ids(PLAN)]);
 });
 
@@ -743,8 +742,8 @@ test('저장하는 동안에는 저장과 다시 최적화를 막는다', async 
   let finish;
   const ui = await build(t, { api: { post: () => new Promise((resolve) => { finish = () => resolve(55); }) } });
   await press(ui, '현재 순서 유지');
-  await press(ui, '일정 저장하기');
-  assert.deepEqual([primary(ui), secondary(ui)].map((node) => node.props.disabled), [true, true]);
+  await press(ui, '저장');
+  assert.deepEqual([primary(ui), button(ui, '다시 최적화')].map((node) => node.props.disabled), [true, true]);
   finish();
   await ui.settle();
   assert.equal(ui.log.navigate.length, 1);
@@ -764,8 +763,8 @@ test('저장된 일정은 불러오는 동안 기다리게 하고, 불러오면 
   assert.equal(labelOf(only(ui, 'rp-period')), '12.01 - 12.05');
   assert.equal(days(ui)[0].props['aria-label'], '1일차 12/1 (화)');
   assert.match(ui.text, /저장된 일정/);
-  assert.equal(labelOf(primary(ui)), '수정하기');
-  await press(ui, '수정하기');
+  assert.equal(labelOf(primary(ui)), '저장');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.put[0]), ids(PLAN));
   assert.deepEqual(ui.ai, []);
 });
@@ -776,7 +775,7 @@ test('저장된 일정의 순서를 바꾸면 다시 확인한 뒤 수정한다'
   await drag(ui, dragInList(0, 1, 'day4'));
   assertEditing(ui);
   await press(ui, '현재 순서 유지');
-  await press(ui, '수정하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[1, 2], [3], [], [5, 4], [6]]));
 });
 
@@ -814,7 +813,7 @@ test('AI가 만든 일정으로 들어오면 추가 요청 없이 확인하고 �
   const ui = await open(t, { state: { ...AI, aiResult: course() }, api: { post: () => 55 } });
   assert.deepEqual(planOf(ui), PLAN);
   assert.match(ui.text, /AI가 만든 일정/);
-  await press(ui, '일정 저장하기');
+  await press(ui, '저장');
   assert.deepEqual(sentIds(ui.log.post[0]), ids(PLAN));
   assert.deepEqual(ui.ai, []);
 });
@@ -850,19 +849,18 @@ test('예제 모드는 나누기만 했음을 알리고 실제 최적화라고 �
   const ui = await open(t, { demo: true, state: { ...FIVE_DAYS, placeToAdd: demoPlace(1) }, ai: { optimize: spread } });
   await add(ui, demoPlace(1));
   await showPlan(ui);
-  assert.equal(labelOf(primary(ui)), '5일 예제로 나누기');
+  assert.equal(labelOf(only(ui, 'rp-secondary')), '5일 예제로 나누기');
   assert.match(ui.text, /실제 경로 계산이 아닙니다/);
   await press(ui, '5일 예제로 나누기');
   assert.match(ui.text, /실제 이동 경로는 계산하지 않았습니다/);
   assert.doesNotMatch(ui.text, /최적화/);
-  assert.equal(labelOf(secondary(ui)), '예제로 다시 나누기');
-  assert.equal(ui.find('google-provider').length + ui.find('btn-save-toggle').length, 0);
+  assert.deepEqual(ui.find('save-dropdown-item').map(labelOf), ['예제로 다시 나누기'], '주변 맛집은 지도가 있어야 찾는다');
+  assert.equal(ui.find('google-provider').length, 0);
 });
 
 test('주변 맛집은 최적화한 뒤에도 현재 순서를 유지한 뒤에도 찾을 수 있다', async (t) => {
   for (const label of ['5일 코스로 최적화하기', '현재 순서 유지']) {
     const ui = await build(t, { ai: { optimize: spread, nearby: () => ({ recommendations: [searched(8)] }) } });
-    assert.equal(ui.find('btn-save-toggle').length, 0);
     await press(ui, label);
     await ui.press(only(ui, 'btn-save-toggle'));
     assert.equal(only(ui, 'btn-save-toggle').props['aria-expanded'], true);
