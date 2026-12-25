@@ -1,0 +1,21 @@
+# Trip server for phones. Use python dev/trip.py, never on its own.
+# It serves the built page from its own image, so editing source files does not change it.
+name: routepick-trip
+services:
+  ai:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    environment:
+      APP_CORS_ALLOWEDORIGINS: "http://127.0.0.1:5175,http://localhost:5175"
+  web:
+    restart: unless-stopped
+    command: ["sh", "-c", "npm run build && exec npm run preview -- --host 0.0.0.0 --port 5173 --strictPort"]
+    ports: !override
+      - "127.0.0.1:5175:5173"
+    environment:
+      # Quick tunnels get a new name each time. cloudflared checks the visitor's email first.
+      ROUTEPICK_HOSTS: ".trycloudflare.com"
+    volumes: !reset []
+    healthcheck:
+      start_period: 180s
