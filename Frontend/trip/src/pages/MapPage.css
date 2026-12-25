@@ -712,6 +712,7 @@
 }
 
 /* 저장한 일정 */
+.trip-detail .result-rating[data-unrated] { display: none; }
 .trip-detail .itinerary-tab {
   flex: 1;
   overflow: auto;
