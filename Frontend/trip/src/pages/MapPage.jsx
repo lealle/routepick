@@ -8,6 +8,7 @@ import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
+import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
@@ -21,6 +22,7 @@ import HandleMapIdle from '../components/HandleMapIdle';
 import NearbySearch from '../components/SearchPlaceButton';
 import PlacePin from '../components/PlacePin';
 import PlaceInfo from '../components/PlaceInfo';
+import NearbyAlternatives from '../components/NearbyAlternatives';
 import RouteLegend from '../components/RouteLegend';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
@@ -425,7 +427,34 @@ const MapPage = ({
   // 정보 창에 띄운 장소. 담겨 있으면 일정의 장소와 자리를, 아니면 담을 날짜를 기준으로 보여 준다.
   const [openPlace, setOpenPlace] = useState(null);
   const opened = openPlace && findPlace(itineraryByDay, openPlace);
-  const visitDate = calendar[Number((opened?.dayKey ?? addDay).slice(3)) - 1] ?? calendarDay(localDate(today));
+  // '근처 다른 곳'의 결과. 그 장소나 결과의 장소를 열어 둔 동안만 보인다. 결과의 장소는 바꿔 넣을 날을 기준으로 본다.
+  const [around, setAround] = useState(null); // 모양은 components/NearbyAlternatives.jsx에 있다
+  const [lastSwap, setLastSwap] = useState(null); // 바로 전에 바꿔 넣은 것. 모양은 lib/alternatives.js의 undoSwap에 있다
+  const swapTarget = around && openPlace && findPlace(itineraryByDay, around.place);
+  const swapDate = swapTarget && calendar[Number(swapTarget.dayKey.slice(3)) - 1];
+  const choices = swapTarget ? pickAlternatives(around.found, { center: around.center, itinerary: itineraryByDay, weekday: swapDate?.weekday }) : [];
+  const choice = !opened && choices.find(({ place }) => place.id === openPlace.id)?.place;
+  const isAroundOpen = Boolean(choice || (opened && opened.place === swapTarget?.place));
+  const undone = lastSwap && opened?.place.id === lastSwap.to.id && undoSwap(itineraryByDay, lastSwap);
+  const labelOf = (place) => `‘${place.name?.trim() || place.placeName || '이름 없는 장소'}’`;
+  const swapTo = (next) => {
+    if (!canEdit()) return;
+    const from = swapTarget.place;
+    const after = swapPlace(itineraryByDay, from, next);
+    setItineraryByDay(after);
+    setLockedIds(prev => moveLock(prev, from.id, next.id));
+    setLastSwap({ before: itineraryByDay, after, from, to: next });
+    setAround(null);
+    setOpenPlace(next);
+  };
+  const undoLastSwap = () => {
+    setItineraryByDay(undone);
+    setLockedIds(prev => moveLock(prev, lastSwap.to.id, lastSwap.from.id));
+    setLastSwap(null);
+    setAround(null);
+    setOpenPlace(lastSwap.from);
+  };
+  const visitDate = calendar[Number((opened ?? (choice && swapTarget))?.dayKey.slice(3) ?? addDay.slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
   const mergedBeforeOptimize = unassigned.concat(DAY_KEYS.flatMap(key => itineraryByDay[key] || []));
@@ -973,19 +1002,29 @@ const MapPage = ({
             {openPlace?.isCustom && !opened && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
 
             {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
-                <PlacePin key={r.id || r.place_id} place={r} kind="nearby" />
+                !(isAroundOpen && choices.some(({ place }) => place.id === r.id))
+                  && <PlacePin key={r.id || r.place_id} place={r} kind="nearby" onClick={() => setOpenPlace(r)} action="정보 보기" />
+            ))}
+            {isAroundOpen && choices.map(({ place }) => (
+                <PlacePin key={place.id} place={place} kind="nearby" onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
           </Map>}
           {!demo && openPlace && (
-            <PlaceInfo onAdd={onAddPlace} onClose={() => setOpenPlace(null)}
+            <PlaceInfo onAdd={onAddPlace} onClose={() => { setOpenPlace(null); setAround(null); }}
               place={opened?.place ?? openPlace} visitDate={visitDate}
               position={opened && `${opened.dayKey === 'day0' ? '날짜 미지정 ·' : `${opened.dayKey.slice(3)}일차`} ${opened.index + 1}번째`}
-              actions={() => opened && (
+              actions={(place) => (opened ? <>
                 <button type="button" onClick={() => {
                   handleSelectPlaceForFood(opened.place, opened.dayKey, opened.index);
                   setIsSidebarOpen(true); // 음식점 목록은 사이드바 안에 있다
                 }}>주변 맛집</button>
-              )} />
+                {undone && <button type="button" title={`${labelOf(lastSwap.from)} 다시 넣기`} onClick={undoLastSwap}>되돌리기</button>}
+                {place && <NearbyAlternatives place={opened.place} center={{ lat: place.lat, lng: place.lng }} around={isAroundOpen ? around : null} choices={choices}
+                  day={swapDate?.label} onAround={setAround} onOpen={setOpenPlace} onSwap={swapTo} />}
+              </> : choice && <>
+                <button type="button" onClick={() => swapTo(choice)}>{labelOf(swapTarget.place)} 대신 넣기</button>
+                <button type="button" onClick={() => setOpenPlace(swapTarget.place)}>다른 후보 보기</button>
+              </>)} />
           )}
           {!demo && activeTab === 'itinerary' && isOptimized && (
             <RouteLegend days={DAY_KEYS} itinerary={itineraryByDay} colors={DAY_COLORS} />
