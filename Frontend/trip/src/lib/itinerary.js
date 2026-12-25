@@ -25,7 +25,7 @@ export function calendarDay(startDate, offset = 0) {
   const number = date.getUTCDate();
   const weekday = '일월화수목금토'[date.getUTCDay()];
   const stamp = date.toISOString().slice(5, 10).replace('-', '.');
-  return { number, weekday, stamp, label: `${m}/${number} (${weekday})` };
+  return { number, weekday, stamp, label: `${m}/${number} (${weekday})`, short: `${m}/${number} ${weekday}` };
 }
 
 /** 일수를 count에 맞춥니다. 모자라면 빈 날을 붙이고, 남으면 뒤쪽의 빈 날만 뺍니다. */

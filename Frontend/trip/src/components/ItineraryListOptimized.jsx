@@ -20,7 +20,6 @@ import "./DayTimeline.css";
 const ItineraryListOptimized = ({
   dayColors,
   calendar,
-  weekdays, // 달력을 보이지 않는 화면에서 영업시간을 볼 요일. ['월', '화', ...]
   addDay,
   itineraryByDay,
   removeFromItinerary,
@@ -175,7 +174,7 @@ const ItineraryListOptimized = ({
               const { start, end } = dayEnds(dayInfo, night, dayKeys.length);
               const { startTime, endTime } = dayInfo?.[dayKey] ?? {};
               const time = dayTime({ places: dayPlaces, start, end, startTime, endTime }, timeBetween);
-              const weekday = weekdays?.[dayIndex] ?? date?.weekday;
+              const weekday = date?.weekday;
               const problems = time.stops.map(({ place, arrive, leave }) => visitProblem(knownHours(googlePlaceIdOf(place)), weekday, arrive, leave));
 
               return (
@@ -188,6 +187,7 @@ const ItineraryListOptimized = ({
                   {(dayProvided, daySnapshot) => (
                     <div
                       className="day-box"
+                      data-day={dayKey}
                       data-add-target={dayKey === addDay || undefined}
                       data-timed={(startTime && dayPlaces.length > 0) || undefined}
                       ref={dayProvided.innerRef}
@@ -213,17 +213,16 @@ const ItineraryListOptimized = ({
                         }}
                       >
                         <h3 className="day-title" style={{ margin: 0, fontSize: '18px' }}>
-                          {calendar ? <span className="day-original">Day {dayIndex + 1}</span> : <>Day {dayIndex + 1}</>}
-                          {calendar && <span className="rp-stop-title">
+                          <span className="rp-stop-title">
                             {dayIndex + 1}일차
-                            {date && <span className="rp-stop-date">{date.stamp} {date.weekday}</span>}
-                          </span>}
+                            {date && <span className="rp-stop-date">{inEditor ? `${date.stamp} ${date.weekday}` : date.short}</span>}
+                          </span>
                         </h3>
                         {onPickLodging && night < dayKeys.length && (
                           <button type="button" className="rp-lodging-set" disabled={busy} aria-label={`${night}일차 밤 숙소 ${end ? '바꾸기' : '정하기'}`}
                             onClick={event => { event.stopPropagation(); onPickLodging(night); }}>{end ? '숙소 바꾸기' : '숙소 정하기'}</button>
                         )}
-                        {calendar && <span className="rp-count">
+                        {inEditor && <span className="rp-count">
                           {dayKey === addDay && <span className="rp-target-label">추가 대상</span>}
                           {dayPlaces.length}곳
                         </span>}

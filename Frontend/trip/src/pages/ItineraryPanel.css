@@ -437,7 +437,7 @@
 }
 
 .rp-planner :is(.rp-photo-switch, .rp-target-label, .rp-period, .rp-calendar-number, .rp-weekday,
-                .rp-stop-title, .rp-count, .rp-review-label) {
+                .rp-count, .rp-review-label) {
   display: none;
 }
 
@@ -583,8 +583,7 @@
     gap: 10px;
   }
   .rp-planner .day-title { border: none; padding: 0; color: var(--rp-ink); }
-  .rp-planner .day-original { display: none; }
-  .rp-planner .rp-stop-title { display: flex; align-items: baseline; gap: 10px; letter-spacing: -.05em; }
+  .rp-planner .rp-stop-title { gap: 10px; letter-spacing: -.05em; }
   .rp-planner .rp-stop-date, .rp-planner .rp-count {
     color: var(--rp-muted);
     font-size: 12.5px;

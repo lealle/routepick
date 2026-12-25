@@ -6,6 +6,7 @@ import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
+import DayBar from '../components/DayBar';
 import DayPlans from '../components/DayPlans';
 import MissedStops from '../components/MissedStops';
 import { DemoMap } from '../components/DemoPlaces';
@@ -42,6 +43,7 @@ const MapDetailPage = ({
     .reduce((state, [day, plan]) => switchPlan(state, day, plan), { itinerary: savedItinerary, dayInfo: savedDayInfo, locks: new globalThis.Map() }),
   [picked, savedItinerary, savedDayInfo]);
   const dayKeys = sortedDayKeys(itineraryByDay);
+  const calendar = dayKeys.map((_, i) => calendarDay(scheduleData?.startDate, i));
   const showNeeds = hasOptional(itineraryByDay, dayInfo);
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
@@ -104,6 +106,8 @@ const MapDetailPage = ({
   </div>
 </div>
 
+          {dayKeys.length > 1 && <DayBar list={itineraryList} days={dayKeys.map((key, i) => (
+            { key, name: `${i + 1}일차`, date: calendar[i], color: DAY_COLORS[i % DAY_COLORS.length] }))} />}
           <div className="itinerary-tab" ref={itineraryList}>
             <ItineraryListOptimized
               itineraryByDay={itineraryByDay}
@@ -112,7 +116,7 @@ const MapDetailPage = ({
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
-              weekdays={dayKeys.map((_, i) => calendarDay(scheduleData?.startDate, i)?.weekday)}
+              calendar={calendar}
               mapLinks={!demo} // 예제 장소는 Google 지도에 없다
               renderPlans={(day) => <DayPlans day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length}
                 onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}
