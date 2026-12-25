@@ -1003,7 +1003,7 @@ const MapPage = ({
             {openPlace?.isCustom && !opened && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
 
             {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
-                !(isAroundOpen && choices.some(({ place }) => place.id === r.id))
+                !hasPlace(itineraryByDay, r) && !(isAroundOpen && choices.some(({ place }) => place.id === r.id))
                   && <PlacePin key={r.id || r.place_id} place={r} kind="nearby" onClick={() => setOpenPlace(r)} action="정보 보기" />
             ))}
             {isAroundOpen && choices.map(({ place }) => (

@@ -953,4 +953,7 @@ test('검색 결과와 근처 장소는 다른 종류의 핀이고 근처 음식
   await ui.settle();
   assert.equal(ui.find('marker').length, 0);
   assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 2)), [['2', 'unassigned'], ['7', 'nearby']]);
+  addFromMap(ui, searched(7));
+  ui.refresh();
+  assert.deepEqual(pinsOf(ui).map((pin) => pin.slice(0, 2)), [['2', 'unassigned'], ['7', 'unassigned']], '담은 음식점은 핀이 하나다');
 });
