@@ -1,7 +1,7 @@
 // MapPage.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { Map, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
@@ -207,10 +207,6 @@ const MapPage = ({
 
   // 🔥 어떤 Day의 어떤 index 아래에 넣을지 저장
   const [foodInsertTarget, setFoodInsertTarget] = useState(null);
-
-  const FOOD_MARKER_ICON = {
-    url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png",
-  };
 
   // ✅ "나의 일정 옆" 추천 패널 표시 여부
   const [showNearbyResult, setShowNearbyResult] = useState(false);
@@ -672,7 +668,7 @@ const MapPage = ({
                           isDropDisabled={dropDay !== key}>
                           {(provided, snapshot) => (
                             <button type="button" className="rp-day" aria-pressed={key === addDay}
-                              style={isOptimized && itineraryByDay[key]?.length ? { '--day-color': DAY_COLORS[i % DAY_COLORS.length] } : undefined}
+                              style={{ '--day-color': DAY_COLORS[i % DAY_COLORS.length] }}
                               ref={provided.innerRef} {...provided.droppableProps}
                               data-drop-target={snapshot.isDraggingOver || undefined}
                               onMouseEnter={event => { if (event.buttons === 1) setDropDay(key); }}
@@ -753,12 +749,13 @@ const MapPage = ({
                   ) : reviewing && showMerged ? (
                     <ItineraryListNormal
                       list={mergedBeforeOptimize}
+                      colors={DAY_KEYS.flatMap((key, i) => (itineraryByDay[key] ?? []).map(() => DAY_COLORS[i % DAY_COLORS.length]))}
                       removeFromItinerary={removeFromItinerary}
                       onSelectPlace={handleSelectInMergedList}
                     />
                   ) : (
                     <ItineraryListOptimized
-                      dayColors={isOptimized ? DAY_COLORS : undefined}
+                      dayColors={DAY_COLORS}
                       calendar={calendar}
                       addDay={dayCount > 1 ? addDay : null}
                       itineraryByDay={itineraryByDay}
@@ -940,27 +937,23 @@ const MapPage = ({
 
             {/* 마커 렌더링 */}
             {activeTab === "search" && searchResults.map((place) => (
-                <PlacePin key={place.id} place={place} onClick={() => onAddPlace(place)} action="일정에 추가" />
+                <PlacePin key={place.id} place={place} kind={['restaurant', 'tourist_attraction'].includes(place.type) ? 'nearby' : 'search'} onClick={() => onAddPlace(place)} action="일정에 추가" />
             ))}
 
-            {activeTab === "itinerary" && !isOptimized && mergedBeforeOptimize.map((place, index) => (
-                <PlacePin key={place.id} place={place} showPhotos={showPhotos} order={index + 1} onClick={() => handleSelectPlaceForFood(place)} action="주변 맛집 보기" />
-            ))}
-
-            {activeTab === "itinerary" && isOptimized && DAY_KEYS.map((dayKey, dayIndex) => {
+            {activeTab === "itinerary" && DAY_KEYS.map((dayKey, dayIndex) => {
                 const dayPlaces = itineraryByDay[dayKey];
                 if (!dayPlaces || dayPlaces.length === 0) return null;
                 return (
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
-                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} day={dayIndex + 1} order={idx + 1}
+                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="주변 맛집 보기" onClick={() => {
-                          const pos = findPlacePosition(place);
+                          const pos = isOptimized && findPlacePosition(place);
                           if (pos) handleSelectPlaceForFood(place, pos.dayKey, pos.index);
                           else handleSelectPlaceForFood(place);
                         }} />
                     ))}
-                    {dayPlaces.map((place, idx) => {
+                    {isOptimized && dayPlaces.map((place, idx) => {
                       if (idx === dayPlaces.length - 1) return null;
                       return <DirectionsPolyline key={`${dayKey}-route-${idx}`} origin={{ lat: dayPlaces[idx].lat, lng: dayPlaces[idx].lng }} destination={{ lat: dayPlaces[idx + 1].lat, lng: dayPlaces[idx + 1].lng }} color={DAY_COLORS[dayIndex % DAY_COLORS.length]} />;
                     })}
@@ -968,8 +961,12 @@ const MapPage = ({
                 );
               })}
 
+            {activeTab === "itinerary" && unassigned.map((place) => (
+                <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="unassigned" onClick={() => handleSelectPlaceForFood(place)} action="주변 맛집 보기" />
+            ))}
+
             {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
-                <Marker key={r.id || r.place_id} position={{ lat: r.lat, lng: r.lng }} icon={FOOD_MARKER_ICON} />
+                <PlacePin key={r.id || r.place_id} place={r} kind="nearby" />
             ))}
           </Map>}
           {!demo && activeTab === 'itinerary' && isOptimized && (

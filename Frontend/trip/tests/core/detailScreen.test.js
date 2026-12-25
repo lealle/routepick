@@ -107,3 +107,16 @@ test('읽기만 하는 상세의 빈 날은 장소를 추가하라고 하지 않
   assert.doesNotMatch(ui.text, /장소를 추가해주세요/);
   assert.match(ui.text, /정해진 장소가 없어요/);
 });
+
+test('저장한 일정의 핀, 경로 선, 목록, 범례가 날짜마다 같은 색을 쓴다', async () => {
+  const ui = await openScreen('mapdetail.jsx', {
+    params: { id: 'hash-55' }, api: { get: () => savedRoute([[1, 2], [], [3]]) }, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' },
+    nested: { RouteLegend: 'components/RouteLegend.jsx', ...nested }, modules: { PlacePin: { default: 'pin' } },
+  });
+  await ui.settle();
+  const colors = ui.find('day-box').map((box) => box.props.style['--day-color']);
+  assert.deepEqual(ui.find('pin').map(({ props }) => [props.kind, props.day, props.order, props.color]),
+    [['stop', 1, 1, colors[0]], ['stop', 1, 2, colors[0]], ['stop', 3, 1, colors[2]]]);
+  assert.deepEqual(ui.find('directions').map((n) => n.props.color), [colors[0]]);
+  assert.deepEqual(ui.find('rp-legend-day').map((n) => n.props.style['--day-color']), [colors[0], colors[2]]);
+});

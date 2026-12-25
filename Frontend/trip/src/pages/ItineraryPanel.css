@@ -139,11 +139,13 @@
   letter-spacing: -.035em;
 }
 
+.rp-planner .rp-day-label { color: var(--day-color, inherit); }
+
 .rp-planner .rp-day[aria-pressed="true"] {
-  color: var(--rp-blue);
-  border-color: var(--rp-blue);
-  box-shadow: inset 0 0 0 1px var(--rp-blue);
-  background: var(--rp-tint);
+  color: var(--day-color, var(--rp-blue));
+  border-color: var(--day-color, var(--rp-blue));
+  box-shadow: inset 0 0 0 1px var(--day-color, var(--rp-blue));
+  background: white;
 }
 
 .rp-planner .rp-day[aria-pressed="true"] small {
@@ -747,7 +749,7 @@
   .rp-planner .rp-trip-buttons button,
   .rp-planner .search-results-list .result-add-btn { min-height: 44px; }
   .rp-planner .itinerary-scroll .day-places { padding-inline: 0; }
-  .rp-planner .itinerary-scroll .result-card { padding: 8px 2px 8px 10px; gap: 8px; }
+  .rp-planner .itinerary-scroll .result-card { --stop-ink: var(--day-color, #1976d2); padding: 8px 2px 8px 10px; gap: 8px; }
   .rp-planner .itinerary-scroll .result-photo,
   .rp-planner .itinerary-scroll .result-thumb { width: 64px; }
   .rp-planner .itinerary-scroll .result-thumb { height: 64px; }
