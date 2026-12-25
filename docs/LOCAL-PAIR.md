@@ -452,7 +452,7 @@ python -B dev/trip.py tunnel
 python -B dev/trip.py backup
 ```
 
-저장소 옆 `routepick-backup` 폴더에 `trip-날짜-시각.mv.db`가 생긴다. 계정 정보가 들어 있으니 공유하지 않는다. 실패하면 파일을 남기지 않고 `Backup failed`를 표시한다.
+저장소 옆 `routepick-backup` 폴더에 `trip-날짜-시각.mv.db`가 생긴다. 계정 정보가 들어 있으니 공유하지 않고, 처리방침에 적은 대로 30일 안에 직접 지운다. 실패하면 파일을 남기지 않고 `Backup failed`를 표시한다.
 
 되돌리면 그 백업 뒤에 바뀐 계정과 일정이 사라진다. 먼저 지금 상태를 백업하고, 파일 이름을 되돌릴 백업으로 바꿔 실행한다.
 
