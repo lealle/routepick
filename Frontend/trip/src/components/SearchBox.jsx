@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { searchText, selectPrediction } from '../lib/mapsPlaces';
 import './SearchBox.css';
 
 export default function SearchBox({ onPlaceSelect }) {
   const lib = useMapsLibrary('places');
+  const map = useMap(); // 검색창은 지도 밖에 있지만 지도가 하나라 그 지도를 받는다
   const session = useRef(null);
   const revision = useRef(0);
   const [query, setQuery] = useState('');
@@ -26,8 +27,10 @@ export default function SearchBox({ onPlaceSelect }) {
       if (current !== revision.current) return;
       try {
         session.current ??= new lib.AutocompleteSessionToken();
+        const bounds = map?.getBounds();
         const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
           input: query.trim(), sessionToken: session.current, language: 'ko',
+          ...(bounds && { locationBias: bounds }),
         });
         if (current === revision.current) {
           setChoices(suggestions.map(s => s.placePrediction).filter(Boolean));
@@ -37,7 +40,7 @@ export default function SearchBox({ onPlaceSelect }) {
       }
     }, 300);
     return () => { clearTimeout(timer); revision.current++; };
-  }, [lib, query]);
+  }, [lib, map, query]);
 
   async function choose(prediction) {
     if (!lib || !query.trim()) return;
@@ -46,7 +49,7 @@ export default function SearchBox({ onPlaceSelect }) {
     try {
       const place = prediction
         ? await selectPrediction(prediction)
-        : (await searchText(lib, query, 1))[0];
+        : (await searchText(lib, query, 1, map?.getBounds()))[0];
       if (current !== revision.current) return;
       if (!place) return setError('검색 결과가 없습니다.');
       setError('');

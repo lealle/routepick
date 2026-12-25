@@ -28,6 +28,11 @@
   .itinerary-scroll .rp-time button:enabled:hover { color: #1556cf; }
 }
 
+/* 저장한 일정에서 Google 지도를 여는 링크 */
+.rp-time-row { display: flex; align-items: center; gap: 12px; }
+.rp-stop-row:has(> .rp-map-link) { align-items: baseline; }
+.rp-map-link { flex: none; padding: 4px 6px; color: #1556cf; font-size: 13px; font-weight: 700; line-height: 1.5; text-decoration: underline; text-underline-offset: 4px; }
+
 .rp-time-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 2px 0 6px; }
 .rp-time-form label { display: flex; align-items: center; gap: 4px; }
 .rp-time-form :is(input, select), .rp-day-clock input {
@@ -58,6 +63,7 @@ button.result-index[aria-pressed="true"] { outline: 2px solid currentColor; outl
 
 @media (max-width: 840px), (pointer: coarse) {
   .itinerary-scroll .rp-time button { min-height: 40px; }
+  .rp-map-link { display: flex; align-items: center; min-width: 40px; min-height: 40px; justify-content: center; }
   .rp-time-form :is(input, select), .rp-day-clock input { height: 44px; }
   button.result-index::after { inset: -10px -8px; }
 }

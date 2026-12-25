@@ -1,5 +1,6 @@
 """Trip server launcher: port 5175, its own database, opened to listed emails only."""
 import argparse
+from datetime import datetime
 import getpass
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parent.parent
 URL = "http://127.0.0.1:5175"
 GEMINI, MAPS, BROWSER = KEYS = ("GEMINI_API_KEY", "GOOGLE_MAPS_API_KEY", "VITE_GOOGLE_MAPS_API_KEY")
+BACKUPS = ROOT.parent / "routepick-backup"
 KEY_FILE = ".env.providers.local"
 MAILS = ".env.trip.mails"
 # One plain address per line. A wildcard such as *@gmail.com would let in anyone.
@@ -83,13 +85,39 @@ def tunnel():
         return 0
 
 
+def backup(cli, env):
+    """Copy the database while the API is stopped. An open H2 file cannot be copied safely."""
+    BACKUPS.mkdir(exist_ok=True)
+    path = BACKUPS / f"trip-{datetime.now():%Y%m%d-%H%M%S}.mv.db"
+    # Path relative to ROOT: Docker reads the colon in C:/ as a service name separator.
+    target = os.path.relpath(path, ROOT)
+    running = subprocess.check_output(cli + ["ps", "--status", "running", "-q", "api"], cwd=ROOT, env=env, text=True).strip()
+    copied = started = False
+    try:
+        stopped = not running or subprocess.call(cli + ["stop", "api"], cwd=ROOT, env=env) == 0
+        if stopped and subprocess.call(cli + ["cp", "api:/data/routepick.mv.db", target], cwd=ROOT, env=env) == 0:
+            copied = path.is_file() and path.read_bytes()[:3] == b"H:2"
+    finally:
+        if not copied:
+            path.unlink(missing_ok=True)
+        # Not compose start: it needs the real keys again. The container still has them.
+        started = not running or subprocess.call(["docker", "start", running], cwd=ROOT) == 0
+    if copied:
+        print(f"Saved {path} ({path.stat().st_size:,} bytes). It contains accounts. Do not share it.")
+    if not started:
+        return fail("The server did not start again. Run up.")
+    return 0 if copied else fail("Backup failed. No file was saved.")
+
+
 def compose(args):
     env = os.environ.copy()
     cli = ["docker", "compose", "--env-file", os.devnull, "-p", "routepick-trip",
            "-f", "compose.yaml", "-f", "compose.providers.yaml", "-f", "compose.trip.yaml"]
-    if args.action in ("stop", "ps"):
+    if args.action in ("stop", "ps", "backup"):
         # Compose parses interpolation even for read and stop operations.
         env[BROWSER] = "unused"
+        if args.action == "backup":
+            return backup(cli, env)
         return subprocess.call(cli + [args.action], cwd=ROOT, env=env)
 
     if args.local_env:
@@ -115,7 +143,7 @@ def compose(args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["check", "up", "stop", "ps", "tunnel"])
+    parser.add_argument("action", choices=["check", "up", "stop", "ps", "backup", "tunnel"])
     parser.add_argument("--local-env", action="store_true", help=f"Fill missing keys from {KEY_FILE}.")
     parser.add_argument("--allow-shared-google-key", action="store_true",
                         help="Let the browser use the server Maps key. Everyone who can open the page can read it.")

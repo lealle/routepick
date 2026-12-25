@@ -442,12 +442,25 @@ python -B dev/trip.py tunnel
 - 다른 PC에서도 같은 방법으로 켤 수 있다. DB는 PC마다 따로라 일정은 옮겨지지 않는다.
 - 연결이 안 될 때를 대비해 날짜별 화면을 캡처해 둔다.
 
-상태는 `python -B dev/trip.py ps`, 끄기는 `python -B dev/trip.py stop`이다. 끈 뒤에도 계정과 일정은 `routepick-trip_database` 볼륨에 남는다. 새 코드를 넣기 전에 서버를 끄고 백업한다.
+상태는 `python -B dev/trip.py ps`, 끄기는 `python -B dev/trip.py stop`이다. 끈 뒤에도 계정과 일정은 `routepick-trip_database` 볼륨에 남는다.
+
+### 백업과 되돌리기
+
+여행 전, 일정을 크게 고친 뒤, 새 코드를 넣기 전에 백업한다. 서버가 켜져 있으면 복사하는 동안 잠깐 껐다가 다시 켠다.
 
 ```powershell
+python -B dev/trip.py backup
+```
+
+저장소 옆 `routepick-backup` 폴더에 `trip-날짜-시각.mv.db`가 생긴다. 계정 정보가 들어 있으니 공유하지 않고, 처리방침에 적은 대로 30일 안에 직접 지운다. 실패하면 파일을 남기지 않고 `Backup failed`를 표시한다.
+
+되돌리면 그 백업 뒤에 바뀐 계정과 일정이 사라진다. 먼저 지금 상태를 백업하고, 파일 이름을 되돌릴 백업으로 바꿔 실행한다.
+
+```powershell
+python -B dev/trip.py backup
 python -B dev/trip.py stop
-New-Item -ItemType Directory -Force ..\routepick-backup | Out-Null
-docker cp routepick-trip-api-1:/data/routepick.mv.db "..\routepick-backup\trip-$(Get-Date -Format yyyyMMdd-HHmmss).mv.db"
+docker cp ..\routepick-backup\trip-20261226-210000.mv.db routepick-trip-api-1:/data/routepick.mv.db
+docker start routepick-trip-ai-1 routepick-trip-api-1 routepick-trip-web-1
 ```
 
 실행기 검사는 `python -B dev/test_trip.py`다. 컨테이너와 터널은 켜지 않는다.

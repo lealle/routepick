@@ -15,7 +15,7 @@ export async function loadScreen(path, { fakes, env, viteEnv = {} }) {
     jsx: 'transform', jsxFactory: 'h', jsxFragment: 'Fragment', sourcemap: false,
   });
   const scope = { ...env, ...await resolveImports(source, path, fakes), h, Fragment, viteEnv };
-  return evaluate(scope, code.replaceAll('import.meta.env', 'viteEnv').replace(/export default (\w+);/, 'return $1;'));
+  return evaluate(scope, code.replaceAll('import.meta.env', 'viteEnv').replace('export default function', 'return function').replace(/export default (\w+);/, 'return $1;'));
 }
 
 // 가짜 컴포넌트. host는 이름만 남기고, 끌어 놓기는 안쪽 화면을 그대로 그립니다.

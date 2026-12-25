@@ -307,7 +307,7 @@ test('저장한 일정 화면에도 숙소가 읽기 전용으로 보인다', as
   const ui = await openScreen('mapdetail.jsx', { params: { id: 'hash-55' }, api: { get: saved }, viteEnv, modules,
     nested: { ...nested, MapDetailPage: 'pages/MapDetailPage.jsx' } });
   await ui.settle();
-  assert.deepEqual(rows(ui), [['돌아갈 숙소장소 7'], ['출발 숙소장소 7', '돌아갈 숙소장소 7'], ['출발 숙소장소 7']]);
+  assert.deepEqual(rows(ui), [['돌아갈 숙소장소 7지도'], ['출발 숙소장소 7지도', '돌아갈 숙소장소 7지도'], ['출발 숙소장소 7지도']], '숙소마다 지도 링크가 붙는다');
   assert.equal(pins(ui, 'lodging').length, 1);
   assert.equal(ui.find('directions').length, 6, '장소 사이 2구간과 숙소를 오가는 4구간');
   assert.equal(ui.find('rp-lodging-set').length + ui.find('rp-lodging-remove').length, 0);

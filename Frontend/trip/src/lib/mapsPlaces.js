@@ -41,10 +41,12 @@ function normalize(place) {
   return result;
 }
 
-export async function searchText({ Place }, query, limit = 20) {
+/** bounds는 보고 있는 지도의 범위다. 그 근처를 먼저 찾되 다른 곳도 나온다. 없으면 한국을 기준으로 찾는다. */
+export async function searchText({ Place }, query, limit = 20, bounds = null) {
   if (!query?.trim()) return [];
   const { places } = await Place.searchByText({
-    textQuery: query.trim(), fields: [...fields], maxResultCount: limit, language: 'ko', region: 'kr',
+    textQuery: query.trim(), fields: [...fields], maxResultCount: limit, language: 'ko',
+    ...(bounds ? { locationBias: bounds } : { region: 'kr' }),
   });
   return places.map(normalize).filter(Boolean);
 }
