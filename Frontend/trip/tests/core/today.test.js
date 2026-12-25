@@ -53,7 +53,7 @@ const trip = (change = {}) => {
   return { ...route, days: [day, { ...day, startTime: '09:00', ...change }, day] };
 };
 const nested = {
-  MapLink: 'components/MapLink.jsx', TodayBar: 'components/TodayBar.jsx',
+  MapLink: 'components/MapLink.jsx', TodayBar: 'components/TodayBar.jsx', DayBar: 'components/DayBar.jsx',
   ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', MapDetailPage: 'pages/MapDetailPage.jsx',
 };
 async function openTrip(t, now, route = trip()) {
@@ -188,4 +188,9 @@ test('로그인하지 않았거나 목록을 받지 못하면 첫 화면은 그�
       assert.deepEqual([ui.log.alerts, ui.log.navigate], [[], []]);
     });
   }
+});
+
+test('여행 중에는 날짜 줄에서 오늘을 알아볼 수 있다', async (t) => {
+  const labels = (ui) => ui.find('day-bar')[0].props.children.map(({ props }) => [props.children, props['aria-label']]);
+  assert.deepEqual(labels(await openTrip(t, at(28, 10))), [['12/27 일', '1일차 12/27 (일)'], ['12/28 오늘', '2일차 12/28 (월) 오늘'], ['12/29 화', '3일차 12/29 (화)']]);
 });

@@ -30,4 +30,12 @@
 /* 목록을 화면 전체와 함께 미는 폭에서는 날짜 줄이 목록 위를 덮는다. 옮긴 날의 제목이 그 밑에 숨지 않게 비운다. */
 @media (max-width: 700px) and (orientation: portrait), (max-height: 600px) {
   .trip-detail [data-day] { scroll-margin-top: var(--day-bar); }
+  .trip-detail:has(.day-bar):has(.today-bar) [data-day] { scroll-margin-top: var(--day-bar); }
+  .trip-detail:has(.day-bar):has(.today-next) [data-day] { scroll-margin-top: calc(var(--day-bar) + 84px); }
 }
+
+/* 여행 중에는 날짜 줄이 오늘을 알리므로 아래 줄에는 다음에 갈 곳만 남긴다. 두 줄이 목록을 덜 가린다. */
+.day-bar + .today-bar { top: var(--day-bar); padding-block: 6px 8px; }
+.day-bar + .today-bar .today-next { margin-top: 0; }
+.day-bar + .today-bar .today-date { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.day-bar + .today-bar:not(:has(.today-next)) { padding: 0; border: 0; }

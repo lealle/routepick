@@ -130,9 +130,9 @@ const MapDetailPage = ({
   </div>
 </div>
 
-          {dayKeys.length > 1 && <DayBar list={itineraryList} days={dayKeys.map((key, i) => (
+          {dayKeys.length > 1 && <DayBar list={itineraryList} today={today && `day${today}`} days={dayKeys.map((key, i) => (
             { key, name: `${i + 1}일차`, date: calendar[i], color: DAY_COLORS[i % DAY_COLORS.length] }))} />}
-          {today && <TodayBar day={today} date={calendarDay(scheduleData.startDate, today - 1).label} now={now} itinerary={itineraryByDay}
+          {today && <TodayBar day={today} date={calendar[today - 1].label} now={now} itinerary={itineraryByDay}
             dayInfo={dayInfo} count={dayKeys.length} color={DAY_COLORS[(today - 1) % DAY_COLORS.length]} mapLinks={!demo} />}
           <div className="itinerary-tab" ref={itineraryList}>
             <ItineraryListOptimized
