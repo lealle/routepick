@@ -84,6 +84,23 @@ test('사진은 핀을 확대하고 핀 클릭은 테두리와 카드 강조를 
   assert.equal(pins(ui).length, 0);
 });
 
+test('핀을 누른 뒤 같은 사진이나 다른 사진을 누르면 해당 핀 하나만 확대하고 카드를 맞춘다', async t => {
+  const { ui, requests } = await editor(t);
+  await ui.press(ui.find('place-item')[0]);
+  const first = focus(ui);
+  await ui.press(pins(ui)[0]);
+  for (const index of [0, 1]) {
+    await ui.press(ui.find('food-preview')[index]);
+    const selected = [index === 0, index === 1];
+    assert.deepEqual(pins(ui).map(pin => pin.props.selected), selected);
+    assert.deepEqual(pins(ui).map(pin => pin.props.enlarged), selected);
+    assert.deepEqual(ui.find('food-item').map(card => !!card.props['data-active']), selected);
+    assert.equal(ui.find('rp-info').length, 0);
+    assert.equal(focus(ui), first);
+    assert.equal(requests.length, 1);
+  }
+});
+
 test('빈 지도 클릭은 추천 핀과 카드 강조만 해제하고 다음 클릭은 직접 고른 위치를 연다', async t => {
   const { ui, requests, lat } = await editor(t);
   await ui.press(ui.find('place-item')[0]);

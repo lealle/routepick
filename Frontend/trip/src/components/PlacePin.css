@@ -107,7 +107,7 @@
 }
 .rp-stop i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .rp-pin-group:has(.rp-peek) .rp-stop,
-.rp-stop[aria-pressed="true"]:not([data-enlarged]),
+.rp-stop[aria-pressed="true"],
 .rp-stop:focus-visible {
   outline: 3px solid var(--pin-color);
   outline-offset: 1px;
@@ -177,12 +177,14 @@
 }
 .rp-pin-anchor:has(.rp-stop[aria-pressed="true"]) { z-index: 5; }
 .rp-pin-group .rp-stop[data-kind="nearby"][data-enlarged] {
-  --pin-color: #172c43;
+  --pin-color: #1565c0;
   transform: scale(1.2);
-  background: #cfe4ff;
-  box-shadow: 0 0 0 2px white, 0 0 0 5px #1565c042;
+  color: white;
+  background: var(--pin-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
 }
-.rp-stop[data-kind="nearby"][data-enlarged]::after { background: #cfe4ff; }
+.rp-stop[data-kind="nearby"][data-enlarged]::after { background: var(--pin-color); }
 @media (prefers-reduced-motion: reduce) {
   .rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed] { transition: none; }
 }
