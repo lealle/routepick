@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { hasPosition } from '../lib/placeDetails';
-import { nearby } from '../lib/mapsPlaces';
+import { nearbyOnce } from '../lib/mapsPlaces';
 
 export default function NearbyFoodController({ selectedPlace, radius, onResults }) {
   const lib = useMapsLibrary('places');
@@ -13,7 +13,7 @@ export default function NearbyFoodController({ selectedPlace, radius, onResults 
     }
     let active = true;
     const { lat, lng } = selectedPlace;
-    nearby(lib, { lat, lng }, radius, 'restaurant').then(places => {
+    nearbyOnce(lib, { lat, lng }, radius, 'restaurant').then(places => {
       if (!active) return;
       const items = places.filter(p => p.rating > 3.5 && p.user_ratings_total > 10);
       onResults(items.map(p => ({

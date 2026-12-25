@@ -57,6 +57,18 @@ export async function nearby({ Place }, center, radius, type) {
   return places.map(normalize).filter(Boolean);
 }
 
+const around = new Map();
+/** 같은 자리, 반경, 종류는 새로고침하기 전까지 한 번만 묻는다. 실패한 검색은 다시 물을 수 있다. */
+export function nearbyOnce(lib, { lat, lng }, radius, type) {
+  const key = [lat, lng, Number(radius), type].join();
+  if (!around.has(key)) {
+    const request = nearby(lib, { lat, lng }, radius, type);
+    around.set(key, request);
+    request.catch(() => around.delete(key));
+  }
+  return around.get(key);
+}
+
 async function details(place, includeReviews) {
   await place.fetchFields({ fields: includeReviews ? [...fields, 'reviews'] : [...fields] });
   return normalize(place);
