@@ -11,6 +11,7 @@ import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
+import { hasOptional, setOptional } from '../lib/needs';
 import { addPlan, alsoOnOtherDays, chosenPlans, droppedDaysQuestion, keepDays, otherPlanCount, plansOf, removePlan, sameItinerary, switchPlan } from '../lib/dayPlans';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
@@ -485,6 +486,14 @@ const MapPage = ({
     setItineraryByDay(next.itinerary);
     setReview(next.review);
   };
+  const changeNeed = (day, index, optional) => {
+    if (!canEdit()) return;
+    const next = setOptional({ itinerary: itineraryByDay, dayInfo, review }, day, index, optional);
+    setDayInfo(next.dayInfo);
+    setItineraryByDay(next.itinerary);
+    setReview(next.review);
+  };
+  const showNeeds = hasOptional(itineraryByDay, dayInfo);
   const changeDayTime = (day, values) => { if (canEdit()) setDayInfo(prev => setDayTime(prev, day, values)); };
   const visitDate = calendar[Number((opened ?? (choice && swapTarget))?.dayKey.slice(3) ?? addDay.slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
@@ -873,6 +882,7 @@ const MapPage = ({
                       onRemoveLodging={(night) => setLodging(night, null)}
                       onChangeTime={changeTime}
                       onChangeDayTime={changeDayTime}
+                      onChangeNeed={changeNeed}
                       startDate={firstDate}
                       inEditor
                     />
@@ -1055,7 +1065,7 @@ const MapPage = ({
                 return (
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
-                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1}
+                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => setOpenPlace(place)} />
                     ))}
                     {activeTab === "itinerary" && isOptimized && dayPlaces.map((place, idx) => {
