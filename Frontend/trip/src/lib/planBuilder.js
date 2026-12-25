@@ -117,12 +117,12 @@ export function planTime(state, day, places, count, timeBetween) {
 
 function problemOf(day, pool, { start, end }, { startTime, endTime }) {
   if (!pool.length) return `${numberOf(day)}일차에 담은 장소가 없어요.`;
-  if (!startTime || !endTime) return `${numberOf(day)}일차의 시작 시각과 돌아갈 시각을 먼저 넣어주세요. 그 시간에 맞춰 안을 만들어요.`;
+  if (!startTime || !endTime) return `${numberOf(day)}일차의 시작 시각과 돌아갈 시각을 먼저 넣어주세요. 그 시간에 맞춰 플랜을 만들어요.`;
   if (pool.length > EXACT_LIMIT) {
-    return `안은 하루 ${EXACT_LIMIT}곳까지 만들 수 있어요. ${numberOf(day)}일차에는 다른 안까지 합쳐 ${pool.length}곳이 있어요. 몇 곳을 빼거나 다른 날로 옮겨주세요.`;
+    return `플랜은 하루 ${EXACT_LIMIT}곳까지 만들 수 있어요. ${numberOf(day)}일차에는 다른 플랜까지 합쳐 ${pool.length}곳이 있어요. 몇 곳을 빼거나 다른 날로 옮겨주세요.`;
   }
   const unknown = [...pool.map(({ place }) => place), start, end].filter((place) => place && !hasPosition(place)).length;
-  return unknown ? `위치를 알 수 없는 장소가 ${unknown}곳 있어 안을 만들 수 없어요. 그 장소를 빼거나 일정을 다시 열어주세요.` : null;
+  return unknown ? `위치를 알 수 없는 장소가 ${unknown}곳 있어 플랜을 만들 수 없어요. 그 장소를 빼거나 일정을 다시 열어주세요.` : null;
 }
 
 /** 필수만 / 시간에 들면서 선택이 가장 많은 조합 / 모두. 같은 조합은 하나만 남기고, 빈 안은 만들지 않는다. */
@@ -191,7 +191,7 @@ export function buildPlans(state, day, count, timeBetween) {
     // built는 저장하지 않는다. 이 화면에서 만든 뒤 고쳤는지 볼 때만 쓴다.
     state: { ...next, dayInfo: { ...next.dayInfo, [day]: { ...next.dayInfo[day], spare: [], built } } },
     plans: made.length,
-    question: lost.length ? `지금 ${changing}의 장소와 순서가 새로 짠 안으로 바뀌어요. 계속할까요?` : null,
+    question: lost.length ? `지금 ${changing}의 장소와 순서가 새로 짠 플랜으로 바뀌어요. 계속할까요?` : null,
   };
 }
 

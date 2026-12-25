@@ -113,7 +113,7 @@ export function droppedDaysQuestion(dayInfo, count) {
   }).filter(({ places }) => places > 0).sort((a, b) => a.day - b.day);
   if (!dropped.length) return null;
   const places = dropped.reduce((sum, item) => sum + item.places, 0);
-  return `${dropped.map(({ day }) => `${day}일차`).join(', ')}의 다른 안이나 남겨 둔 목록에 장소 ${places}곳이 있어요. 기간을 줄이면 함께 지워져요. 줄일까요?`;
+  return `${dropped.map(({ day }) => `${day}일차`).join(', ')}의 다른 플랜이나 남겨 둔 목록에 장소 ${places}곳이 있어요. 기간을 줄이면 함께 지워져요. 줄일까요?`;
 }
 
 /** count일까지의 날짜별 값만 남긴다. */

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import api from './axiosConfig';
+import { dropAllDrafts } from '../../lib/draft.js';
 
 const AuthContext = createContext(null);
 
@@ -90,6 +91,7 @@ export const AuthProvider = ({ children }) => {
 
     // [추가] 로그아웃 시 사용자 정보도 깨끗이 삭제
     localStorage.removeItem('user');
+    dropAllDrafts();
     setUser(null);
 
     setIsLoggedIn(false);

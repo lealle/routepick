@@ -22,8 +22,8 @@
 .rp-clock > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* '도착'은 읽어 주기만 한다 */
 
 /* 선은 줄마다 나눠 그린다. 첫 번호 위와 마지막 번호 아래에는 숙소로 이어질 때만 있다. */
-.itinerary-wrapper :is(.rp-leg, .rp-stop-card, .rp-stop-row, .rp-lodging) { position: relative; }
-.itinerary-wrapper .place-item:not(.dragging) > :is(.rp-leg, .rp-stop-card, .rp-stop-row)::before,
+.itinerary-wrapper :is(.rp-leg, .rp-stop-card, .rp-hours-problem, .rp-stop-row, .rp-lodging) { position: relative; }
+.itinerary-wrapper .place-item:not(.dragging) > :is(.rp-leg, .rp-stop-card, .rp-hours-problem, .rp-stop-row)::before,
 .itinerary-wrapper .day-box > .rp-leg::before,
 .itinerary-wrapper .rp-lodging:has(+ .day-places .place-item)::before,
 .itinerary-wrapper .rp-leg + .rp-lodging::before {
@@ -39,7 +39,7 @@
 .itinerary-wrapper .rp-leg + .rp-lodging::before { bottom: 50%; }
 .itinerary-wrapper .place-item:first-child > .rp-stop-card:first-child::before { top: 18px; }
 .itinerary-wrapper .day-places:not(:has(+ .rp-leg)) .place-item:not(:has(+ .place-item)) > .rp-stop-card::before { bottom: auto; height: 18px; }
-.itinerary-wrapper .day-places:not(:has(+ .rp-leg)) .place-item:not(:has(+ .place-item)) > .rp-stop-row::before { display: none; }
+.itinerary-wrapper .day-places:not(:has(+ .rp-leg)) .place-item:not(:has(+ .place-item)) > :is(.rp-hours-problem, .rp-stop-row)::before { display: none; }
 
 .itinerary-wrapper .place-item { margin: 0; }
 .itinerary-wrapper .place-item.dragging { background: white; box-shadow: 0 5px 20px #1421381a; }

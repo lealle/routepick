@@ -16,7 +16,7 @@ import { useParams } from 'react-router-dom'; // ★ 필수 import
 // 12.17 수정
 import Button from 'react-bootstrap/Button';
 import { switchPlan } from '../lib/dayPlans';
-import { sortedDayKeys } from '../lib/itinerary';
+import { calendarDay, sortedDayKeys } from '../lib/itinerary';
 import { lodgingsOf } from '../lib/lodging';
 import { hasOptional } from '../lib/needs';
 
@@ -110,6 +110,7 @@ const MapDetailPage = ({
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
+              weekdays={dayKeys.map((_, i) => calendarDay(scheduleData?.startDate, i)?.weekday)}
               mapLinks={!demo} // 예제 장소는 Google 지도에 없다
               renderPlans={(day) => <DayPlans day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length}
                 onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}

@@ -212,23 +212,23 @@ test('자동으로 짜기를 누르면 묻고 세 안을 만들어 첫 안을 �
   // 담은 순서 그대로면 모두 담은 안에 남아 묻지 않으므로 먼저 순서를 바꾼다.
   ui.find('drag-context')[0].props.onDragEnd({ type: 'PLACE', source: { droppableId: 'day1', index: 0 }, destination: { droppableId: 'day1', index: 2 } });
   await ui.settle();
-  await press(ui, '자동으로 짜기');
+  await press(ui, '자동으로 플랜 짜기');
   assert.match(asked[0], /1일차의 장소와 순서/);
   assert.deepEqual([tabs(ui), cards(ui)], [[], [2, 3, 1, 4]], '취소하면 그대로다');
   answer = true;
-  await press(ui, '자동으로 짜기');
+  await press(ui, '자동으로 플랜 짜기');
   assert.deepEqual(tabs(ui), [['필수만', true], ['장소 4', false], ['모두 들르기', false]]);
   assert.deepEqual(cards(ui).sort(), [1, 2]);
   assert.match(rows(ui)[0], /약 .*남음장소 \d · 장소 \d이동 1구간 어림/);
   assert.match(rows(ui)[1], /약 .*남음장소 \d · 장소 \d · 장소 \d이동 2구간 어림/);
   assert.match(rows(ui)[2], /약 .*초과.*장소 3.*이동 3구간 어림/);
   assert.deepEqual(bars(ui), ['stay move stay rest limit', 'stay move stay move stay rest limit', 'stay move stay move stay move stay limit'], '넘치는 안에는 남는 칸이 없다');
-  assert.match(ui.text, /자동으로 짠 안/);
-  assert.match(ui.text, /시간에 맞춰 만든 안/);
+  assert.match(ui.text, /자동으로 짠 플랜/);
+  assert.match(ui.text, /시간에 맞춰 만든 플랜/);
   await pick(ui, '장소 4');
   assert.deepEqual(cards(ui).sort(), [1, 2, 4]);
-  assert.match(ui.text, /시간에 맞춰 만든 안/, '만든 안끼리 바꿔 볼 때는 다시 확인하지 않는다');
-  await press(ui, '자동으로 짜기');
+  assert.match(ui.text, /시간에 맞춰 만든 플랜/, '만든 안끼리 바꿔 볼 때는 다시 확인하지 않는다');
+  await press(ui, '자동으로 플랜 짜기');
   assert.equal(asked.length, 2, '고치지 않은 안은 묻지 않는다');
   await press(ui, '수정하기');
   const [day] = ui.log.put[0].body.days;
@@ -240,7 +240,7 @@ test('자동으로 짜기를 누르면 묻고 세 안을 만들어 첫 안을 �
 test('안을 만들어도 경로를 조회하지 않고, 경로 보기로 받은 시간으로 남는 시간을 다시 계산한다', async (t) => {
   const ui = await openEditor(t);
   assert.ok(ui.find('directions').length, '저장된 일정은 경로를 그린다');
-  await press(ui, '자동으로 짜기');
+  await press(ui, '자동으로 플랜 짜기');
   assert.equal(ui.find('directions').length, 0);
   await press(ui, '경로 보기');
   const [leg] = ui.find('directions');
@@ -254,7 +254,7 @@ test('안을 만들어도 경로를 조회하지 않고, 경로 보기로 받은
 
 test('시각이 없으면 안을 만들지 않고 먼저 넣으라고 알린다', async (t) => {
   const ui = await openEditor(t, { route: saved({ startTime: null }) });
-  await press(ui, '자동으로 짜기');
+  await press(ui, '자동으로 플랜 짜기');
   assert.match(ui.log.alerts.at(-1), /시작 시각과 돌아갈 시각/);
   assert.deepEqual([tabs(ui), cards(ui)], [[], [1, 2, 3, 4]]);
 });
@@ -264,7 +264,7 @@ test('돌아갈 시각이 없으면 모두 걸리는 시간을 적고, 위치를
   const ui = await openEditor(t, { route: saved({ endTime: null, otherPlans: [{ plan: 'B', places: [first, second] }, { plan: 'C', places: [] }] }) });
   assert.match(rows(ui)[1], /모두 2시간 20분/);
   assert.equal(bars(ui)[1], 'stay move stay');
-  assert.match(rows(ui)[2], /빈 안담은 장소 없음/);
+  assert.match(rows(ui)[2], /빈 플랜담은 장소 없음/);
   assert.equal(bars(ui).length, 2);
 });
 
@@ -274,5 +274,5 @@ test('저장한 일정 화면에서도 안마다 남는 시간을 보이고, 만
   await ui.settle();
   assert.equal(rows(ui).length, 2);
   assert.match(rows(ui)[1], /6시간 40분 남음장소 1 · 장소 2$/, '모두 아는 시간이면 약을 붙이지 않는다');
-  assert.equal(buttons(ui, '자동으로 짜기').length, 0);
+  assert.equal(buttons(ui, '자동으로 플랜 짜기').length, 0);
 });
