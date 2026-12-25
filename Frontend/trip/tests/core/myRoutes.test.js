@@ -171,6 +171,15 @@ test('확인하면 그 일정만 공개하고 공개 상태라는 안내와 링�
   assert.match(ui.text, /공개 상태/);
 });
 
+test('공개하기 전과 공개한 뒤에 숙소와 직접 찍은 장소도 보인다고 알린다', async () => {
+  const { ui, share } = await openShare({ visible: { '/hash-1': true } });
+  for (const n of [1, 2]) {
+    await share(n);
+    assert.match(ui.text, /숙소와 지도에서 직접 찍은 장소의 이름과 위치도/);
+    await ui.press(button(ui, n === 1 ? '닫기' : '취소하기'));
+  }
+});
+
 test('이미 공개한 일정은 다시 묻지 않고 링크를 보여 준다', async () => {
   const { ui, patched, share, link } = await openShare({ visible: { '/hash-1': true } });
   await share(1);
