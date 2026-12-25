@@ -56,6 +56,7 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   const element = (node, inside) => ({
     node,
     select() {},
+    scrollIntoView(options) { (log.scrolls ??= []).push({ node, options }); },
     contains(other) { return other === this || inside.includes(other?.node); },
     focus() { if (!node.props.disabled && canFocus(node)) page.activeElement = this; },
     querySelector(selector) {

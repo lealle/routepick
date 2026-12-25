@@ -1,53 +1,83 @@
-/* 날짜 제목 아래의 안 탭. 고른 안은 색과 함께 밑줄과 굵기로 구분한다. */
-.day-plans {
-  --plan-size: 32px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 4px;
-}
+/* 날짜 제목 아래에서 안을 견주는 목록. 상자를 두르지 않고 줄 사이만 나눈다. 고른 안은 왼쪽 띠와 굵기로 구분한다. */
+.day-plans { margin-bottom: 8px; }
 
-/* MapPage.css가 목록 안의 모든 버튼을 삭제 버튼 크기로 고정하므로 !important로 되돌린다. */
-.day-plans button:is(.day-plan, .day-plan-edit) {
-  width: auto !important;
+/* 목록 안의 단추는 MapPage.css가 24px로 묶으므로 여기서 다시 정한다. */
+.day-plans button.day-plan {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  justify-content: stretch;
+  gap: 2px 12px;
+  width: 100% !important;
   height: auto !important;
-  min-width: 40px !important;
-  min-height: var(--plan-size);
-  padding: 0 8px !important;
+  padding: 10px 0 10px 14px !important;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid #dfe6ef;
   border-radius: 0 !important;
   background: transparent;
   color: #566579;
+  font: inherit;
   font-size: 13px !important;
-  font-weight: 600;
+  line-height: 1.5 !important;
+  text-align: left;
+  cursor: pointer;
+}
+.day-plans button.day-plan:first-child { border-top: 1px solid #dfe6ef; }
+.day-plans button.day-plan[aria-pressed="true"] { color: #142138; cursor: default; }
+.day-plans button.day-plan[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 10px auto 10px 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--day-color, #1565c0);
+}
+.rp-plan-name { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.rp-plan-left { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.day-plan[aria-pressed="true"] .rp-plan-name { font-weight: 800; }
+.day-plan[aria-pressed="true"] .rp-plan-left { color: var(--day-color, #1565c0); }
+.day-plan .rp-plan-left.rp-over { color: #a22020; }
+
+/* 진한 칸은 머무는 시간, 연한 칸은 이동, 회색은 남는 시간, 빨간 선은 돌아갈 시각이다. */
+.rp-plan-bar { position: relative; display: flex; grid-column: 1 / -1; height: 10px; margin: 3px 0; border-radius: 3px; overflow: hidden; }
+.rp-plan-bar i { flex: none; height: 100%; }
+.rp-plan-bar [data-kind="stay"] { background: var(--day-color, #1565c0); }
+.rp-plan-bar [data-kind="move"] { background: var(--soft, #b8ceef); }
+.rp-plan-bar [data-kind="rest"] { background: #edf1f6; }
+.rp-plan-bar [data-kind="limit"] { position: absolute; width: 2px; background: #c02626; transform: translateX(-100%); }
+.day-plan[aria-pressed="false"] .rp-plan-bar { opacity: .75; }
+
+.rp-plan-stops, .rp-plan-guess { grid-column: 1 / -1; }
+.rp-plan-stops { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+.day-plan-edits { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.day-plans > div + .day-plan-edits { padding-left: 14px; }
+.day-plans button.day-plan-edit {
+  width: auto !important;
+  height: auto !important;
+  min-height: 34px;
+  padding: 0 !important;
+  border: 0;
+  background: transparent;
+  color: #1556cf;
+  font: inherit;
+  font-size: 14px !important;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
-
-.day-plans button.day-plan { font-size: 14px !important; }
-
-.day-plans button.day-plan[aria-pressed="true"] {
-  border-bottom-color: currentColor;
-  color: var(--day-color, #1565c0);
-  font-weight: 800;
-}
+.day-plans button.day-plan-edit[data-quiet] { margin-left: auto; color: #566579; font-weight: 600; }
 
 .day-plans button:is(.day-plan, .day-plan-edit):disabled { opacity: .6; cursor: default; }
-.day-plans button:is(.day-plan, .day-plan-edit):focus-visible { outline: 2px solid #1565c0; outline-offset: -2px; }
-
-.day-plans .day-plan + .day-plan-edit { margin-left: auto; }
-
+.day-plans button:is(.day-plan, .day-plan-edit):focus-visible { outline: 2px solid #1565c0; outline-offset: 2px; }
 @media (hover: hover) {
-  .day-plans button:is(.day-plan, .day-plan-edit):enabled:hover { background: #eff6ff; }
+  .day-plans button.day-plan[aria-pressed="false"]:enabled:hover .rp-plan-name { color: #1556cf; }
+  .day-plans button.day-plan-edit:enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
 }
-
 @media (max-width: 840px), (pointer: coarse) {
-  .day-plans { --plan-size: 44px; }
-  .day-plans button:is(.day-plan, .day-plan-edit) { min-width: 44px !important; }
+  .day-plans button.day-plan-edit { min-width: 44px !important; min-height: 44px; }
 }
-
-/* 안마다 남는 시간. 고른 안은 굵기로 구분하고, 초과는 글자로도 적는다. */
-.rp-plan-times { margin: 2px 0 8px; padding: 0; list-style: none; color: #566579; font-size: 13px; line-height: 1.6; }
-.rp-plan-time[aria-current] { color: #142138; font-weight: 600; }
-.rp-plan-time .rp-over { color: #a22020; }
+@media (max-width: 840px) {
+  .day-plan[aria-pressed="false"] .rp-plan-stops { -webkit-line-clamp: 1; } /* 안이 셋이어도 아래 일정이 보이게 */
+}

@@ -3,19 +3,37 @@ import assert from 'node:assert/strict';
 import { registerPin, thumbSlots } from '../../src/lib/pinLayout.js';
 
 function scene(t, coords) {
-  let frame;
-  const old = globalThis.requestAnimationFrame;
-  globalThis.requestAnimationFrame = fn => { frame = fn; return 1; };
-  t.after(() => { globalThis.requestAnimationFrame = old; });
-  const map = { getZoom: () => 16, getDiv: () => ({ clientWidth: 1140, clientHeight: 970 }) };
+  const frames = new Map();
+  const listeners = new Map();
+  let serial = 0, paints = 0;
+  const raf = globalThis.requestAnimationFrame;
+  const cancel = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = fn => { frames.set(++serial, fn); return serial; };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+  t.after(() => {
+    globalThis.requestAnimationFrame = raf;
+    globalThis.cancelAnimationFrame = cancel;
+  });
+  const flush = () => {
+    for (const [id, run] of [...frames]) if (frames.delete(id)) run();
+  };
+  const map = {
+    getZoom: () => { paints++; return 16; },
+    getDiv: () => ({ clientWidth: 1140, clientHeight: 970 }),
+    addListener(name, run) {
+      assert.equal(listeners.has(name), false, '지도 하나에 이벤트마다 한 번만 등록');
+      listeners.set(name, run);
+      return { remove: () => listeners.delete(name) };
+    },
+  };
   const labels = coords.map(([x,y]) => {
     const label = { dx: 0, dy: 0 };
     const slot = registerPin(map, () => {}, layout => Object.assign(label, layout));
     slot.move(x,y);
     return { label, slot };
   });
-  frame();
-  return { labels, flush: () => frame() };
+  flush();
+  return { labels, flush, emit: name => listeners.get(name)(), frames, listeners, paints: () => paints };
 }
 
 test('니넨자카와 카페의 번호는 3px 거리에서도 따로 누를 수 있고 확대하면 원위치로 돌아온다', t => {
@@ -48,4 +66,60 @@ test('세로로 밀집한 교토 코스에서 미리보기가 마지막 방문 �
   for (const [x,y] of [[660,474],[723,557],[713,624],[648,627],[802,730]]) {
     assert.ok(rect.left >= x + 24 || rect.right <= x - 24 || rect.top >= y || rect.bottom <= y - 40, 'preview covers pin');
   }
+});
+
+test('연속 줌은 연결선 위치를 유지하고 마지막 idle 뒤 최신 좌표로 한 번만 재배치한다', t => {
+  const { labels, flush, emit, paints, frames } = scene(t, [[400,400],[401,402]]);
+  const { slot, label } = labels[1];
+  const offset = label.dx;
+  assert.notEqual(offset, 0);
+  slot.move(500, 400); // 줌 시작 전에 예약된 배치도 취소한다.
+  for (let i = 1; i <= 60; i++) {
+    emit('zoom_changed');
+    slot.move(500 + i, 400);
+    if (i === 20) slot.preview({ w: 228, h: 203 });
+    if (i === 40) slot.ready(true);
+    flush();
+    assert.equal(label.dx, offset);
+    assert.equal(paints(), 1);
+  }
+  emit('idle');
+  emit('idle');
+  slot.move(600, 400);
+  flush();
+  flush();
+  assert.equal(paints(), 2);
+  assert.equal(label.dx, 0);
+  assert.ok(label.peek);
+  emit('idle');
+  assert.equal(frames.size, 0);
+  slot.move(401, 402);
+  flush();
+  assert.equal(label.dx, offset, '줌이 아닌 좌표 변경은 다음 프레임에 반영');
+});
+
+test('자동 이동 도중 프레임 사이에 idle이 발생해도 중간 배치를 건너뛴다', t => {
+  const { labels, flush, emit, paints } = scene(t, [[400,400],[550,400]]);
+  for (let i = 0; i < 30; i++) {
+    emit('zoom_changed');
+    labels[1].slot.move(430 - i, 400);
+    emit('idle');
+    flush();
+    assert.equal(paints(), 1);
+  }
+  flush();
+  assert.equal(paints(), 2);
+  assert.notEqual(labels[1].label.dx, 0);
+});
+
+test('줌 중 마지막 핀이 사라지면 대기 중인 배치와 지도 리스너를 모두 정리한다', t => {
+  const { labels, emit, frames, listeners } = scene(t, [[400,400],[401,402]]);
+  emit('zoom_changed');
+  labels[0].slot.remove();
+  assert.equal(listeners.size, 2);
+  emit('idle');
+  assert.equal(frames.size, 1);
+  labels[1].slot.remove();
+  assert.equal(frames.size, 0);
+  assert.equal(listeners.size, 0);
 });

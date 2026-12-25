@@ -264,7 +264,7 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
 
     // (2) API 호출 (PUT)
     // 버전을 보내면 그사이 다른 곳에서 고친 일정을 서버가 거절한다.
-    if (!overwrite) payload.editVersion = currentRoute?.editVersion;
+    if (!overwrite) payload.editVersion = customData?.editVersion ?? currentRoute?.editVersion;
     return save(() => api.updateRoute(routeId, payload), () => {
       setEditConflict(false);
       notify("일정이 수정되었습니다!", 'success');

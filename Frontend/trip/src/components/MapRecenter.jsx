@@ -1,14 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
+import { flyToPlace } from '../lib/mapFlight';
 
-const MapRecenter = ({ center, itinerary, lodgings = [] }) => {
+const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) => {
   const map = useMap();
-  const seenCenter = useRef(null);
+  const previous = useRef({});
 
   useEffect(() => {
     if (!map) return;
-    const isNewCenter = seenCenter.current !== center;
-    seenCenter.current = center;
+    const last = previous.current ?? {};
+    previous.current = { center, focus, itinerary, pinSelection };
+    // 핀으로 검색 탭에서 일정 탭을 열 때도 전체 경로 맞춤으로 시점을 바꾸지 않는다.
+    if (pinSelection && pinSelection !== last.pinSelection) return;
+    // 맛집 추가와 경로 변경이 한 번에 일어나도 전체 경로 맞춤이 이동을 덮지 않는다.
+    if (focus && focus !== last.focus) return flyToPlace(map, focus);
+    const isNewCenter = last.center !== center;
+    if (!isNewCenter && last.itinerary === itinerary) return;
     const stops = Object.values(itinerary ?? {}).flat().concat(itinerary ? lodgings.map(({ place }) => place) : [])
       .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     // 보여 주던 경로가 사라진 것만으로는 옮기지 않는다. 보던 자리에서 장소를 이어 담는다.
@@ -29,7 +36,7 @@ const MapRecenter = ({ center, itinerary, lodgings = [] }) => {
     });
     // 숙소만 바꾼 때는 지도를 옮기지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, center, itinerary]);
+  }, [map, center, itinerary, focus, pinSelection]);
 
   return null;
 };

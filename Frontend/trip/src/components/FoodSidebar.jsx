@@ -1,9 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./FoodSidebar.css";
 import GoogleCredit from "./GoogleCredit";
+import { displayPhoto } from "../lib/displayedPhotos";
 import { photoCreditOf } from "../lib/placePhoto.js";
 
 const SEARCH_DELAY_MS = 500; // 막대를 멈춘 뒤 검색하기까지. 반경이 바뀔 때마다 유료 주변 검색을 한 번 부른다
+
+// 목록에서 쓰는 이미지를 그대로 미리보기에 전달한다. 화면 밖의 사진은 필요할 때만 읽는다.
+function FoodPhoto({ restaurant }) {
+  const sharePhoto = useCallback(image => displayPhoto(restaurant, {
+    image, ...photoCreditOf(restaurant), previewOnly: true,
+  }), [restaurant]);
+  return <img ref={sharePhoto} src={restaurant.photoUrl} alt={restaurant.name} className="food-item-image" loading="lazy" />;
+}
 
 const FoodSidebar = ({
   basePlace,
@@ -12,7 +21,18 @@ const FoodSidebar = ({
   onClose,
   onRadiusChange,
   onAddRestaurant,
+  onHighlight,
+  selection,
+  loading,
+  busy,
 }) => {
+  const list = useRef(null);
+  useEffect(() => {
+    list.current?.scrollTo?.(0, 0);
+  }, [basePlace, radius]);
+  useEffect(() => {
+    if (selection?.fromPin) list.current?.querySelector('[data-active]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selection]);
   const [picked, setPicked] = useState(radius); // 막대가 가리키는 값. radius는 검색에 쓰는 값
 
   useEffect(() => {
@@ -34,7 +54,7 @@ const FoodSidebar = ({
           </p>
         </div>
 
-        <button className="food-close-btn" onClick={onClose}>
+        <button className="food-close-btn" type="button" aria-label="근처 음식점 닫기" onClick={onClose}>
           ✖
         </button>
       </div>
@@ -46,6 +66,8 @@ const FoodSidebar = ({
         </label>
         <input
           type="range"
+          aria-label="음식점 검색 반경"
+          aria-valuetext={`${picked}m`}
           min={300}
           max={2000}
           step={100}
@@ -55,34 +77,26 @@ const FoodSidebar = ({
       </div>
 
       {/* 리스트 */}
-      <div className="food-list">
-        {restaurants.length === 0 ? (
+      <div className="food-list" ref={list} aria-busy={loading}>
+        {loading ? <p className="food-empty" role="status">근처 음식점을 찾고 있어요…</p> : restaurants.length === 0 ? (
           <p className="food-empty">근처에 음식점이 없습니다.</p>
         ) : (
           restaurants.map((r) => (
-            <div key={r.id} className="food-item">
-              {/* 🔥 이미지 */}
-              {r.photoUrl ? (
-                <>
-                  <img
-                    src={r.photoUrl}
-                    alt={r.name}
-                    className="food-item-image"
-                    loading="lazy"
-                  />
-                  <GoogleCredit {...photoCreditOf(r)} />
-                </>
-              ) : (
-                <div className="food-item-image food-image-empty">
-                  이미지 없음
-                </div>
-              )}
+            <div key={r.id} className="food-item" data-active={selection?.id === r.id || undefined}>
+              <button type="button" className="food-preview" aria-label={`${r.name} 지도 핀 강조`}
+                aria-pressed={selection?.id === r.id} onClick={() => onHighlight(r)}>
+                {r.photoUrl
+                  ? <FoodPhoto restaurant={r} />
+                  : <span className="food-item-image food-image-empty">이미지 없음</span>}
+              </button>
+              {r.photoUrl && <GoogleCredit {...photoCreditOf(r)} />}
 
               {/* 이름 + 추가 */}
               <div className="food-item-top">
                 <div className="food-item-title">{r.name}</div>
                 <button
-                  className="food-add-icon"
+                  type="button" className="food-add-icon" disabled={busy}
+                  aria-label={`${r.name} 일정에 추가`}
                   onClick={() => onAddRestaurant(r)}
                   title="일정에 추가"
                 >
@@ -90,7 +104,7 @@ const FoodSidebar = ({
                 </button>
               </div>
               {/* 주소(vicinity) 표시 */}
-              <div className="food-item-address" style={{ fontSize: "12px", color: "#888", marginTop: "2px" }}>
+              <div className="food-item-address">
                 {r.vicinity || "주소 정보 없음"}
               </div>
 

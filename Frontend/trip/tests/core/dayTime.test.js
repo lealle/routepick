@@ -113,6 +113,7 @@ const textOf = (node) => (Array.isArray(node) ? node.map(textOf).join('') : type
 const button = (ui, label) => ui.find((node) => node.type === 'button' && label.test(textOf(node)))[0];
 const press = (ui, label) => { assert.ok(button(ui, label), `버튼이 있어야 함: ${label}`); return ui.press(button(ui, label)); };
 const lines = (ui, name) => ui.find(name).map(textOf);
+const pickMode = (ui, mode) => { ui.find((node) => node.props.type === 'radio' && node.props.value === mode)[0].props.onChange(); ui.refresh(); };
 const type = (ui, match, value) => { ui.find(match)[0].props.onChange({ target: { value } }); ui.refresh(); };
 const submit = async (ui) => { ui.find('rp-time-form')[0].props.onSubmit({ preventDefault() {}, stopPropagation() {} }); ui.refresh(); await ui.settle(); };
 
@@ -136,12 +137,14 @@ async function openEditor(options = {}) {
 
 test('구간, 머무는 시간, 합계를 보이고 직접 적은 값을 저장해 다시 연다', async () => {
   const ui = await openEditor();
-  assert.deepEqual(lines(ui, 'rp-leg-time'), ['버스 24분직접 입력', '전철시간 미입력', '전철시간 미입력']);
-  assert.match(lines(ui, 'rp-day-total')[0], /이동 24분.*머무름 1시간 45분.*미입력 1구간 제외.*1시간 51분 남음/);
+  assert.deepEqual(lines(ui, 'rp-leg-time'), ['버스 24분', '전철시간 적기', '전철시간 적기']);
+  assert.match(lines(ui, 'rp-day-total')[0], /1시간 51분 남음미입력 1구간 제외이동 24분.*머무름 1시간 45분/);
+  assert.deepEqual(lines(ui, 'rp-clock'), ['14:00 도착', '15:24 도착'], '도착 시각은 왼쪽 칸에 따로 세운다');
 
   await press(ui, /버스 24분/);
   type(ui, (node) => node.props['aria-label'] === '이동 시간(분)', '30');
-  type(ui, 'select', 'CAR');
+  assert.deepEqual(ui.find((node) => node.props.type === 'radio').map((node) => [node.props.value, node.props.checked]), [['WALK', false], ['TRANSIT', false], ['BUS', true], ['CAR', false]]);
+  pickMode(ui, 'CAR');
   await submit(ui);
   assert.equal(ui.find('rp-time-form').length, 0);
   assert.match(lines(ui, 'rp-leg-time')[0], /자동차 30분/);
@@ -211,9 +214,10 @@ test('저장한 일정 화면에는 시간과 합계가 읽기 전용으로 보�
   const ui = await openScreen('mapdetail.jsx', { params: { id: 'hash-55' }, api: { get: saved }, viteEnv,
     nested: { ...nested, MapDetailPage: 'pages/MapDetailPage.jsx' } });
   await ui.settle();
-  assert.deepEqual(lines(ui, 'rp-leg-time'), ['버스 24분직접 입력', '전철시간 미입력', '전철시간 미입력']);
+  assert.deepEqual(lines(ui, 'rp-leg-time'), ['버스 24분', '전철시간 미입력', '전철시간 미입력']);
   assert.match(lines(ui, 'rp-day-total')[0], /미입력 1구간 제외/);
-  assert.match(lines(ui, 'rp-stay-time')[0], /14:00 도착.*1시간 머무름.*15:00 출발/);
+  assert.equal(lines(ui, 'rp-clock')[0], '14:00 도착');
+  assert.match(lines(ui, 'rp-stay-time')[0], /1시간 머무름.*15:00 출발/);
   assert.equal(ui.find((node) => ['input', 'select', 'form'].includes(node.type)).length, 0);
   assert.equal(ui.find((node) => node.type === 'button' && /rp-(leg|stay)-time/.test(node.props.className)).length, 0);
 });

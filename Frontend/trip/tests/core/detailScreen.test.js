@@ -22,6 +22,18 @@ test('상세에서 장소를 눌러도 오류가 없고 날짜·순서·수정�
   assert.deepEqual(ui.log.navigate, ['/map/hash-55']);
 });
 
+test('저장 일정 상세에서 번호 핀을 누르면 기존 미리보기를 유지하고 목록만 스크롤한다', async t => {
+  const ui = await openDetail(() => savedRoute([[1, 2]]));
+  t.after(ui.close);
+  await ui.settle();
+  const pin = ui.find('map-pin')[1];
+  assert.equal(pin.props.previewOnClick, true);
+  await ui.press(pin);
+  assert.equal(ui.find('recenter')[0].props.focus, undefined);
+  assert.equal(ui.log.scrolls[0].node.props['data-stop-id'], encodeURIComponent(pin.props.place.id));
+  assert.deepEqual(ui.log.navigate, []);
+});
+
 test('저장된 일정을 열면 서버가 준 리뷰 수를 상세와 편집 화면에 표시한다', async () => {
   const detail = await openDetail(() => savedRoute([[1]]));
   await detail.settle();

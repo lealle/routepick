@@ -82,6 +82,24 @@ export const savedValues = (itinerary, dayInfo, count) => JSON.stringify([
   daysOf(dayInfo, count),
 ]);
 
+/**
+ * 브라우저에 보관할 { places, unassigned, days }. 모양은 서버 응답과 같아 fromResponse로 다시 연다.
+ * Google에서 받은 이름, 주소, 위치는 넣지 않는다. ID도 직접 찍은 위치도 없는 장소는 다시 찾을 수 없어 뺀다.
+ */
+export function draftValues(itinerary, dayInfo, count) {
+  const reopen = ({ placeId, ...item }) => ({ ...item, googlePlaceId: placeId });
+  const listOf = (places) => places.map(itemOf).filter(({ placeId, custom }) => placeId || custom).map(reopen);
+  return {
+    places: toDays(itinerary, count).map(listOf),
+    unassigned: listOf(itinerary.day0 ?? []),
+    days: daysOf(dayInfo, count).map((day, i) => {
+      const { otherPlans, spare } = infoOf(dayInfo, `day${i + 1}`);
+      return { ...day, lodging: day.lodging && reopen(day.lodging), spare: listOf(spare),
+        otherPlans: otherPlans.map(({ plan, places }) => ({ plan, places: listOf(places) })) };
+    }),
+  };
+}
+
 /** 응답에 있는 모든 Google 장소 ID. 숙소와 다른 안도 포함한다. */
 export const placeIdsOf = ({ places, days }) => [
   ...places.flat(),

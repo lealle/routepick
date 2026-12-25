@@ -4,7 +4,7 @@ import React, { useMemo, useState, useRef } from 'react';
 import { DAY_COLORS } from './lib/routePalette.js';
 import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom'; // 1. useLocation 추가 12-2
+import { useLocation, useParams } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
 import { dropStaleTravel } from './lib/dayInfo.js';
@@ -20,7 +20,6 @@ const DEMO = isDemoMode(import.meta.env);
 
 const App = () => {
   const [searchResults, setSearchResults] = useState([]);
-  const [nearbyGoogleRestaurants, setNearbyGoogleRestaurants] = useState([]);
   const [recommendedRestaurants, setRecommendedRestaurants] = useState([]);
   const hasFetched = useRef(false);
 
@@ -32,8 +31,9 @@ const App = () => {
   // 12/11 수정 - 기존것들 다 3일로 고정되어 받는중 날짜를 받을때 그 날짜대로 하게끔 수정작업 
   // 🔥 [핵심 수정 1] 넘어온 일정 데이터(schedule) 꺼내기
   const scheduleData = location.state?.schedule; 
-  // 이미 만들어진 일정을 받아 오면 일정부터 보여준다
-  const [activeTab, setActiveTab] = useState(location.state?.aiResult ? 'itinerary' : 'search');
+  // 이미 만들어진 일정을 받아 오거나 저장한 일정을 고치면 일정부터 보여준다. 지도도 그 여행지에서 시작한다.
+  const { routeId } = useParams();
+  const [activeTab, setActiveTab] = useState(location.state?.aiResult || routeId ? 'itinerary' : 'search');
 
 
   // 12/12 수정 
@@ -411,8 +411,6 @@ const handleNearby = async () => {
       searchResults={searchResults}
       setSearchResults={setSearchResults}
 
-      nearbyGoogleRestaurants={nearbyGoogleRestaurants}
-      setNearbyGoogleRestaurants={setNearbyGoogleRestaurants}
       recommendedRestaurants={recommendedRestaurants}
 
       itineraryByDay={itineraryByDay}
@@ -429,6 +427,7 @@ const handleNearby = async () => {
       isOptimized={isOptimized}
       setIsOptimized={setIsOptimized}
       mapCenter={mapCenter}
+      setMapCenter={setMapCenter}
       showButton={showButton}
       setShowButton={setShowButton}
 

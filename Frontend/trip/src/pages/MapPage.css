@@ -256,16 +256,9 @@
 }
 
 /* 최적화 이후 Day 섹션 */
-.itinerary-wrapper .day-box {
-  margin-bottom: 20px;
-  border-radius: 8px;
-  border: 1px solid #eee;
-}
-
-.itinerary-wrapper .day-places {
-  padding: 10px;
-  min-height: 50px;
-}
+.itinerary-wrapper .day-box { margin-bottom: 16px; }
+.itinerary-wrapper .day-box + .day-box { padding-top: 16px; border-top: 1px solid #dfe6ef; }
+.itinerary-wrapper .day-places { min-height: 50px; }
 
 .itinerary-wrapper .day-empty {
   text-align: center;
@@ -274,15 +267,10 @@
   padding: 10px;
 }
 
-.itinerary-wrapper .place-item { margin-bottom: 8px; }
-
 /* Day 헤더 */
 .itinerary-wrapper .day-header {
-  padding: 12px;
-  border-bottom: 1px solid #eee;
-  background: #fafafa;
-  border-radius: 8px 8px 0 0;
-  margin-bottom: 12px;
+  min-height: 40px;
+  margin-bottom: 4px;
 }
 
 /* Day 제목 */
@@ -712,13 +700,9 @@
 }
 
 /* 저장한 일정 */
-.trip-detail .result-rating[data-unrated] { display: none; }
-.trip-detail .day-box > :is(.rp-lodging, .rp-time, .rp-day-total, .rp-plan-times, .rp-missed-stops) { margin-inline: 10px; } /* .day-places 안쪽 여백과 같게 */
-@media (max-width: 840px) {
-  .rp-planner .day-box > :is(.rp-lodging, .rp-day-total, .rp-plan-times, .rp-missed-stops) { margin-inline: 10px; } /* 날짜 테두리에 글자가 붙지 않게 */
-}
 .trip-detail .itinerary-tab {
   flex: 1;
+  padding: 12px 20px 0;
   overflow: auto;
 }
 

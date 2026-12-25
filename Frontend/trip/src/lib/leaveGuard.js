@@ -1,4 +1,4 @@
-const QUESTION = '저장하지 않은 내용이 있습니다. 이 화면을 나가면 사라집니다. 나갈까요?';
+const QUESTION = '저장하지 않은 내용이 있습니다. 나갈까요?';
 
 /** 화면 안의 링크로 나가기 전에 묻습니다. 남기로 하면 false. */
 export const confirmLeave = (view) => view.confirm(QUESTION);

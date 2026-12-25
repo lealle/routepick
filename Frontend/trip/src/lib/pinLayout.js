@@ -1,4 +1,4 @@
-// 한 지도에서 한 프레임에 한 번만 배치한다. 모든 값은 지도 왼쪽 위 기준 CSS 픽셀.
+// 지도마다 핀 배치를 공유한다. 모든 값은 지도 왼쪽 위 기준 CSS 픽셀.
 const layouts = new WeakMap();
 const box = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h });
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -28,7 +28,7 @@ function spread(points, width, height) {
   for (const point of points) {
     const { x, y } = point;
     if (x < 0 || x > width || y < 0 || y > height + 40) continue;
-    let spot = { ...point };
+    const spot = { x, y };
     const free = (a, b) => !placed.some(p => Math.abs(p.x - a) < 62 && Math.abs(p.y - b) < 48);
     if (!free(x, y)) {
       const side = x < width / 2 ? 1 : -1;
@@ -78,9 +78,9 @@ function previewFor(p, placed, photos, width, height) {
   return best;
 }
 
-function paint(map, points) {
-  const { clientWidth: width, clientHeight: height } = map.getDiv();
-  const placed = spread(points, width, height);
+function paint(map, points, slots, width, height) {
+  // 사진과 미리보기 크기만 바뀌면 기존 핀 위치를 그대로 쓴다.
+  const placed = slots.map(slot => ({ ...slot.source, ...slot }));
   const photos = thumbSlots(placed, map.getZoom() ?? 0, width, height);
   const previews = [];
   for (const p of placed) {
@@ -107,30 +107,79 @@ function paint(map, points) {
   }
 }
 
+function createLayout(map) {
+  const points = new Set();
+  let frame = null;
+  let zooming = false;
+  let slots, width, height;
+
+  function schedule() {
+    if (zooming || frame !== null) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      const div = map.getDiv();
+      if (!slots || width !== div.clientWidth || height !== div.clientHeight) {
+        width = div.clientWidth;
+        height = div.clientHeight;
+        slots = spread(points, width, height);
+      }
+      paint(map, points, slots, width, height);
+    });
+  }
+
+  function cancelFrame() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  // 줌 중에도 각 OverlayView는 실제 좌표를 따라간다. 아이콘과 연결선의 상대 위치만 고정한다.
+  const zoom = map.addListener('zoom_changed', () => {
+    zooming = true;
+    slots = null;
+    cancelFrame();
+  });
+  const idle = map.addListener('idle', () => {
+    if (!zooming || frame !== null) return;
+    // 연속 moveCamera 호출 사이에도 idle이 올 수 있어 다음 프레임까지 줌이 멈췄는지 확인한다.
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      zooming = false;
+      schedule();
+    });
+  });
+
+  return {
+    points, schedule,
+    reposition() { slots = null; schedule(); },
+    dispose() {
+      cancelFrame();
+      zoom.remove();
+      idle.remove();
+      layouts.delete(map);
+    },
+  };
+}
+
 export function registerPin(map, show, position) {
-  if (!layouts.has(map)) layouts.set(map, { points: new Set(), frame: null });
+  if (!layouts.has(map)) layouts.set(map, createLayout(map));
   const layout = layouts.get(map);
   const point = { show, position, x: -1, y: -1, ready: false, height: 116 };
   layout.points.add(point);
-  function schedule() {
-    if (layout.frame !== null) return;
-    layout.frame = requestAnimationFrame(() => {
-      layout.frame = null;
-      paint(map, layout.points);
-    });
-  }
   return {
-    move(x, y) { point.x = x; point.y = y; schedule(); },
-    ready(value) { point.ready = value; schedule(); },
-    measure(height) { point.height = height; schedule(); },
-    preview(size) { point.preview = size; schedule(); },
+    move(x, y) {
+      const moved = point.x !== x || point.y !== y;
+      point.x = x;
+      point.y = y;
+      if (moved) layout.reposition();
+      else layout.schedule();
+    },
+    ready(value) { point.ready = value; layout.schedule(); },
+    measure(height) { point.height = height; layout.schedule(); },
+    preview(size) { point.preview = size; layout.schedule(); },
     remove() {
       layout.points.delete(point);
-      if (layout.points.size) schedule();
-      else {
-        cancelAnimationFrame(layout.frame);
-        layouts.delete(map);
-      }
+      if (layout.points.size) layout.reposition();
+      else layout.dispose();
     },
   };
 }

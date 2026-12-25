@@ -37,6 +37,9 @@ const minutesOf = (time) => {
 /** 95 → '1시간 35분' */
 export const durationText = (min) => [min >= 60 && `${Math.floor(min / 60)}시간`, (min % 60 || min === 0) && `${min % 60}분`].filter(Boolean).join(' ');
 
+/** 남는 분 → '1시간 47분 남음', 음수면 '20분 초과' */
+export const leftText = (min) => `${durationText(Math.abs(min))} ${min < 0 ? '초과' : '남음'}`;
+
 /** 그날 0시부터 센 분 → '14:05'. 모르면 null. */
 export function clockText(min) {
   if (min === null) return null;

@@ -2,10 +2,11 @@
 // Google 정책: 장소 ID만 기한 없이 저장할 수 있고, 이름·주소·평점은 저장하거나 캐시할 수 없다.
 // https://developers.google.com/maps/documentation/places/web-service/policies
 import { findDemoPlace, isDemoPlace } from './demoPlaces.js';
+import { rememberHours } from './openingHours.js';
 
 const URL_BASE = 'https://places.googleapis.com/v1/places';
-// 평점 항목이 있어 요금은 Place Details Enterprise 등급이다. 항목을 바꾸면 요금 등급도 확인한다.
-const FIELDS = 'displayName,formattedAddress,location,rating,userRatingCount,types';
+// 평점과 영업시간 항목이 있어 요금은 Place Details Enterprise 등급이다. 항목을 바꾸면 요금 등급도 확인한다.
+const FIELDS = 'displayName,formattedAddress,location,rating,userRatingCount,types,regularOpeningHours';
 const TIMEOUT_MS = 10_000;
 
 async function loadOne(placeId, apiKey, fetchImpl) {
@@ -24,6 +25,7 @@ async function loadOne(placeId, apiKey, fetchImpl) {
     if ([400, 404].includes(response.status)) return { status: 'missing' };
     if (!response.ok) return { status: 'failed' };
     const place = await response.json();
+    rememberHours(placeId, place.regularOpeningHours?.periods);
     return { status: 'found', name: place.displayName?.text, address: place.formattedAddress,
       lat: place.location?.latitude, lng: place.location?.longitude,
       rating: place.rating, reviews: place.userRatingCount, types: place.types ?? [] };

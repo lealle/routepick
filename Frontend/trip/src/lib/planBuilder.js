@@ -9,6 +9,7 @@ import { distinctIds } from './itinerary.js';
 import { dayEnds } from './lodging.js';
 import { placeKey } from './needs.js';
 import { hasPosition } from './placeDetails.js';
+import { planNames } from './planNames.js';
 
 const PER_METER = 1e-9; // 분이 같으면 가까운 순서를 고른다. 하루를 모두 더해도 1분이 되지 않는다
 const SAME = 1e-7;
@@ -98,7 +99,8 @@ function minutesIn(state, day, count, timeBetween) {
 
 /**
  * places를 차례로 들르는 시간. lib/dayTime.js의 합계에 모르는 구간을 어림해 더한다.
- * { travelMin, totalMin, leftMin, guessed }. guessed는 어림한 구간 수다. 위치를 모르는 장소가 있으면 null.
+ * { travelMin, totalMin, leftMin, guessed, parts }. guessed는 어림한 구간 수다. 위치를 모르는 장소가 있으면 null.
+ * parts는 이동(move)과 머무는 시간(stay)을 들르는 순서로 늘어놓은 [{ kind, min }]이다.
  */
 export function planTime(state, day, places, count, timeBetween) {
   const { startTime, endTime } = infoOf(state.dayInfo, day);
@@ -106,19 +108,21 @@ export function planTime(state, day, places, count, timeBetween) {
   const unknown = [...time.stops.map(({ leg }) => leg), time.back].filter((leg) => leg?.min === null);
   if (unknown.some(({ from, to }) => !hasPosition(from) || !hasPosition(to))) return null;
   const minutes = minutesIn(state, day, count, timeBetween);
-  const added = unknown.reduce((sum, { from, to }) => sum + minutes(from, to).min, 0);
-  return { travelMin: time.travelMin + added, totalMin: time.totalMin + added,
-    leftMin: time.leftMin === null ? null : time.leftMin - added, guessed: unknown.length };
+  const move = (leg) => (leg ? [{ kind: 'move', min: leg.min ?? minutes(leg.from, leg.to).min }] : []);
+  const parts = [...time.stops.flatMap(({ leg, stayMin }) => [...move(leg), { kind: 'stay', min: stayMin }]), ...move(time.back)];
+  const totalMin = parts.reduce((sum, { min }) => sum + min, 0);
+  const added = totalMin - time.totalMin;
+  return { travelMin: time.travelMin + added, totalMin, leftMin: time.leftMin === null ? null : time.leftMin - added, guessed: unknown.length, parts };
 }
 
 function problemOf(day, pool, { start, end }, { startTime, endTime }) {
   if (!pool.length) return `${numberOf(day)}일차에 담은 장소가 없어요.`;
-  if (!startTime || !endTime) return `${numberOf(day)}일차의 시작 시각과 돌아갈 시각을 먼저 넣어주세요. 그 시간에 맞춰 안을 만들어요.`;
+  if (!startTime || !endTime) return `${numberOf(day)}일차의 시작 시각과 돌아갈 시각을 먼저 넣어주세요. 그 시간에 맞춰 플랜을 만들어요.`;
   if (pool.length > EXACT_LIMIT) {
-    return `안은 하루 ${EXACT_LIMIT}곳까지 만들 수 있어요. ${numberOf(day)}일차에는 다른 안까지 합쳐 ${pool.length}곳이 있어요. 몇 곳을 빼거나 다른 날로 옮겨주세요.`;
+    return `플랜은 하루 ${EXACT_LIMIT}곳까지 만들 수 있어요. ${numberOf(day)}일차에는 다른 플랜까지 합쳐 ${pool.length}곳이 있어요. 몇 곳을 빼거나 다른 날로 옮겨주세요.`;
   }
   const unknown = [...pool.map(({ place }) => place), start, end].filter((place) => place && !hasPosition(place)).length;
-  return unknown ? `위치를 알 수 없는 장소가 ${unknown}곳 있어 안을 만들 수 없어요. 그 장소를 빼거나 일정을 다시 열어주세요.` : null;
+  return unknown ? `위치를 알 수 없는 장소가 ${unknown}곳 있어 플랜을 만들 수 없어요. 그 장소를 빼거나 일정을 다시 열어주세요.` : null;
 }
 
 /** 필수만 / 시간에 들면서 선택이 가장 많은 조합 / 모두. 같은 조합은 하나만 남기고, 빈 안은 만들지 않는다. */
@@ -181,11 +185,13 @@ export function buildPlans(state, day, count, timeBetween) {
   const built = made.map((plan) => orderKey(plan.places));
   const lost = old.filter((plan) => { const key = orderKey(plan.places); return !built.includes(key) && !info.built?.includes(key); });
   const next = choose(state, day, made[0], made.slice(1));
+  const titles = planNames(state, day);
+  const changing = info.otherPlans.length ? lost.map(({ plan }) => `‘${titles[plan]}’`).join(', ') : `${numberOf(day)}일차`;
   return {
     // built는 저장하지 않는다. 이 화면에서 만든 뒤 고쳤는지 볼 때만 쓴다.
     state: { ...next, dayInfo: { ...next.dayInfo, [day]: { ...next.dayInfo[day], spare: [], built } } },
     plans: made.length,
-    question: lost.length ? `지금 ${lost.map(({ plan }) => numberOf(day) + plan).join(', ')}안의 장소와 순서가 새로 만든 안으로 바뀌어요. 계속할까요?` : null,
+    question: lost.length ? `지금 ${changing}의 장소와 순서가 새로 짠 플랜으로 바뀌어요. 계속할까요?` : null,
   };
 }
 
