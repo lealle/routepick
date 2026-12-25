@@ -2,6 +2,8 @@
 import React from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem";
+import LodgingStop from "./LodgingStop";
+import { dayEnds } from "../lib/lodging";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 
 const ItineraryListOptimized = ({
@@ -17,6 +19,9 @@ const ItineraryListOptimized = ({
   onToggleLock,
   busy,
   isToggleOptimized,
+  dayInfo,
+  onPickLodging, // 읽기 전용 상세 화면은 숙소 단추를 두지 않는다
+  onRemoveLodging,
   inEditor = false,
 }) => {
   // 1) 방어 코드
@@ -127,6 +132,8 @@ const ItineraryListOptimized = ({
             {dayKeys.map((dayKey, dayIndex) => {
               const dayPlaces = itineraryByDay[dayKey] || [];
               const date = calendar?.[Number(dayKey.slice(3)) - 1];
+              const night = dayIndex + 1;
+              const { start, end } = dayEnds(dayInfo, night, dayKeys.length);
 
               return (
                 // Day 자체를 Draggable로 감싸기
@@ -168,6 +175,10 @@ const ItineraryListOptimized = ({
                             {date && <span className="rp-stop-date">{date.stamp} {date.weekday}</span>}
                           </span>}
                         </h3>
+                        {onPickLodging && night < dayKeys.length && (
+                          <button type="button" className="rp-lodging-set" disabled={busy} aria-label={`${night}일차 밤 숙소 ${end ? '바꾸기' : '정하기'}`}
+                            onClick={event => { event.stopPropagation(); onPickLodging(night); }}>{end ? '숙소 바꾸기' : '숙소 정하기'}</button>
+                        )}
                         {calendar && <span className="rp-count">
                           {dayKey === addDay && <span className="rp-target-label">추가 대상</span>}
                           {dayPlaces.length}곳
@@ -175,7 +186,10 @@ const ItineraryListOptimized = ({
                         <span style={{ fontSize: '12px', color: '#999' }}>↕</span>
                       </div>
 
+                      <LodgingStop place={start} label="출발 숙소" />
                       {renderPlaces(dayKey, dayPlaces)}
+                      <LodgingStop place={end} label="돌아갈 숙소" busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
+                        onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
                     </div>
                   )}
                 </Draggable>

@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
 
-const MapRecenter = ({ center, itinerary }) => {
+const MapRecenter = ({ center, itinerary, lodgings = [] }) => {
   const map = useMap();
 
   useEffect(() => {
     if (!map) return;
-    const stops = Object.values(itinerary ?? {}).flat()
+    const stops = Object.values(itinerary ?? {}).flat().concat(itinerary ? lodgings.map(({ place }) => place) : [])
       .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     const first = stops[0] ?? center;
     if (!first) return;
@@ -23,6 +23,8 @@ const MapRecenter = ({ center, itinerary }) => {
       top: Math.min(250, Math.floor(clientHeight * .3)),
       bottom: Math.min(95, Math.floor(clientHeight * .13)), left: side, right: side,
     });
+    // 숙소만 바꾼 때는 지도를 옮기지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, center, itinerary]);
 
   return null;

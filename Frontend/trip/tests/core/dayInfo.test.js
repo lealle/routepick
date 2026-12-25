@@ -89,7 +89,10 @@ test('새 값이 없는 응답도 연다', async () => {
 
 test('최적화해도 직접 찍은 장소와 값이 남고, 앞 장소가 달라진 이동만 버린다', async () => {
   // 서버는 이동 값을 모르는 채로 그대로 돌려줄 수 있다
-  const ui = await open(trip(), { optimize: ({ places: [a, view, b, c] }) => ({ optimized_places: [[b, a, view], [], [c]] }) });
+  // 숙소가 있는 날은 숙소 기준으로 순서를 다시 정한다. 그 경우는 lodging.test.js가 본다.
+  const route = trip();
+  route.days[0].lodging = null;
+  const ui = await open(route, { optimize: ({ places: [a, view, b, c] }) => ({ optimized_places: [[b, a, view], [], [c]] }) });
   await ui.act(() => ui.optimize());
   assert.deepEqual(ui.log.alerts, []);
   await ui.act(() => ui.update());
@@ -99,7 +102,7 @@ test('최적화해도 직접 찍은 장소와 값이 남고, 앞 장소가 달�
     { placeId: 'test-place-01', custom: null, ...NONE, stayMin: 60 },
     { placeId: null, custom: VIEW, ...NONE, optional: true, travel: walk },
   ]);
-  assert.deepEqual(contentOf(ui.log.put[0].body).days, contentOf(trip()).days);
+  assert.deepEqual(contentOf(ui.log.put[0].body).days, contentOf(route).days);
 });
 
 test('장소를 옮기거나 지우거나 더해도 앞 장소가 달라진 이동만 버린다', async () => {

@@ -33,9 +33,10 @@ const InfoPhoto = ({ source }) => {
 /**
  * 지도에서 누른 장소의 정보. 담기를 눌러야 onAdd를 부른다.
  * position은 이미 담긴 자리(글자)이고 없으면 null, visitDate는 영업시간을 볼 날 { label, weekday }이다.
+ * lodging은 이 장소가 숙소인 밤(글자)이다. 숙소여도 방문할 곳으로 담을 수 있다.
  * actions는 아래쪽에 더할 단추를 돌려주는 함수다. 담을 때와 같은 장소를 받고, 아직 모르면 null을 받는다.
  */
-const PlaceInfo = ({ place, position, visitDate, onAdd, onClose, actions }) => {
+const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, actions }) => {
   const lib = useMapsLibrary('places');
   const panel = useRef(null);
   const nameInput = useRef(null);
@@ -60,7 +61,7 @@ const PlaceInfo = ({ place, position, visitDate, onAdd, onClose, actions }) => {
     return () => { active = false; };
   }, [lib, googleId, failed]);
 
-  const naming = Boolean(place.isCustom) && !position;
+  const naming = Boolean(place.isCustom) && !position && !lodging;
   useEffect(() => {
     const from = document.activeElement;
     if (from && !panel.current.contains(from)) opener.current = from;
@@ -126,7 +127,7 @@ const PlaceInfo = ({ place, position, visitDate, onAdd, onClose, actions }) => {
         )}
       </div>
       <div className="rp-info-actions">
-        <p role="status">{position}</p>
+        <p role="status">{[position, lodging].filter(Boolean).join(' · ')}</p>
         {!position && (full || loading) && <button type="button" className="rp-info-add" disabled={!full} onClick={add}>담기</button>}
         {actions?.(full)}
       </div>

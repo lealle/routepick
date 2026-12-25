@@ -8,6 +8,7 @@ import { useParams } from 'react-router-dom';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
+import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
@@ -21,6 +22,8 @@ import HandleMapIdle from '../components/HandleMapIdle';
 import NearbySearch from '../components/SearchPlaceButton';
 import PlacePin from '../components/PlacePin';
 import PlaceInfo from '../components/PlaceInfo';
+import LodgingAction from '../components/LodgingAction';
+import LodgingLayer from '../components/LodgingLayer';
 import RouteLegend from '../components/RouteLegend';
 import TabButton from '../components/TabButton';
 import TripInfoForm from '../components/TripInfoForm';
@@ -425,6 +428,24 @@ const MapPage = ({
   // 정보 창에 띄운 장소. 담겨 있으면 일정의 장소와 자리를, 아니면 담을 날짜를 기준으로 보여 준다.
   const [openPlace, setOpenPlace] = useState(null);
   const opened = openPlace && findPlace(itineraryByDay, openPlace);
+  // 숙소. lodged는 정보 창의 장소가 숙소일 때 { place, nights }, pickNight는 날짜 목록에서 숙소를 찾겠다고 고른 밤이다.
+  const lodged = openPlace && findLodging(dayInfo, openPlace, dayCount);
+  const [lodgingNight, setLodgingNight] = useState(null);
+  const pickNight = activeTab === 'search' && lodgingNight < dayCount ? lodgingNight : null;
+  const pickLodging = (night) => { setLodgingNight(night); focusSearch.current = true; setActiveTab('search'); };
+  const setLodging = (night, place) => {
+    if (!canEdit()) return;
+    if (demo && place && !isDemoPlace(place)) {
+      notify("예제 모드에서는 예제 장소만 추가할 수 있습니다.", 'warning');
+      return;
+    }
+    const next = changeLodging({ dayInfo, itinerary: itineraryByDay, review }, night, place, dayCount);
+    setDayInfo(next.dayInfo);
+    setItineraryByDay(next.itinerary);
+    setReview(next.review);
+    setLodgingNight(null);
+    if (pickNight) setActiveTab('itinerary');
+  };
   const visitDate = calendar[Number((opened?.dayKey ?? addDay).slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
@@ -545,7 +566,8 @@ const MapPage = ({
     setEditingTrip(false);
     if (days === dayCount) return;
     // 줄어든 날은 비어 있을 때만 여기까지 온다. 확인한 일정이었으면 확인한 상태를 유지한다.
-    const next = { ...(pending && { day0: unassigned }), ...fromDays(toDays(itineraryByDay, days)) };
+    // 마지막 날이던 날과 마지막 날이 되는 날에는 돌아갈 숙소가 없다. 숨긴 숙소는 기간을 다시 늘리면 돌아온다.
+    const next = clearNightTravel({ ...(pending && { day0: unassigned }), ...fromDays(toDays(itineraryByDay, days)) }, [Math.min(days, dayCount)]);
     setItineraryByDay(next);
     if (reviewing) setReview({ source: review.source, itinerary: next });
   };
@@ -705,13 +727,21 @@ const MapPage = ({
               <div className="search-tab">
                 {demo ? <p className="search-tip">상단에서 예제 장소를 검색해 추가하세요.</p> :
                   <NearbySearch results={searchResults} onSearchResults={setSearchResults} setShowButton={setShowButton} />}
+                {pickNight && (
+                  <p className="rp-lodging-tip" role="status">
+                    <span>{pickNight}일차 밤 숙소를 고르세요. 검색하거나 지도에서 누르면 돼요.</span>
+                    <button type="button" onClick={() => { setLodgingNight(null); setActiveTab('itinerary'); }}>취소</button>
+                  </p>
+                )}
                 <div className="search-results-box">
                   {searchResults.length === 0 ? (
                     <p className="search-empty">검색 결과가 여기에 표시됩니다.</p>
                   ) : (
                     <ul className="search-results-list">
                       {searchResults.map((place) => (
-                        <SearchResultItem key={place.id} place={place} onAdd={onAddPlace} />
+                        <SearchResultItem key={place.id} place={place} onAdd={pickNight ? undefined : onAddPlace}>
+                          {pickNight && <button type="button" className="result-add-btn" disabled={isBusy} onClick={() => setLodging(pickNight, place)}>숙소로 정하기</button>}
+                        </SearchResultItem>
                       ))}
                     </ul>
                   )}
@@ -776,6 +806,9 @@ const MapPage = ({
                       lockedIds={lockedIds}
                       onToggleLock={toggleLock}
                       busy={isBusy}
+                      dayInfo={dayInfo}
+                      onPickLodging={pickLodging}
+                      onRemoveLodging={(night) => setLodging(night, null)}
                       inEditor
                     />
                   )}
@@ -938,7 +971,7 @@ const MapPage = ({
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setNearbyGoogleRestaurants} />
             )}
-            <MapRecenter center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} />
+            <MapRecenter center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (
@@ -970,7 +1003,9 @@ const MapPage = ({
             {activeTab === "itinerary" && unassigned.map((place) => (
                 <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="unassigned" onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
-            {openPlace?.isCustom && !opened && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
+            <LodgingLayer days={DAY_KEYS} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS}
+              showRoutes={activeTab === 'itinerary' && isOptimized} onSelect={setOpenPlace} />
+            {openPlace?.isCustom && !opened && !lodged && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
 
             {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
                 <PlacePin key={r.id || r.place_id} place={r} kind="nearby" />
@@ -978,14 +1013,15 @@ const MapPage = ({
           </Map>}
           {!demo && openPlace && (
             <PlaceInfo onAdd={onAddPlace} onClose={() => setOpenPlace(null)}
-              place={opened?.place ?? openPlace} visitDate={visitDate}
+              place={opened?.place ?? lodged?.place ?? openPlace} visitDate={visitDate} lodging={lodged && nightsText(lodged.nights)}
               position={opened && `${opened.dayKey === 'day0' ? '날짜 미지정 ·' : `${opened.dayKey.slice(3)}일차`} ${opened.index + 1}번째`}
-              actions={() => opened && (
-                <button type="button" onClick={() => {
+              actions={(place) => <>
+                {opened && <button type="button" onClick={() => {
                   handleSelectPlaceForFood(opened.place, opened.dayKey, opened.index);
                   setIsSidebarOpen(true); // 음식점 목록은 사이드바 안에 있다
-                }}>주변 맛집</button>
-              )} />
+                }}>주변 맛집</button>}
+                <LodgingAction key={openPlace.id} place={place} dayInfo={dayInfo} calendar={calendar} night={pickNight} busy={isBusy} onChange={setLodging} />
+              </>} />
           )}
           {!demo && activeTab === 'itinerary' && isOptimized && (
             <RouteLegend days={DAY_KEYS} itinerary={itineraryByDay} colors={DAY_COLORS} />

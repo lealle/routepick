@@ -1,0 +1,75 @@
+/* 날짜 목록의 숙소 줄. 상자를 두르지 않고 집 그림을 번호 자리에 맞춘다. */
+.rp-lodging {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 0;
+  color: #142138;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.rp-lodging svg { flex: none; }
+.rp-lodging path { fill: #2b3d52; }
+.rp-lodging-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.rp-lodging-text small { display: block; color: #566579; font-size: 12px; font-weight: 500; }
+
+/* 목록 안의 단추는 MapPage.css가 24px로 묶으므로 여기서 다시 정한다. */
+.itinerary-scroll .rp-lodging .rp-lodging-remove {
+  flex: none;
+  width: 40px !important;
+  height: 44px !important;
+  border: 0;
+  background: transparent;
+  color: #566579;
+  font-size: 22px !important;
+  cursor: pointer;
+}
+.itinerary-scroll .day-header .rp-lodging-set {
+  flex: none;
+  width: auto !important;
+  height: 32px !important;
+  padding: 0 6px !important;
+  border: 0;
+  background: transparent;
+  color: #1556cf;
+  font: inherit;
+  font-size: 13px !important;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.itinerary-scroll :is(.rp-lodging-remove, .rp-lodging-set):disabled { color: #8797aa; cursor: not-allowed; }
+@media (hover: hover) {
+  .itinerary-scroll .rp-lodging-set:enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .itinerary-scroll .rp-lodging-remove:enabled:hover { color: #a22020; }
+}
+
+.rp-lodging-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: #142138;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rp-lodging-tip span { flex: 1; }
+.rp-lodging-tip button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #1556cf;
+  font: inherit;
+  font-weight: 700;
+}
+
+.rp-nights { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+.rp-info-actions .rp-nights button[aria-pressed="true"] { background: #1556cf; color: white; }
+
+@media (max-width: 840px), (pointer: coarse) {
+  .itinerary-scroll .day-header .rp-lodging-set { height: 44px !important; }
+}
