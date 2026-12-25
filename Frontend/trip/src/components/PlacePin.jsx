@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { observePhoto, photoFor } from '../lib/displayedPhotos';
+import { observePhoto, photoFor, requestPreview } from '../lib/displayedPhotos';
 import { NEED_NAMES, NEED_SHAPES } from '../lib/needs';
 import { hasPosition } from '../lib/placeDetails';
 import { registerPin } from '../lib/pinLayout';
@@ -68,7 +68,7 @@ function captionOf({ kind, place, day, order }) {
  * 지도 핀. kind는 stop(날짜에 담은 곳), unassigned(미지정), search(검색 결과), nearby(주변 장소), lodging(숙소).
  * optional이 true면 선택 장소, false면 필수 장소 표시를 더하고, 없으면 표시하지 않는다.
  */
-function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, action, showPhotos = true }) {
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -81,6 +81,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   const slot = useRef(null);
   const subscribe = useCallback(fn => observePhoto(place, fn), [place]);
   const photo = useSyncExternalStore(subscribe, () => photoFor(place), () => undefined);
+  // 일정 핀 사진은 마우스를 올리거나 키보드로 초점을 맞춘 경우에만 표시한다.
+  const autoPhoto = kind !== 'stop' && showPhotos && photo && !photo.previewOnly;
   const { lat, lng } = place;
 
   useEffect(() => {
@@ -123,8 +125,12 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   }, [host, map, maps, lat, lng]);
 
   useEffect(() => {
-    slot.current?.ready(Boolean(photo && showPhotos));
-  }, [photo, showPhotos, map, maps, lat, lng]);
+    if (open && showPhotos && !photo) requestPreview(place);
+  }, [open, showPhotos, place, photo]);
+
+  useEffect(() => {
+    slot.current?.ready(Boolean(autoPhoto));
+  }, [autoPhoto, map, maps, lat, lng]);
 
   useEffect(() => {
     host.style.setProperty('--pin-color', color);
@@ -150,18 +156,19 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
       onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
-      <button type="button" className="rp-stop" data-kind={kind} aria-label={[caption, name, action].filter(Boolean).join(', ')}
+      <button type="button" className="rp-stop" data-kind={kind} aria-pressed={selected}
+        aria-label={[caption, name, action].filter(Boolean).join(', ')}
         onClick={event => {
           event.stopPropagation();
-          if (onClick) { setOpen(false); onClick(); }
-          else setOpen(true);
+          setOpen(previewOnClick);
+          onClick?.();
         }}>
         <PinFace kind={kind} place={place} day={day} order={order} />
         {need && <svg className="rp-need" data-need={need} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d={NEED_SHAPES[need]} />
         </svg>}
       </button>
-      {showPhotos && thumb && photo && <div className="rp-thumb-pin">
+      {thumb && autoPhoto && <div className="rp-thumb-pin">
         <PreviewPhoto photo={photo} width={224} />
         <GoogleCredit credits={photo.credits} source={photo.source} />
       </div>}

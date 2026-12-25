@@ -20,7 +20,6 @@ const DEMO = isDemoMode(import.meta.env);
 
 const App = () => {
   const [searchResults, setSearchResults] = useState([]);
-  const [nearbyGoogleRestaurants, setNearbyGoogleRestaurants] = useState([]);
   const [recommendedRestaurants, setRecommendedRestaurants] = useState([]);
   const hasFetched = useRef(false);
 
@@ -412,8 +411,6 @@ const handleNearby = async () => {
       searchResults={searchResults}
       setSearchResults={setSearchResults}
 
-      nearbyGoogleRestaurants={nearbyGoogleRestaurants}
-      setNearbyGoogleRestaurants={setNearbyGoogleRestaurants}
       recommendedRestaurants={recommendedRestaurants}
 
       itineraryByDay={itineraryByDay}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadScreen } from './screenHarness.js';
 import { thumbSlots } from '../../src/lib/pinLayout.js';
-import { displayPhoto, observePhoto, photoFor } from '../../src/lib/displayedPhotos.js';
+import { displayPhoto, observePhoto, photoFor, requestPreview } from '../../src/lib/displayedPhotos.js';
 
 const center = { lat: 35, lng: 135 };
 const end = { lat: 35.01, lng: 135.01 };
@@ -23,7 +23,7 @@ async function openMap() {
     env: { window: { google: { maps: { LatLngBounds: Bounds } } } },
     fakes: { react: { useEffect: fn => fn(), useRef: () => kept }, 'react-google-maps': { useMap: () => map } },
   });
-  return { calls, show: (itinerary, at = center) => Component({ center: at, itinerary }) };
+  return { calls, show: (itinerary, at = center, pinSelection) => Component({ center: at, itinerary, pinSelection }) };
 }
 
 async function draw(itinerary) {
@@ -78,4 +78,34 @@ test('늦게 열린 목록 사진을 핀에 알리고 목록에서 지우면 참
   stop();
   assert.deepEqual(updates, [image, undefined]);
   assert.equal(photoFor(place), undefined);
+});
+
+test('화면 밖 추천 사진은 미리보기를 열 때 같은 목록 이미지를 읽고 닫힌 목록은 참조하지 않는다', () => {
+  const place = {};
+  const image = Object.assign(new EventTarget(), { loading: 'lazy' });
+  const detach = displayPhoto(place, { image, previewOnly: true });
+  assert.equal(image.loading, 'lazy');
+  requestPreview(place);
+  assert.equal(image.loading, 'eager');
+  image.naturalWidth = 400;
+  image.dispatchEvent(new Event('load'));
+  assert.equal(photoFor(place).image, image);
+  assert.equal(photoFor(place).previewOnly, true);
+  detach();
+  assert.equal(photoFor(place), undefined);
+  const next = Object.assign(new EventTarget(), { loading: 'lazy' });
+  displayPhoto(place, { image: next, previewOnly: true })();
+  requestPreview(place);
+  assert.equal(next.loading, 'lazy');
+});
+
+test('번호 핀으로 일정 탭을 열면 전체 경로 맞춤을 생략하고 이후 경로 변경 시 다시 맞춘다', async () => {
+  const { calls, show } = await openMap();
+  const selection = { id: 'stop-1' };
+  show(null);
+  calls.length = 0;
+  show({ day1: [center, end] }, center, selection);
+  assert.deepEqual(calls, []);
+  show({ day1: [end, center] }, center, selection);
+  assert.equal(calls[0][0], 'fit');
 });

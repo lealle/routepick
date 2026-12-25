@@ -5,6 +5,7 @@ import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-
 import { Link } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
+import { scrollToStop } from '../lib/scrollToStop';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
 import { dayInfoPlaces, savedValues } from '../lib/dayInfo';
@@ -172,8 +173,6 @@ const MapPage = ({
   setActiveTab,
   searchResults,
   setSearchResults,
-  nearbyGoogleRestaurants,
-  setNearbyGoogleRestaurants,
   recommendedRestaurants,
   itineraryByDay,
   setItineraryByDay,
@@ -229,74 +228,51 @@ const MapPage = ({
   /* ===============================
     🍜 근처 음식점 상태
   =============================== */
+  const [openPlace, setOpenPlace] = useState(null);
+  const [around, setAround] = useState(null); // '근처 다른 곳'의 결과
+  const [mapFocus, setMapFocus] = useState(null);
   const [selectedPlace, setSelectedPlace] = useState(null);
-  const [showFoodPanel, setShowFoodPanel] = useState(false);
   const [foodRadius, setFoodRadius] = useState(700);
-
-  // 🔥 어떤 Day의 어떤 index 아래에 넣을지 저장
-  const [foodInsertTarget, setFoodInsertTarget] = useState(null);
-
-  // ✅ "나의 일정 옆" 추천 패널 표시 여부
+  const [foodResults, setFoodResults] = useState(null);
+  const [foodSelection, setFoodSelection] = useState(null);
   const [showNearbyResult, setShowNearbyResult] = useState(false);
 
-  /* ===============================
-    ✅ 음식점 사진 URL 만들기
-  =============================== */
-  const getPhotoUrlFromPlace = (place, maxWidth = 500) => {
-    if (!place?.photos || place.photos.length === 0) return null;
-    const photo = place.photos[0];
+  // 검색 도중 일정을 정렬하거나 날짜를 옮겨도 클릭한 항목의 현재 자리를 기준으로 한다.
+  const foodDay = selectedPlace && Object.keys(itineraryByDay).find(day =>
+    itineraryByDay[day].some(item => item.id === selectedPlace.id));
+  const showFoodPanel = Boolean(foodDay);
+  const restaurants = showFoodPanel ? (foodResults ?? []).filter(item => !hasPlace(itineraryByDay, item)) : [];
 
-    // 1) getUrl 함수가 있으면 그대로 사용
-    if (typeof photo.getUrl === "function") {
-      try {
-        return photo.getUrl({ maxWidth, maxHeight: maxWidth });
-      } catch {
-        return null;
-      }
-    }
-    return null;
+  // 접힌 목록이나 검색 탭에서도 일정이 렌더링된 뒤 스크롤한다. 같은 핀을 다시 눌러도 동작한다.
+  const itineraryList = useRef(null);
+  const [pinSelection, setPinSelection] = useState(null);
+  useEffect(() => {
+    if (pinSelection) scrollToStop(itineraryList.current, pinSelection.id);
+  }, [pinSelection]);
+  const selectStopPin = place => {
+    setActiveTab('itinerary');
+    setIsSidebarOpen(true);
+    if (window.matchMedia?.('(max-width: 1180px)').matches) closeFoodPanel();
+    setOpenPlace(place);
+    setPinSelection({ id: place.id });
   };
-
-  /* ===============================
-    🍜 장소 클릭 → 음식점 패널 오픈
-    근러 음식점을 열면, 주변 추천 맛집은 닫는다.
-  =============================== */
-  const handleSelectPlaceForFood = (place, dayKey = null, index = null) => {
-    if (demo) return; // 주변 음식점은 지도가 있어야 찾는다
-    setSelectedPlace(place);
-    setFoodInsertTarget(
-      dayKey !== null && index !== null ? { dayKey, index } : null
-    );
-    setShowFoodPanel(true);
-    setShowNearbyResult(false); // 상호 배타적 동작
-  };
-
-  const handleSelectDayForFood = (dayKey) => {
+  const handleSelectPlaceForFood = place => {
     if (demo) return;
-    const dayPlaces = itineraryByDay[dayKey];
-    if (!dayPlaces || dayPlaces.length === 0) return;
-
-    const basePlace = dayPlaces[0];
-    setSelectedPlace(basePlace);
-    setFoodInsertTarget(null);
-    setShowFoodPanel(true);
-    setShowNearbyResult(false); // 상호 배타적 동작
-  };
-
-  // place가 itineraryByDay의 어디에 있는지 찾기
-  const findPlacePosition = (place) => {
-    if (!place?.id || !itineraryByDay) return null;
-    for (const [dayKey, places] of Object.entries(itineraryByDay)) {
-      const idx = (places || []).findIndex((p) => p.id === place.id);
-      if (idx !== -1) return { dayKey, index: idx };
+    if (!hasPosition(place)) {
+      notify('위치 정보가 없어 지도에 표시할 수 없습니다.', 'warning');
+      return;
     }
-    return null;
+    setOpenPlace(null);
+    setAround(null);
+    setFoodSelection(null);
+    if (place !== selectedPlace) setFoodResults(null);
+    setSelectedPlace(place);
+    setMapFocus({ place });
+    setShowNearbyResult(false);
   };
-
-  // 전체 순서 목록에서 눌러도 그 장소의 날짜와 자리를 기억한다
-  const handleSelectInMergedList = (place) => {
-    const pos = findPlacePosition(place);
-    handleSelectPlaceForFood(place, pos?.dayKey, pos?.index);
+  const handleSelectDayForFood = day => {
+    const first = itineraryByDay[day]?.[0];
+    if (first) handleSelectPlaceForFood(first);
   };
 
   /* ============================================================
@@ -434,11 +410,48 @@ const MapPage = ({
   const period = calendar[0] && (dayCount === 1
     ? calendar[0].stamp
     : `${calendar[0].stamp} - ${calendar.at(-1).stamp}`);
-  // 정보 창에 띄운 장소. 담겨 있으면 일정의 장소와 자리를, 아니면 담을 날짜를 기준으로 보여 준다.
-  const [openPlace, setOpenPlace] = useState(null);
+  // 핀과 사진은 같은 장소를 강조한다. 핀을 누른 경우에만 목록을 열고 해당 카드로 스크롤한다.
+  const selectFood = (restaurant, fromPin) => {
+    setOpenPlace(null);
+    setAround(null);
+    if (fromPin) setIsSidebarOpen(true);
+    setFoodSelection({ id: restaurant.id, fromPin });
+  };
+  const selectMapPlace = place => {
+    // 추천을 선택한 동안에는 빈 곳을 한 번 눌러 강조만 해제한다.
+    if (place.isCustom && showFoodPanel && foodSelection) {
+      setFoodSelection(null);
+      return;
+    }
+    setOpenPlace(place);
+  };
+  const closeFoodPanel = () => {
+    setFoodSelection(null);
+    setSelectedPlace(null);
+  };
+  const searchFromMap = place => {
+    closeFoodPanel();
+    handleManualSearch(place);
+  };
+  const addRestaurant = restaurant => {
+    if (!canEdit() || isBusy || !foodDay || !hasPosition(restaurant)) return false;
+    if (hasPlace(itineraryByDay, restaurant)) {
+      notify("이미 일정에 추가된 음식점입니다.", 'warning');
+      return false;
+    }
+    const added = {
+      ...restaurant, type: 'restaurant',
+      formatted_address: restaurant.formatted_address || restaurant.vicinity,
+    };
+    const places = [...itineraryByDay[foodDay]];
+    const index = places.findIndex(item => item.id === selectedPlace.id);
+    places.splice(index + 1, 0, added);
+    setItineraryByDay({ ...itineraryByDay, [foodDay]: places });
+    handleSelectPlaceForFood(added);
+    return true;
+  };
   const opened = openPlace && findPlace(itineraryByDay, openPlace);
   // '근처 다른 곳'의 결과. 그 장소나 결과의 장소를 열어 둔 동안만 보인다. 결과의 장소는 바꿔 넣을 날을 기준으로 본다.
-  const [around, setAround] = useState(null); // 모양은 components/NearbyAlternatives.jsx에 있다
   const [lastSwap, setLastSwap] = useState(null); // 바로 전에 바꿔 넣은 것. 모양은 lib/alternatives.js의 undoSwap에 있다
   const swapTarget = around && openPlace && findPlace(itineraryByDay, around.place);
   const swapDate = swapTarget && calendar[Number(swapTarget.dayKey.slice(3)) - 1];
@@ -468,7 +481,7 @@ const MapPage = ({
   const lodged = openPlace && findLodging(dayInfo, openPlace, dayCount);
   const [lodgingNight, setLodgingNight] = useState(null);
   const pickNight = activeTab === 'search' && lodgingNight < dayCount ? lodgingNight : null;
-  const pickLodging = (night) => { setLodgingNight(night); focusSearch.current = true; setActiveTab('search'); };
+  const pickLodging = (night) => { closeFoodPanel(); setLodgingNight(night); focusSearch.current = true; setActiveTab('search'); };
   const setLodging = (night, place) => {
     if (!canEdit()) return;
     if (demo && place && !isDemoPlace(place)) {
@@ -499,7 +512,8 @@ const MapPage = ({
   };
   const showNeeds = hasOptional(itineraryByDay, dayInfo);
   const changeDayTime = (day, values) => { if (canEdit()) setDayInfo(prev => setDayTime(prev, day, values)); };
-  const visitDate = calendar[Number((opened ?? (choice && swapTarget))?.dayKey.slice(3) ?? addDay.slice(3)) - 1] ?? calendarDay(localDate(today));
+  const visitDay = opened?.dayKey ?? (choice ? swapTarget.dayKey : addDay);
+  const visitDate = calendar[Number(visitDay.slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
   const mergedBeforeOptimize = unassigned.concat(DAY_KEYS.flatMap(key => itineraryByDay[key] || []));
@@ -655,9 +669,8 @@ const MapPage = ({
     setShowMerged(false);
     setShowSaveMenu(false);
     setItineraryByDay(before.itinerary);
-    setShowFoodPanel(false);
+    closeFoodPanel();
     setShowNearbyResult(false);
-    setFoodInsertTarget(null);
     setLockedIds(before.lockedIds);
     setIsOptimized(before.isOptimized);
     setReview(before.source ? { source: before.source, itinerary: before.itinerary } : null);
@@ -669,8 +682,7 @@ const MapPage = ({
     setItineraryByDay(next.itinerary);
     setLockedIds(next.locks);
     if (reviewing && ['saved', 'built'].includes(review.source)) setReview({ source: review.source, itinerary: next.itinerary }); // 저장됐거나 만든 다른 안이다
-    setShowFoodPanel(false);
-    setFoodInsertTarget(null);
+    closeFoodPanel();
     const repeated = alsoOnOtherDays(next.itinerary, day);
     if (repeated.length) notify(`다른 날에도 있는 장소예요: ${repeated.join(', ')}. 한 번만 가려면 한쪽에서 빼주세요.`, 'info');
   };
@@ -686,8 +698,7 @@ const MapPage = ({
     setReview({ source: 'built', itinerary: state.itinerary });
     setIsOptimized(false); // 경로는 '경로 보기'를 누를 때만 조회한다
     setLastSwap(null);
-    setShowFoodPanel(false);
-    setFoodInsertTarget(null);
+    closeFoodPanel();
     notify(plans > 1 ? `${day.slice(3)}일차 플랜 ${plans}개를 짰어요. 플랜을 눌러 비교해보세요.` : `${day.slice(3)}일차는 가능한 플랜이 하나라 순서만 다시 정했어요.`, 'success');
   };
   const addMissed = (day, place) => {
@@ -698,10 +709,10 @@ const MapPage = ({
     if (reviewing) setReview({ source: review.source === 'built' ? 'built' : 'manual', itinerary: next.itinerary });
     setIsOptimized(false);
     setLastSwap(null);
-    setFoodInsertTarget(null);
   };
   // 선택 장소는 안에서 빼도 '더 들를 수 있는 곳'에 남는다.
   const removePlace = (id) => {
+    if (id === selectedPlace?.id) closeFoodPanel();
     const day = DAY_KEYS.find((key) => itineraryByDay[key]?.some((place) => place.id === id));
     if (day) {
       const after = { ...plansState, itinerary: { ...itineraryByDay, [day]: itineraryByDay[day].filter((place) => place.id !== id) } };
@@ -795,7 +806,7 @@ const MapPage = ({
 
   return (
     <Provider {...providerProps}>
-      <div className="mappage-container">
+      <div className="mappage-container" data-stop-info={Boolean(opened && openPlace.id === pinSelection?.id) || undefined}>
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
@@ -803,7 +814,7 @@ const MapPage = ({
         }}>
           {demo
             ? <DemoSearchBox initialKeyword={initialSearchKeyword} onResults={setSearchResults} />
-            : <SearchBox onPlaceSelect={handleManualSearch} />}
+            : <SearchBox onPlaceSelect={searchFromMap} />}
         </div>
 
         {/* 사이드바 + 패널 컨테이너 */}
@@ -813,7 +824,7 @@ const MapPage = ({
             <div className="sidebar-tabs" ref={sidebarTabs}>
               <Link to="/" className="rp-brand" title="홈으로 가기"
                 onClick={(event) => { if (unsaved && !confirmLeave(window)) event.preventDefault(); }}>RoutePick</Link>
-              <TabButton isActive={activeTab === "search"} onClick={() => setActiveTab("search")}>
+              <TabButton isActive={activeTab === "search"} onClick={() => { closeFoodPanel(); setActiveTab("search"); }}>
                 장소 찾기
               </TabButton>
               <TabButton isActive={activeTab === "itinerary"} onClick={() => setActiveTab("itinerary")}>
@@ -949,7 +960,7 @@ const MapPage = ({
                 {!notice && <p className={pending || !totalItineraryCount || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
                   {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
                   {editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
-                <div className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
+                <div ref={itineraryList} className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
                     <div className="rp-empty" role={notice.role}>
                       <strong>{notice.title}</strong>
@@ -961,7 +972,7 @@ const MapPage = ({
                       list={mergedBeforeOptimize}
                       colors={DAY_KEYS.flatMap((key, i) => (itineraryByDay[key] ?? []).map(() => DAY_COLORS[i % DAY_COLORS.length]))}
                       removeFromItinerary={removePlace}
-                      onSelectPlace={handleSelectInMergedList}
+                      onSelectPlace={handleSelectPlaceForFood}
                     />
                   ) : (
                     <ItineraryListOptimized
@@ -1020,7 +1031,7 @@ const MapPage = ({
                           <button type="button" className="save-dropdown-item" onClick={() => {
                               handleNearby();
                               setShowNearbyResult(true);
-                              setShowFoodPanel(false);
+                              closeFoodPanel();
                               setShowSaveMenu(false);
                             }}>
                             주변 맛집 찾기
@@ -1085,46 +1096,23 @@ const MapPage = ({
           )}
 
           {showFoodPanel && (
-              <FoodSidebar
-                basePlace={selectedPlace}
-                restaurants={nearbyGoogleRestaurants}
-                radius={foodRadius}
-                onRadiusChange={setFoodRadius}
-                onClose={() => setShowFoodPanel(false)}
-                onAddRestaurant={(restaurant) => {
-                  if (!foodInsertTarget) {
-                    notify("추가할 위치를 정하려면 일정에서 관광지를 먼저 클릭해주세요!", 'warning');
-                    return;
-                  }
-                  const { dayKey, index } = foodInsertTarget;
-                  const photoUrl = getPhotoUrlFromPlace(restaurant);
-                  const newItem = {
-                    id: restaurant.id || Date.now().toString(),
-                    placeId: restaurant.placeId,
-                    name: restaurant.name,
-                    rating: restaurant.rating,
-                    reviews: restaurant.reviews,
-                    lat: restaurant.lat,
-                    lng: restaurant.lng,
-                    vicinity: restaurant.vicinity,
-                    formatted_address: restaurant.vicinity,
-                    photoUrl: photoUrl,
-                    photos: restaurant.photos ?? [], // 사진 출처도 함께 옮긴다
-                    type: "restaurant",
-                  };
-                  if (hasPlace(itineraryByDay, newItem)) {
-                    notify("이미 일정에 추가된 음식점입니다.", 'warning');
-                    return;
-                  }
-                  const updatedDay = [...(itineraryByDay[dayKey] || [])];
-                  updatedDay.splice(index + 1, 0, newItem);
-                  setItineraryByDay({
-                    ...itineraryByDay,
-                    [dayKey]: updatedDay,
-                  });
-                }}
-              />
-            )}
+            <FoodSidebar
+              basePlace={selectedPlace}
+              restaurants={restaurants}
+              loading={foodResults === null}
+              radius={foodRadius}
+              selection={foodSelection}
+              busy={isBusy}
+              onHighlight={restaurant => selectFood(restaurant, false)}
+              onRadiusChange={radius => {
+                setFoodSelection(null);
+                setFoodResults(null);
+                setFoodRadius(radius);
+              }}
+              onClose={closeFoodPanel}
+              onAddRestaurant={addRestaurant}
+            />
+          )}
         </div>
 
         <button type="button" className="sidebar-toggle-btn rp-fold" onClick={toggleSidebar} title={isSidebarOpen ? "지도 넓게 보기" : "사이드바 열기"}
@@ -1136,20 +1124,23 @@ const MapPage = ({
           {demo ? <DemoMap /> : <Map
             defaultCenter={{ lat: 37.5551, lng: 126.9707 }}
             defaultZoom={13}
+            renderingType="VECTOR"
+            isFractionalZoomEnabled
+            scaleControl
             gestureHandling="greedy"
             disableDefaultUI={false}
             onClick={handleMapClick}
             mapTypeControl={false}
             streetViewControl={false}
           >
-            <MapClickHandler onPlaceSelect={setOpenPlace} />
+            <MapClickHandler onPlaceSelect={selectMapPlace} />
             {initialSearchKeyword && (
-              <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={handleManualSearch} />
+              <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={searchFromMap} />
             )}
             {showFoodPanel && selectedPlace && !showNearbyResult && (
-              <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setNearbyGoogleRestaurants} />
+              <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setFoodResults} />
             )}
-            <MapRecenter center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
+            <MapRecenter pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (
@@ -1169,7 +1160,7 @@ const MapPage = ({
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
                       <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
-                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => setOpenPlace(place)} />
+                        color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => selectStopPin(place)} />
                     ))}
                     {activeTab === "itinerary" && isOptimized && dayPlaces.map((place, idx) => {
                       if (idx === dayPlaces.length - 1) return null;
@@ -1186,9 +1177,10 @@ const MapPage = ({
               showRoutes={activeTab === 'itinerary' && isOptimized} onSelect={setOpenPlace} />
             {openPlace?.isCustom && !opened && !lodged && <Marker position={{ lat: openPlace.lat, lng: openPlace.lng }} />}
 
-            {showFoodPanel && nearbyGoogleRestaurants.map((r) => (
-                !hasPlace(itineraryByDay, r) && !(isAroundOpen && choices.some(({ place }) => place.id === r.id))
-                  && <PlacePin key={r.id || r.place_id} place={r} kind="nearby" onClick={() => setOpenPlace(r)} action="정보 보기" />
+            {restaurants.map(r => (
+              !(isAroundOpen && choices.some(({ place }) => place.id === r.id)) &&
+                <PlacePin key={r.id} place={r} kind="nearby" selected={r.id === foodSelection?.id}
+                  onClick={() => selectFood(r, true)} action="목록에서 강조" />
             ))}
             {isAroundOpen && choices.map(({ place }) => (
                 <PlacePin key={place.id} place={place} kind="nearby" onClick={() => setOpenPlace(place)} action="정보 보기" />
@@ -1203,7 +1195,7 @@ const MapPage = ({
                 <button type="button" onClick={() => setOpenPlace(swapTarget.place)}>다른 후보 보기</button>
               </> : <>
                 {opened && <button type="button" onClick={() => {
-                  handleSelectPlaceForFood(opened.place, opened.dayKey, opened.index);
+                  handleSelectPlaceForFood(opened.place);
                   setIsSidebarOpen(true); // 음식점 목록은 사이드바 안에 있다
                 }}>주변 맛집</button>}
                 {undone && <button type="button" title={`${labelOf(lastSwap.from)} 다시 넣기`} onClick={undoLastSwap}>되돌리기</button>}

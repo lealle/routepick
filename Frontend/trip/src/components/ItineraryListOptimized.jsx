@@ -74,6 +74,7 @@ const ItineraryListOptimized = ({
             >
               {(placeProvided, placeSnapshot) => (
                 <div
+                  data-stop-id={encodeURIComponent(place.id)}
                   className={`place-item ${
                     placeSnapshot.isDragging ? "dragging" : ""
                   }`}

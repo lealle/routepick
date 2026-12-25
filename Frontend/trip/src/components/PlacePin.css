@@ -106,7 +106,9 @@
   .rp-stop[data-kind="unassigned"]::before { inset: -9px; }
 }
 .rp-stop i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.rp-pin-group:has(.rp-peek) .rp-stop, .rp-stop:focus-visible {
+.rp-pin-group:has(.rp-peek) .rp-stop,
+.rp-stop[aria-pressed="true"],
+.rp-stop:focus-visible {
   outline: 3px solid var(--pin-color);
   outline-offset: 1px;
 }
@@ -167,3 +169,22 @@
 .rp-pin-group:has(.rp-peek) .rp-thumb-pin { opacity: 0; }
 .rp-pin-group:has(.rp-peek) .rp-thumb-pin .google-credit { visibility: hidden; }
 
+
+/* 선택해도 핀 끝이 가리키는 좌표는 그대로 둔다. */
+.rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed] {
+  transform-origin: 50% calc(100% + 6px);
+  transition: transform .16s ease-out, background-color .16s, color .16s;
+}
+.rp-pin-anchor:has(.rp-stop[aria-pressed="true"]) { z-index: 5; }
+.rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed="true"] {
+  --pin-color: #1565c0;
+  transform: scale(1.2);
+  color: white;
+  background: var(--pin-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
+}
+.rp-stop[data-kind="nearby"][aria-pressed="true"]::after { background: var(--pin-color); }
+@media (prefers-reduced-motion: reduce) {
+  .rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed] { transition: none; }
+}

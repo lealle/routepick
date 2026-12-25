@@ -1,5 +1,5 @@
 // MapDetailPage.jsx
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
 import LodgingLayer from '../components/LodgingLayer';
@@ -15,6 +15,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useParams } from 'react-router-dom'; // ★ 필수 import
 // 12.17 수정
 import Button from 'react-bootstrap/Button';
+import { scrollToStop } from '../lib/scrollToStop';
 import { switchPlan } from '../lib/dayPlans';
 import { calendarDay, sortedDayKeys } from '../lib/itinerary';
 import { lodgingsOf } from '../lib/lodging';
@@ -36,6 +37,7 @@ const MapDetailPage = ({
   const navigate = useNavigate();
   // 여기서 바꿔 본 안은 저장하지 않는다.
   const [picked, setPicked] = useState({});
+  const itineraryList = useRef(null);
   const { itinerary: itineraryByDay, dayInfo } = useMemo(() => Object.entries(picked)
     .reduce((state, [day, plan]) => switchPlan(state, day, plan), { itinerary: savedItinerary, dayInfo: savedDayInfo, locks: new globalThis.Map() }),
   [picked, savedItinerary, savedDayInfo]);
@@ -102,7 +104,7 @@ const MapDetailPage = ({
   </div>
 </div>
 
-          <div className="itinerary-tab">
+          <div className="itinerary-tab" ref={itineraryList}>
             <ItineraryListOptimized
               itineraryByDay={itineraryByDay}
               dayInfo={dayInfo}
@@ -156,6 +158,7 @@ const MapDetailPage = ({
                       <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
                         place={place} kind="stop" day={dayIndex + 1} order={idx + 1}
+                        onClick={() => scrollToStop(itineraryList.current, place.id)} previewOnClick action="일정 목록에서 보기"
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} optional={showNeeds ? place.optional === true : undefined}
                       />
                     ))}
