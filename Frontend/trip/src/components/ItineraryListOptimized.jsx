@@ -7,8 +7,10 @@ import LegTime from "./LegTime";
 import StayTime from "./StayTime";
 import DayTotal from "./DayTotal";
 import NeedMark from "./NeedMark";
+import MapLink from "./MapLink";
 import { dayTime } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
+import { directionsLink, placeLink } from "../lib/mapLinks";
 import { hasOptional } from "../lib/needs";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
@@ -34,6 +36,7 @@ const ItineraryListOptimized = ({
   onChangeTime, // (dayKey, index, { travel | returnTravel | stayMin }). 없으면 시간을 읽기만 한다
   onChangeDayTime, // (dayKey, { startTime | endTime })
   onChangeNeed, // (dayKey, index, optional). 없으면 필수·선택을 읽기만 한다
+  mapLinks = false, // Google 지도와 길찾기를 여는 링크를 둔다. 저장한 일정에서만 켠다
   inEditor = false,
 }) => {
   useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 다시 그린다
@@ -91,6 +94,7 @@ const ItineraryListOptimized = ({
                 >
                   {time?.stops[index].leg && (
                     <LegTime key={time.stops[index].leg.from.id} leg={time.stops[index].leg} busy={busy}
+                      link={mapLinks && directionsLink(time.stops[index].leg)}
                       onChange={onChangeTime && (travel => onChangeTime(dayKey, index, { travel }))} />
                   )}
                   <SearchResultItem
@@ -124,6 +128,7 @@ const ItineraryListOptimized = ({
                       <StayTime stop={time.stops[index]} showRest={restFrom === place.id} busy={busy}
                         onChange={onChangeTime && (stayMin => onChangeTime(dayKey, index, { stayMin }))} />
                     )}
+                    {mapLinks && <MapLink href={placeLink(place)} label={`${place.name?.trim() || '장소'} Google 지도에서 보기`}>지도</MapLink>}
                     {showNeeds && <NeedMark place={place} busy={busy} onChange={onChangeNeed && (optional => onChangeNeed(dayKey, index, optional))} />}
                   </div>
                 </div>
@@ -217,13 +222,13 @@ const ItineraryListOptimized = ({
                       </div>
                       {renderPlans?.(dayKey)}
 
-                      <LodgingStop place={start} label="출발 숙소" />
+                      <LodgingStop place={start} label="출발 숙소" link={mapLinks && start && placeLink(start)} />
                       {renderPlaces(dayKey, dayPlaces, time)}
                       {time.back && (
-                        <LegTime key={`${time.back.from.id}-${end.id}`} leg={time.back} busy={busy}
+                        <LegTime key={`${time.back.from.id}-${end.id}`} leg={time.back} busy={busy} link={mapLinks && directionsLink(time.back)}
                           onChange={onChangeTime && (returnTravel => onChangeTime(dayKey, dayPlaces.length - 1, { returnTravel }))} />
                       )}
-                      <LodgingStop place={end} label="돌아갈 숙소" busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
+                      <LodgingStop place={end} label="돌아갈 숙소" link={mapLinks && end && placeLink(end)} busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
                         onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
                       <DayTotal time={time} day={night} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />

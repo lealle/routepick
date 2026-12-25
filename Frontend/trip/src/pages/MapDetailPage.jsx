@@ -111,6 +111,7 @@ const MapDetailPage = ({
               removeFromItinerary={() => {}} // 삭제 불가
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
+              mapLinks={!demo} // 예제 장소는 Google 지도에 없다
               renderPlans={(day) => <>
                 <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />
                 <PlanTimes day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />

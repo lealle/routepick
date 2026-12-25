@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { isDemoPlace } from '../lib/demoPlaces';
 import { googlePlaceIdOf } from '../lib/itinerary';
+import { placeLink } from '../lib/mapLinks';
 import { loadPlaceInfo, receivedPlace } from '../lib/mapsPlaces';
 import { hoursOn } from '../lib/openingHours';
 import { hasPosition } from '../lib/placeDetails';
@@ -16,13 +17,6 @@ const itineraryPlaceOf = (info) => ({
   reviews: info.user_ratings_total || 0, photos: info.photos,
   types: info.types, isPOI: true,
 });
-
-const mapsLink = (name, { lat, lng }, googleId) => {
-  const url = new URL('https://www.google.com/maps/search/?api=1');
-  url.searchParams.set('query', (googleId && name) || `${lat},${lng}`);
-  if (googleId) url.searchParams.set('query_place_id', googleId);
-  return url.href;
-};
 
 // 핀은 장소 객체로 목록 사진을 찾는다. 창을 닫을 때 그 사진이 지워지지 않게 새 객체로 넘긴다.
 const InfoPhoto = ({ source }) => {
@@ -123,7 +117,7 @@ const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, action
           <p role="alert">장소 정보를 가져올 수 없습니다. <button type="button" className="rp-info-retry" onClick={() => setFailedId(null)}>다시 시도</button></p>
         )}
         {(googleId || known) && (
-          <a className="rp-info-link" href={mapsLink(name, known ?? place, googleId)} target="_blank" rel="noopener noreferrer">Google 지도에서 보기</a>
+          <a className="rp-info-link" href={placeLink({ ...(known ?? place), name, place_id: googleId })} target="_blank" rel="noopener noreferrer">Google 지도에서 보기</a>
         )}
       </div>
       <div className="rp-info-actions">

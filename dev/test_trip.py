@@ -83,6 +83,51 @@ class TripLauncher(unittest.TestCase):
         _, call, _ = self.launch("stop")
         self.assertEqual(call.call_args.args[0][-1], "stop")
 
+    def backup(self, content=b"H:2,block:9", running="abc", codes=None):
+        """Run backup with a fake Docker. The fake cp writes content."""
+        done = []
+
+        def call(command, **_):
+            # Compose refuses to start without the real keys, so start must name the container.
+            direct = command[:2] == ["docker", "start"]
+            action = "start" if direct else command[command.index("compose.trip.yaml") + 1]
+            done.append(action)
+            if action == "start":
+                self.assertEqual(command, ["docker", "start", running])
+            if action == "cp" and content is not None:
+                self.assertEqual(command[-2], "api:/data/routepick.mv.db")
+                (self.root / command[-1]).write_bytes(content)
+            return (codes or {}).get(action, 0)
+
+        out = StringIO()
+        with patch.object(trip, "BACKUPS", self.root / "backup"), \
+                patch("sys.argv", ["trip.py", "backup"]), \
+                patch("subprocess.call", side_effect=call), \
+                patch("subprocess.check_output", return_value=running), \
+                redirect_stdout(out), redirect_stderr(out):
+            code = trip.main()
+        return code, done, sorted((self.root / "backup").glob("*"))
+
+    def test_backup_stops_copies_and_starts_again(self):
+        code, done, files = self.backup()
+        self.assertEqual((code, done), (0, ["stop", "cp", "start"]))
+        self.assertEqual(len(files), 1)
+        self.assertRegex(files[0].name, r"^trip-\d{8}-\d{6}\.mv\.db$")
+
+    def test_backup_leaves_a_stopped_server_stopped(self):
+        self.assertEqual(self.backup(running="")[:2], (0, ["cp"]))
+
+    def test_failed_backup_starts_the_server_and_leaves_no_file(self):
+        for options in (dict(codes={"cp": 1}), dict(content=b""), dict(content=b"not a database"), dict(content=None)):
+            code, done, files = self.backup(**options)
+            self.assertEqual(code, 2, options)
+            self.assertEqual(done, ["stop", "cp", "start"])
+            self.assertEqual(files, [])
+
+    def test_backup_reports_a_server_that_did_not_start(self):
+        code, _, files = self.backup(codes={"start": 1})
+        self.assertEqual((code, len(files)), (2, 1))
+
     def test_tunnel_refuses_without_mails(self):
         for text in (None, "", "# nobody yet\n"):
             if text is not None:

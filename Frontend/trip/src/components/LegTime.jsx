@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { durationText, MAX_MINUTES, MODE_NAMES } from '../lib/dayTime';
 import { isDemoMode } from '../lib/demoPlaces';
 import { googlePlaceIdOf } from '../lib/itinerary';
+import MapLink from './MapLink';
 import './DayTime.css';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -19,8 +20,9 @@ const mapUrl = ({ from, to }, mode) => {
 /**
  * 두 곳 사이의 이동 시간 한 줄. 누르면 수단과 분을 직접 적는다. onChange가 없으면 읽기 전용이다.
  * leg는 lib/dayTime.js의 구간이고, onChange는 저장할 이동 값 { mode, min, source }를 받는다.
+ * link는 읽기 전용일 때 옆에 두는 길찾기 주소다.
  */
-const LegTime = ({ leg, onChange, busy }) => {
+const LegTime = ({ leg, onChange, busy, link }) => {
   const [draft, setDraft] = useState(null); // 고치는 동안의 { mode, min }. min은 입력한 글자다
   const [showMap, setShowMap] = useState(false);
   const toggle = useRef(null);
@@ -34,7 +36,12 @@ const LegTime = ({ leg, onChange, busy }) => {
       <small data-missing={!known || undefined}>{known ? (leg.source === 'manual' ? '직접 입력' : '자동') : '시간 미입력'}</small>
     </>
   );
-  if (!onChange) return <div className="rp-time"><p className="rp-leg-time">{text}</p></div>;
+  if (!onChange) return (
+    <div className="rp-time rp-time-row">
+      <p className="rp-leg-time">{text}</p>
+      <MapLink href={link} label={`${leg.from.name || '출발'}에서 ${leg.to.name || '도착'}까지 길찾기`}>길찾기</MapLink>
+    </div>
+  );
 
   // 자동으로 받은 시간은 칸에 채우지 않는다. 그대로 저장하면 Google에서 받은 값이 직접 적은 값으로 남는다.
   const typed = leg.source === 'manual' ? String(leg.min) : '';
