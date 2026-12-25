@@ -1,14 +1,14 @@
 /* 하루 합계 아래에 두는 빠진 선택 장소. 상자를 두르지 않는다. */
-.rp-missed-stops { padding: 6px 0 4px; color: #566579; font-size: 13px; line-height: 1.5; }
-.rp-missed-stops h4 { margin: 0; color: #142138; font-size: 13px; font-weight: 700; }
+.rp-missed-stops { padding: 12px 0 4px; color: #566579; font-size: 13px; line-height: 1.5; }
+.rp-missed-stops h4 { margin: 0 0 6px; color: #142138; font-size: 15px; font-weight: 700; }
 .rp-missed-stops ul { margin: 0; padding: 0; list-style: none; }
-.rp-missed { display: flex; align-items: center; }
-.rp-missed-add { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 4px 0; text-align: left; }
-.rp-missed-add svg { flex: none; fill: var(--day-color, #566579); }
+.rp-missed { display: flex; align-items: center; border-top: 1px solid #dfe6ef; }
+.rp-missed-add { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 7px 0; text-align: left; }
 .rp-missed-add > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rp-missed-add strong { display: block; color: #142138; font-size: 14px; }
-.rp-missed-add small { font-size: 13px; }
-.rp-missed-add b { flex: none; color: #1556cf; font-size: 13px; }
+.rp-missed-add strong { display: block; color: #142138; font-size: 15px; }
+.rp-missed-add small { display: block; font-size: 13px; }
+.rp-missed-add em { flex: none; color: #142138; font-size: 15px; font-style: normal; font-weight: 700; }
+.rp-missed-add b { flex: none; color: #1556cf; font-size: 14px; }
 .rp-missed-stops .rp-over { color: #a22020; font-weight: 600; }
 
 /* 목록 안의 단추는 MapPage.css가 24px로 묶으므로 여기서 다시 정한다. */
@@ -22,7 +22,7 @@
   line-height: 1.5 !important;
   cursor: pointer;
 }
-.itinerary-scroll .rp-missed button.rp-missed-add { width: auto !important; padding: 4px 0 !important; justify-content: flex-start; font-size: 13px !important; }
+.itinerary-scroll .rp-missed button.rp-missed-add { width: auto !important; padding: 7px 0 !important; justify-content: flex-start; font-size: 13px !important; }
 .itinerary-scroll .rp-missed button.rp-missed-remove { flex: none; width: 40px !important; font-size: 20px !important; }
 .itinerary-scroll .rp-missed button:disabled { opacity: .6; cursor: not-allowed; }
 .itinerary-scroll .rp-missed button:focus-visible { outline-offset: -2px; }

@@ -95,7 +95,13 @@ const press = (ui, label, nth = 0) => {
   assert.ok(buttons(ui, label)[nth], `버튼이 있어야 함: ${label}`);
   return ui.press(buttons(ui, label)[nth]);
 };
-const tabs = (ui) => buttons(ui, /^\d[ABC]$/).map((node) => [labelOf(node), node.props['aria-pressed']]);
+const planRows = (ui) => ui.find('day-plan').map((node, i) => [labelOf(ui.find('rp-plan-name')[i]), node.props['aria-pressed'], node]);
+const tabs = (ui) => planRows(ui).map(([name, pressed]) => [name, pressed]);
+const pick = (ui, name) => {
+  const row = planRows(ui).find((plan) => plan[0] === name);
+  assert.ok(row, `안이 있어야 함: ${name}`);
+  return ui.press(row[2]);
+};
 const cards = (ui) => names(ui.find('place-card').map((node) => node.props.place));
 const warns = (ui) => ui.browser.fire('beforeunload').defaultPrevented;
 const other = (plan, places) => ({ plan, places: savedRoute([places]).places[0] });
@@ -130,33 +136,34 @@ const removeCard = async (ui, nth) => {
   await ui.settle();
 };
 
-test('안이 하나면 안 추가만 보이고, 추가하면 탭이 생겨 새 안을 고친다', async (t) => {
+test('안이 하나면 안 추가만 보이고, 추가하면 안마다 이름이 붙은 줄이 생겨 새 안을 고친다', async (t) => {
   const ui = await open(t, { route: saved([[1, 2], [3]]) });
   assert.deepEqual(tabs(ui), []);
   assert.equal(buttons(ui, '안 추가').length, 2);
   assert.equal(buttons(ui, /지우기/).length, 0);
   await press(ui, '안 추가');
-  assert.deepEqual(tabs(ui), [['1A', false], ['1B', true]]);
+  assert.deepEqual(tabs(ui), [['처음 안', false], ['복사한 안', true]]);
   assert.deepEqual(cards(ui), [1, 2, 3]);
   await removeCard(ui, 0);
   assert.deepEqual(cards(ui), [2, 3]);
-  await press(ui, '1A');
-  assert.deepEqual([tabs(ui), cards(ui)], [[['1A', true], ['1B', false]], [1, 2, 3]]);
+  assert.deepEqual(tabs(ui), [['모두 들르기', false], ['장소 1 빼고', true]], '고치면 이름도 바뀐다');
+  await pick(ui, '모두 들르기');
+  assert.deepEqual([tabs(ui), cards(ui)], [[['모두 들르기', true], ['장소 1 빼고', false]], [1, 2, 3]]);
   await press(ui, '안 추가');
-  assert.deepEqual(tabs(ui).map(([name]) => name), ['1A', '1B', '1C']);
+  assert.deepEqual(tabs(ui).map(([name]) => name), ['모두 들르기', '장소 1 빼고', '모두 들르기 2']);
   assert.equal(buttons(ui, '안 추가').length, 1, '1일차에는 더 만들 수 없다');
 });
 
 test('안을 바꾸면 지도와 저장 요청에 고른 안이 담기고, 되돌아오면 저장하지 않은 변경이 없다', async (t) => {
   const ui = await open(t, { route: saved([[1, 2], [3]], [{ otherPlans: [other('B', [4])] }]) });
   assert.equal(warns(ui), false);
-  await press(ui, '1B');
+  await pick(ui, '장소 4');
   assert.deepEqual(names(ui.find('map-pin').map((node) => node.props.place)), [4, 3]);
   assert.match(ui.text, /저장된 일정입니다/);
   assert.equal(warns(ui), true);
-  await press(ui, '1A');
+  await pick(ui, '장소 1');
   assert.equal(warns(ui), false);
-  await press(ui, '1B');
+  await pick(ui, '장소 4');
   await press(ui, '수정하기');
   const { body } = ui.log.put[0];
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[4], [3]]));
@@ -169,7 +176,7 @@ test('장소를 다른 날로 옮기면 고른 안에서만 옮겨지고, 다시
   await press(ui, '안 추가');
   await drag(ui, ['day1', 0], ['day2', 1]);
   assert.deepEqual(cards(ui), [2, 3, 1]);
-  await press(ui, '1A');
+  await pick(ui, '모두 들르기');
   assert.deepEqual(cards(ui), [1, 2, 3, 1]);
   assert.match(ui.log.alerts.at(-1), /다른 날에도.*장소 1\./);
   await removeCard(ui, 0);
@@ -186,15 +193,15 @@ test('같은 장소가 두 날에 저장된 일정도 한 곳만 지운다', asy
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[1, 2], []]));
 });
 
-test('지우기 전에 묻고, 취소하면 그대로 두고, 하나가 남으면 탭을 숨긴다', async (t) => {
+test('지우기 전에 묻고, 취소하면 그대로 두고, 하나가 남으면 안 목록을 숨긴다', async (t) => {
   const asked = [];
   let answer = false;
   const ui = await open(t, { route: saved([[1], [3]], [{ plan: 'B', otherPlans: [other('A', [2, 4])] }]), confirm: (text) => { asked.push(text); return answer; } });
-  await press(ui, '1B 지우기');
-  assert.match(asked[0], /1B.*1곳/);
+  await press(ui, '이 안 지우기');
+  assert.match(asked[0], /1일차 ‘장소 1’.*1곳/);
   assert.deepEqual([tabs(ui).length, cards(ui)], [2, [1, 3]]);
   answer = true;
-  await press(ui, '1B 지우기');
+  await press(ui, '이 안 지우기');
   assert.deepEqual([tabs(ui), cards(ui)], [[], [2, 4, 3]]);
   assert.equal(buttons(ui, /지우기/).length, 0);
 });
@@ -203,10 +210,10 @@ test('고른 안을 모두 비워도 다른 안으로 돌아갈 수 있고, 빈 
   const ui = await open(t, { route: saved([[1]]) });
   await press(ui, '안 추가');
   await removeCard(ui, 0);
-  assert.deepEqual([tabs(ui), cards(ui)], [[['1A', false], ['1B', true]], []]);
+  assert.deepEqual([tabs(ui), cards(ui)], [[['장소 1', false], ['빈 안', true]], []]);
   assert.match(ui.text, /이 안에는 장소가 없습니다/);
   assert.deepEqual([ui.find('rp-primary').length, buttons(ui, '수정하기').length], [0, 1], '최적화할 장소가 없어 저장만 할 수 있다');
-  await press(ui, '1A');
+  await pick(ui, '장소 1');
   assert.deepEqual(cards(ui), [1]);
   await press(ui, '수정하기');
   assert.deepEqual(ui.log.put[0].body.days[0].otherPlans, [{ plan: 'B', places: [] }]);
@@ -220,20 +227,20 @@ test('최적화는 고른 안만 바꾸고, 전후 비교와 복원은 최적화
   assert.deepEqual(names(sent[0].places), [1, 2, 3]);
   assert.deepEqual(cards(ui), [2, 1, 3]);
   assert.equal(buttons(ui, '전후 비교').length, 1);
-  await press(ui, '1B');
+  await pick(ui, '장소 4');
   assert.deepEqual(cards(ui), [4, 3]);
   assert.equal(buttons(ui, '전후 비교').length, 0);
   assert.doesNotMatch(ui.text, /최적화한 결과입니다/);
-  await press(ui, '1A');
+  await pick(ui, '장소 2');
   assert.equal(buttons(ui, '전후 비교').length, 1);
-  await press(ui, '안 추가'); // 장소는 같아도 최적화한 안이 아니다. 여기서 복원하면 1A에는 결과가 남는다
+  await press(ui, '안 추가'); // 장소는 같아도 최적화한 안이 아니다. 여기서 복원하면 처음 안에는 결과가 남는다
   assert.equal(buttons(ui, '전후 비교').length, 0);
-  await press(ui, '1A');
+  await pick(ui, '장소 2');
   await press(ui, '전후 비교');
-  assert.match(labelOf(ui.find('dialog')[0]), /1일차 A안/);
+  assert.match(labelOf(ui.find('dialog')[0]), /1일차 ?장소 2/);
   await press(ui, '이전 일정으로 복원');
   assert.deepEqual(cards(ui), [1, 2, 3]);
-  await press(ui, '1B');
+  await pick(ui, '장소 4');
   assert.deepEqual(cards(ui), [4, 3]);
 });
 
@@ -245,7 +252,7 @@ test('고정은 안마다 따로다', async (t) => {
   assert.deepEqual(pins(), [true, false]);
   await ui.press(ui.find('rp-pin')[0]);
   assert.deepEqual(pins(), [false, false]);
-  await press(ui, '1A');
+  await pick(ui, '처음 안');
   assert.deepEqual(pins(), [true, false]);
 });
 
@@ -291,15 +298,15 @@ test('저장한 일정과 공유 화면에서도 안을 바꿔 보고, 저장 �
     const ui = await openScreen('mapdetail.jsx', { params: { id: 'hash-55' }, user, nested, viteEnv: REAL,
       api: { get: () => saved([[1, 2], [3]], [{ plan: 'B', otherPlans: [other('A', [4, 3]), other('C', [])] }]) } });
     await ui.settle();
-    assert.deepEqual(tabs(ui), [['1A', false], ['1B', true], ['1C', false]]);
-    assert.equal(buttons(ui, /안 추가|지우기/).length, 0);
-    await press(ui, '1A');
+    assert.deepEqual(tabs(ui), [['장소 4', false], ['장소 1', true], ['빈 안', false]]);
+    assert.equal(buttons(ui, /안 추가|짜기|지우기/).length, 0);
+    await pick(ui, '장소 4');
     assert.deepEqual(cards(ui), [4, 3, 3]);
     assert.deepEqual(names(ui.find('map-pin').map((node) => node.props.place)), [4, 3, 3]);
     assert.equal(ui.find('directions').length, 1);
-    await press(ui, '1C');
+    await pick(ui, '빈 안');
     assert.deepEqual(cards(ui), [3]);
-    await press(ui, '1B');
+    await pick(ui, '장소 1');
     assert.deepEqual(cards(ui), [1, 2, 3]);
     assert.deepEqual([ui.log.put, ui.log.post, ui.log.alerts], [[], [], []]);
   }
@@ -331,7 +338,7 @@ test('날짜 묶음을 끌면 다른 안도 옮겨져 저장되고, 옮긴 날�
   ui.refresh();
   await ui.settle();
   assert.deepEqual(cards(ui), [3, 2]);
-  assert.deepEqual(tabs(ui), [['2A', false], ['2B', true]]);
-  await press(ui, '2A');
+  assert.deepEqual(tabs(ui), [['모두 들르기', false], ['장소 1 빼고', true]]);
+  await pick(ui, '모두 들르기');
   assert.deepEqual(cards(ui), [3, 1, 2]);
 });

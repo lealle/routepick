@@ -1,4 +1,4 @@
-import { clockText, durationText } from '../lib/dayTime';
+import { clockText, durationText, leftText } from '../lib/dayTime';
 import './DayTime.css';
 
 /**
@@ -16,16 +16,12 @@ const DayTotal = ({ time, day, startTime, endTime, onChange, busy }) => {
     <div className="rp-day-total">
       {onChange ? <div className="rp-day-clock">{field('startTime', '시작 시각', startTime)}{field('endTime', '돌아갈 시각', endTime)}</div>
         : (startTime || endTime) && <p>{[startTime && `${startTime} 시작`, endTime && `${endTime}까지 돌아가기`].filter(Boolean).join(' · ')}</p>}
-      <p>
-        이동 {durationText(travelMin)} + 머무름 {durationText(stayMin)} = <strong>{durationText(totalMin)}</strong>
-        {missing > 0 && <span className="rp-missing"> · 미입력 {missing}구간 제외</span>}
+      <p className="rp-day-left">
+        <strong className={leftMin < 0 ? 'rp-over' : undefined}>{leftMin === null ? `모두 ${durationText(totalMin)}` : leftText(leftMin)}</strong>
+        {finish !== null && <span>{clockText(finish)}에 끝남</span>}
+        {missing > 0 && <span className="rp-missing">미입력 {missing}구간 제외</span>}
       </p>
-      {(finish !== null || leftMin !== null) && (
-        <p>
-          {finish !== null && `${clockText(finish)}에 끝남`}{finish !== null && leftMin !== null && ' · '}
-          {leftMin !== null && <strong className={leftMin < 0 ? 'rp-over' : undefined}>{durationText(Math.abs(leftMin))} {leftMin < 0 ? '초과' : '남음'}</strong>}
-        </p>
-      )}
+      <p>이동 {durationText(travelMin)} · 머무름 {durationText(stayMin)}</p>
     </div>
   );
 };

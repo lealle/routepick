@@ -2,7 +2,7 @@ import React from 'react';
 import './SearchResultItem.css';
 import PlacePhoto from './PlacePhoto';
 
-const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleOptimized, onIndex, indexPressed, children }) => {
+const SearchResultItem = ({ place, onAdd, onDelete, index, isToggleOptimized, onIndex, indexPressed, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -59,7 +59,7 @@ const SearchResultItem = ({ place, onAdd, onDelete, index, indexColor, isToggleO
             fontWeight: 'bold',
             fontSize: 'var(--stop-size, 1.2rem)',
             marginRight: 'var(--stop-gap, 10px)',
-            color: indexColor || 'var(--stop-ink, #1976d2)',
+            color: 'var(--stop-ink, #1976d2)',
           }}
         >
           {index}

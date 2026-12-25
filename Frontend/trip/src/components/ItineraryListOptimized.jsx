@@ -8,12 +8,12 @@ import StayTime from "./StayTime";
 import DayTotal from "./DayTotal";
 import NeedMark from "./NeedMark";
 import MapLink from "./MapLink";
-import { dayTime } from "../lib/dayTime";
+import { clockText, dayTime } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
 import { directionsLink, placeLink } from "../lib/mapLinks";
-import { hasOptional } from "../lib/needs";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
+import "./DayTimeline.css";
 
 const ItineraryListOptimized = ({
   dayColors,
@@ -26,7 +26,7 @@ const ItineraryListOptimized = ({
   onAssignDay,
   lockedIds,
   onToggleLock,
-  renderPlans, // 날짜 제목 아래에 그 날의 안을 고르는 탭을 그린다
+  renderPlans, // 날짜 제목 아래에 그 날의 안을 견주는 목록을 그린다
   renderMissed, // 하루 합계 아래에 지금 안에서 빠진 선택 장소를 그린다
   busy,
   isToggleOptimized,
@@ -48,7 +48,6 @@ const ItineraryListOptimized = ({
     .filter(key => key !== 'day0')
     .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const pending = itineraryByDay.day0?.length > 0;
-  const showNeeds = onChangeNeed || hasOptional(itineraryByDay, dayInfo);
   const renderPlaces = (dayKey, dayPlaces, time) => (
     <Droppable droppableId={dayKey} type="PLACE">
       {(listProvided, snapshot) => (
@@ -97,39 +96,41 @@ const ItineraryListOptimized = ({
                       link={mapLinks && directionsLink(time.stops[index].leg)}
                       onChange={onChangeTime && (travel => onChangeTime(dayKey, index, { travel }))} />
                   )}
-                  <SearchResultItem
-                    place={place}
-                    onIndex={time && (event => { event.stopPropagation(); setRestFrom(restFrom === place.id ? null : place.id); })}
-                    indexPressed={restFrom === place.id}
-                    indexColor={inEditor ? undefined : 'var(--day-color, #1976d2)'}
-                    index={dayKey === 'day0' ? '' : index + 1}
-                    onDelete={removeFromItinerary}
-                    isToggleOptimized={isToggleOptimized}
-                  >
-                    {inEditor && dayKey !== 'day0' && dayKeys.length > 1 && (
-                      <button type="button" className="rp-pin" disabled={busy}
-                        aria-label={`${place.name || place.placeName || '장소'} ${dayKey.slice(3)}일차 고정`}
-                        aria-pressed={lockedIds.has(place.id)}
-                        title={lockedIds.has(place.id) ? '날짜 고정 해제' : '최적화할 때 이 날짜에 고정'}
-                        onClick={event => {
-                          event.stopPropagation();
-                          onToggleLock(place.id);
-                        }}>
-                        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" stroke="currentColor"
-                          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
-                          <path d="M6 3h12l-2 2v5l3 3v2H5v-2l3-3V5Z" />
-                          <path d="M12 15v6" />
-                        </svg>
-                      </button>
-                    )}
-                  </SearchResultItem>
+                  <div className="rp-stop-card">
+                    {time && time.stops[index].arrive !== null && <p className="rp-clock">{clockText(time.stops[index].arrive)}<span> 도착</span></p>}
+                    <SearchResultItem
+                      place={place}
+                      onIndex={time && (event => { event.stopPropagation(); setRestFrom(restFrom === place.id ? null : place.id); })}
+                      indexPressed={restFrom === place.id}
+                      index={dayKey === 'day0' ? '' : index + 1}
+                      onDelete={removeFromItinerary}
+                      isToggleOptimized={isToggleOptimized}
+                    >
+                      {inEditor && dayKey !== 'day0' && dayKeys.length > 1 && (
+                        <button type="button" className="rp-pin" disabled={busy}
+                          aria-label={`${place.name || place.placeName || '장소'} ${dayKey.slice(3)}일차 고정`}
+                          aria-pressed={lockedIds.has(place.id)}
+                          title={lockedIds.has(place.id) ? '날짜 고정 해제' : '최적화할 때 이 날짜에 고정'}
+                          onClick={event => {
+                            event.stopPropagation();
+                            onToggleLock(place.id);
+                          }}>
+                          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" stroke="currentColor"
+                            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                            <path d="M6 3h12l-2 2v5l3 3v2H5v-2l3-3V5Z" />
+                            <path d="M12 15v6" />
+                          </svg>
+                        </button>
+                      )}
+                    </SearchResultItem>
+                  </div>
                   <div className="rp-stop-row">
                     {time && (
                       <StayTime stop={time.stops[index]} showRest={restFrom === place.id} busy={busy}
                         onChange={onChangeTime && (stayMin => onChangeTime(dayKey, index, { stayMin }))} />
                     )}
                     {mapLinks && <MapLink href={placeLink(place)} label={`${place.name?.trim() || '장소'} Google 지도에서 보기`}>지도</MapLink>}
-                    {showNeeds && <NeedMark place={place} busy={busy} onChange={onChangeNeed && (optional => onChangeNeed(dayKey, index, optional))} />}
+                    <NeedMark place={place} busy={busy} onChange={onChangeNeed && (optional => onChangeNeed(dayKey, index, optional))} />
                   </div>
                 </div>
               )}
@@ -181,6 +182,7 @@ const ItineraryListOptimized = ({
                     <div
                       className="day-box"
                       data-add-target={dayKey === addDay || undefined}
+                      data-timed={(startTime && dayPlaces.length > 0) || undefined}
                       ref={dayProvided.innerRef}
                       {...dayProvided.draggableProps}
                       style={{
@@ -222,13 +224,13 @@ const ItineraryListOptimized = ({
                       </div>
                       {renderPlans?.(dayKey)}
 
-                      <LodgingStop place={start} label="출발 숙소" link={mapLinks && start && placeLink(start)} />
+                      <LodgingStop place={start} label="출발 숙소" clock={dayPlaces.length > 0 && startTime} link={mapLinks && start && placeLink(start)} />
                       {renderPlaces(dayKey, dayPlaces, time)}
                       {time.back && (
                         <LegTime key={`${time.back.from.id}-${end.id}`} leg={time.back} busy={busy} link={mapLinks && directionsLink(time.back)}
                           onChange={onChangeTime && (returnTravel => onChangeTime(dayKey, dayPlaces.length - 1, { returnTravel }))} />
                       )}
-                      <LodgingStop place={end} label="돌아갈 숙소" link={mapLinks && end && placeLink(end)} busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
+                      <LodgingStop place={end} label="돌아갈 숙소" clock={clockText(time.finish)} link={mapLinks && end && placeLink(end)} busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
                         onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
                       <DayTotal time={time} day={night} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />

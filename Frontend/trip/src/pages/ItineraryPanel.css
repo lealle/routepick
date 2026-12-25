@@ -578,13 +578,7 @@
   .rp-planner .rp-note { font-size: 13px; }
 
   .rp-planner .itinerary-scroll { scrollbar-width: thin; }
-  .rp-planner .itinerary-wrapper .day-box { margin-bottom: 12px; border: 0; border-radius: 0; }
-  .rp-planner .day-box + .day-box { padding-top: 15px; border-top: 1px solid var(--rp-line); }
   .rp-planner .itinerary-wrapper .day-header {
-    margin: 0 0 5px;
-    padding: 0;
-    background: white;
-    border: 0;
     min-height: 32px;
     gap: 10px;
   }
@@ -614,7 +608,6 @@
     background: var(--day-color, var(--rp-blue));
     border-radius: 50%;
   }
-  .rp-planner .itinerary-wrapper .day-places { padding: 0; }
   .rp-planner .itinerary-wrapper .day-empty { color: var(--rp-muted); text-align: left; padding: 12px 0; }
   .rp-planner .itinerary-scroll .place-item { position: relative; margin: 0; }
   .rp-planner .place-item.dragging { background: white; box-shadow: 0 5px 20px #1421381a; }
@@ -634,15 +627,15 @@
     transform: none;
     background: transparent;
   }
-  .rp-planner .place-item:not(.dragging)::before {
+  .rp-planner .normal-list-box .place-item:not(.dragging)::before {
     content: "";
     position: absolute;
     inset: 0 auto 0 11px;
     width: 1px;
     background: #b8ceef;
   }
-  .rp-planner .place-item:first-child::before { top: 50%; }
-  .rp-planner .place-item:not(:has(+ .place-item))::before { bottom: 50%; }
+  .rp-planner .normal-list-box .place-item:first-child::before { top: 50%; }
+  .rp-planner .normal-list-box .place-item:not(:has(+ .place-item))::before { bottom: 50%; }
   .rp-planner .result-index {
     display: grid;
     place-items: center;
@@ -675,7 +668,6 @@
   }
   .rp-planner .rp-compact .result-sub { grid-column: 1 / -1; margin: 2px 0 0; }
   .rp-planner .rp-compact .result-rating { grid-area: 1 / 2; }
-  .rp-planner .rp-compact .day-box + .day-box { padding-top: 9px; }
   .rp-planner .rp-compact .day-header { margin-bottom: 0; }
   .rp-planner .itinerary-scroll .result-card:has(.result-add-btn)::after {
     content: "";
@@ -748,7 +740,6 @@
   .rp-planner .rp-trip-edit,
   .rp-planner .rp-trip-buttons button,
   .rp-planner .search-results-list .result-add-btn { min-height: 44px; }
-  .rp-planner .itinerary-scroll .day-places { padding-inline: 0; }
   .rp-planner .itinerary-scroll .result-card { --stop-ink: var(--day-color, #1976d2); padding: 8px 2px 8px 10px; gap: 8px; }
   .rp-planner .itinerary-scroll .result-photo,
   .rp-planner .itinerary-scroll .result-thumb { width: 64px; }
@@ -904,6 +895,7 @@
 .rp-planner .rp-comparison thead th:last-child { color: var(--rp-blue); background: var(--rp-tint); }
 .rp-planner .rp-comparison small, .rp-planner .rp-no-stops { font-size: 12px; color: var(--rp-muted); font-weight: 500; }
 .rp-planner .rp-comparison th small { display: block; margin-top: 2px; }
+.rp-planner .rp-comparison th b { display: block; color: var(--rp-blue); overflow-wrap: anywhere; }
 .rp-planner .rp-comparison ol { margin: 0; padding: 0; counter-reset: visits; }
 .rp-planner .rp-comparison li {
   display: flex;

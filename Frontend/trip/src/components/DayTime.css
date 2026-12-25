@@ -1,10 +1,12 @@
-/* 날짜 목록의 이동 시간, 머무는 시간, 하루 합계. 상자를 두르지 않고 장소 이름과 같은 줄에 두지 않는다. */
-.rp-time, .rp-day-total { color: #566579; font-size: 13px; line-height: 1.5; cursor: default; }
-.rp-time { padding-left: 35px; }
+/* 날짜 목록의 이동 시간, 머무는 시간, 하루 합계. 상자를 두르지 않는다. 왼쪽 여백은 DayTimeline.css의 시각 칸과 번호 자리다. */
+.rp-time, .rp-day-total { color: #566579; font-size: 14px; line-height: 1.5; cursor: default; }
+.rp-time { padding-left: calc(var(--rail, 0px) + 34px); }
+.rp-leg { padding-block: 5px; }
 .rp-time p, .rp-day-total p { margin: 0; }
-.rp-leg-time small, .rp-stay-time small { font-size: 12px; }
-.rp-leg-time small { margin-left: 6px; }
+.rp-leg-time small, .rp-stay-time small { font-size: 13px; }
+.rp-leg-time small { margin-left: 8px; }
 .rp-leg-time small[data-missing], .rp-missing { color: #8a4b00; font-weight: 600; }
+.itinerary-scroll button.rp-leg-time small[data-missing] { color: #1556cf; font-weight: 700; }
 .rp-rest-time { color: #142138; font-weight: 600; }
 
 /* 목록 안의 단추는 MapPage.css가 24px로 묶으므로 여기서 다시 정한다. */
@@ -16,16 +18,19 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px !important;
+  font-size: 14px !important;
   line-height: 1.5 !important;
   cursor: pointer;
 }
 .itinerary-scroll .rp-time :is(.rp-leg-time, .rp-stay-time) { justify-content: flex-start; text-align: left; }
 .itinerary-scroll .rp-time :is(.rp-leg-time, .rp-stay-time) > span:first-child { text-decoration: underline dotted; text-underline-offset: 4px; }
 .itinerary-scroll .rp-time button:disabled { color: #8797aa; cursor: not-allowed; }
-.itinerary-scroll .rp-time-form button { color: #1556cf; font-weight: 700; }
+.itinerary-scroll .rp-time-form button { min-height: 40px; color: #1556cf; font-weight: 700; }
+.itinerary-scroll .rp-time-form button.rp-time-save { padding: 0 14px !important; border-radius: 6px !important; background: #1556cf; color: white; }
+.itinerary-scroll .rp-time-form button.rp-time-save:disabled { background: #8797aa; color: white; }
 @media (hover: hover) {
-  .itinerary-scroll .rp-time button:enabled:hover { color: #1556cf; }
+  .itinerary-scroll .rp-time button:not(.rp-time-save):enabled:hover { color: #1556cf; }
+  .itinerary-scroll .rp-time-form button.rp-time-save:enabled:hover { background: #1246ad; }
 }
 
 /* 저장한 일정에서 Google 지도를 여는 링크 */
@@ -33,28 +38,40 @@
 .rp-stop-row:has(> .rp-map-link) { align-items: baseline; }
 .rp-map-link { flex: none; padding: 4px 6px; color: #1556cf; font-size: 13px; font-weight: 700; line-height: 1.5; text-decoration: underline; text-underline-offset: 4px; }
 
-.rp-time-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 2px 0 6px; }
-.rp-time-form label { display: flex; align-items: center; gap: 4px; }
-.rp-time-form :is(input, select), .rp-day-clock input {
-  height: 36px;
-  padding: 0 6px;
+.rp-time-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 0 8px; }
+.rp-time-form > label { display: flex; align-items: center; gap: 6px; }
+/* 이동 수단은 네 칸을 나란히 놓고 하나를 고른다 */
+.rp-modes { display: flex; flex: 1 1 100%; min-width: 0; margin: 0; padding: 0; border: 1px solid #b9c4d1; border-radius: 6px; overflow: hidden; }
+.rp-modes label { position: relative; flex: 1; padding: 8px 0; text-align: center; white-space: nowrap; cursor: pointer; }
+.rp-modes label + label { border-left: 1px solid #b9c4d1; }
+.rp-modes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.rp-modes label:has(:checked) { background: var(--day-color, #1556cf); color: white; font-weight: 700; }
+.rp-modes label:has(:focus-visible) { outline: 2px solid #1565c0; outline-offset: -4px; }
+.rp-modes label:has(:checked:focus-visible) { outline-color: white; }
+.rp-time-form input[type="number"], .rp-day-clock input {
+  height: 40px;
+  padding: 0 8px;
   border: 1px solid #b9c4d1;
   border-radius: 6px;
   background: white;
   color: #142138;
   font: inherit;
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.rp-time-form input { width: 76px; }
+.rp-day-clock input { width: 100%; min-width: 0; font-size: 16px; }
+.rp-time-form input[type="number"] { width: 72px; text-align: right; }
 .rp-time-form iframe { flex: 1 1 100%; width: 100%; height: 340px; border: 0; }
 
-.rp-day-total { padding: 8px 0 4px; }
-.rp-day-total strong { color: #142138; }
+.rp-day-total { padding: 12px 0 4px; }
+.rp-day-total .rp-day-left { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.rp-day-left strong { color: #142138; font-size: 20px; line-height: 1.5; }
 .rp-day-total .rp-over { color: #a22020; }
-.rp-day-clock { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
-.rp-day-clock label { display: flex; align-items: center; gap: 6px; }
+.rp-day-clock { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
+.rp-day-clock label { display: grid; gap: 2px; }
 
-/* 번호 단추. 데스크톱의 동그라미와 휴대폰의 글자 모양은 그대로 두고 누르는 자리만 넓힌다. */
+/* 번호 단추. 동그라미 모양은 그대로 두고 누르는 자리만 넓힌다. */
 button.result-index { position: relative; padding: 0; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
 button.result-index::after { content: ""; position: absolute; inset: -9px -8px; }
 .itinerary-scroll button.result-index { font-size: var(--stop-size, 1.2rem) !important; border-radius: 50% !important; }
@@ -64,10 +81,9 @@ button.result-index[aria-pressed="true"] { outline: 2px solid currentColor; outl
 @media (max-width: 840px), (pointer: coarse) {
   .itinerary-scroll .rp-time button { min-height: 40px; }
   .rp-map-link { display: flex; align-items: center; min-width: 40px; min-height: 40px; justify-content: center; }
-  .rp-time-form :is(input, select), .rp-day-clock input { height: 44px; }
+  .rp-modes label { padding-block: 11px; }
+  .rp-time-form input[type="number"], .rp-day-clock input { height: 44px; }
+  .itinerary-scroll .rp-time-form button { min-height: 44px; }
+  .itinerary-scroll .rp-stay-time { letter-spacing: -.045em; } /* '선택으로'와 한 줄에 들어가게 */
   button.result-index::after { inset: -10px -8px; }
-}
-@media (max-width: 840px) {
-  .rp-time { padding-left: 10px; }
-  .itinerary-scroll button.result-index { margin-inline: -6px !important; } /* 장소 이름 자리를 줄이지 않는다 */
 }

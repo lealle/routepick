@@ -7,7 +7,6 @@ import RouteLegend from '../components/RouteLegend';
 import MapRecenter from '../components/MapRecenter';
 import ItineraryListOptimized from '../components/ItineraryListOptimized';
 import DayPlans from '../components/DayPlans';
-import PlanTimes from '../components/PlanTimes';
 import MissedStops from '../components/MissedStops';
 import { DemoMap } from '../components/DemoPlaces';
 import DirectionsPolyline from '../components/DirectionsPolyline';
@@ -112,10 +111,8 @@ const MapDetailPage = ({
               dayColors={DAY_COLORS}
               isToggleOptimized={true} // 항상 최적화(보기) 모드
               mapLinks={!demo} // 예제 장소는 Google 지도에 없다
-              renderPlans={(day) => <>
-                <DayPlans day={day} dayInfo={dayInfo} onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />
-                <PlanTimes day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />
-              </>}
+              renderPlans={(day) => <DayPlans day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length}
+                onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}
               renderMissed={(day) => <MissedStops day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />}
             />
           </div>

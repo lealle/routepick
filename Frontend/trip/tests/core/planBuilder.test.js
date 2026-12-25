@@ -111,6 +111,8 @@ test('모르는 구간만 어림하고, 어림한 구간 수를 알리며, 저�
   assert.equal(time.guessed, 1);
   assert.ok(time.travelMin > 26);
   assert.equal(time.leftMin, 540 - 60 - time.travelMin);
+  assert.deepEqual(time.parts, [{ kind: 'move', min: 17 }, { kind: 'stay', min: 30 }, { kind: 'move', min: time.travelMin - 26 }, { kind: 'stay', min: 30 }, { kind: 'move', min: 9 }],
+    '막대에는 이동과 머무는 시간이 들르는 순서로 나온다');
   assert.deepEqual(made.itinerary.day2.map(({ travel }) => travel ?? null), [manual(17), null]);
   assert.deepEqual(toPayload(made.itinerary, made.dayInfo, 3).places[1].map(({ travel, returnTravel }) => [travel, returnTravel]), [[manual(17), null], [null, null]]);
 });
@@ -153,13 +155,13 @@ test('손으로 고친 안이 없어질 때만 묻고, 만든 그대로면 묻�
   const places = [at('a', 139.1), at('b', 139.2), maybe('x', 139.3)];
   assert.equal(build(stateOf(places)).question, null, '담은 순서가 만든 안 하나에 그대로 남는다');
   const first = build(stateOf([places[2], places[0], places[1]]));
-  assert.match(first.question, /2A/, '담은 순서는 사라진다');
+  assert.match(first.question, /2일차의 장소와 순서/, '담은 순서는 사라진다');
   const again = build(first.state);
   assert.equal(again.question, null);
   assert.deepEqual(plansOf(again), plansOf(first), '다시 눌러도 같다');
   const day2 = first.state.itinerary.day2;
   const edited = { ...first.state, itinerary: { ...first.state.itinerary, day2: [day2[1], day2[0]] } };
-  assert.match(build(edited, table({ homea: 1, ab: 1, bhome: 1 })).question, /2A/);
+  assert.match(build(edited, table({ homea: 1, ab: 1, bhome: 1 })).question, /‘필수만’의 장소와 순서/, '안이 여럿이면 바뀌는 안의 이름을 적는다');
   const timed = { ...first.state, itinerary: { ...first.state.itinerary, day2: day2.map((p, i) => (i ? p : { ...p, travel: manual(300) })) } };
   assert.equal(build(timed).question, null, '시간만 적은 안은 고친 안이 아니다');
 });
@@ -178,15 +180,17 @@ test('적은 구간 시간은 비어 있는 다른 안에만 채우고, 따로 �
 });
 
 // ---- 화면 ----
-const nested = { TabButton: 'components/TabButton.jsx', DayPlans: 'components/DayPlans.jsx', PlanTimes: 'components/PlanTimes.jsx', DayTotal: 'components/DayTotal.jsx',
+const nested = { TabButton: 'components/TabButton.jsx', DayPlans: 'components/DayPlans.jsx', DayTotal: 'components/DayTotal.jsx',
   ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', MapPage: 'pages/MapPage.jsx', MapDetailPage: 'pages/MapDetailPage.jsx' };
 const viteEnv = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
 const textOf = (node) => (Array.isArray(node) ? node.map(textOf).join('') : typeof node === 'object' ? textOf(node?.props?.children) : typeof node === 'boolean' ? '' : String(node ?? ''));
 const buttons = (ui, label) => ui.find((node) => node.type === 'button' && textOf(node) === label);
 const press = async (ui, label) => { assert.ok(buttons(ui, label)[0], `버튼이 있어야 함: ${label}`); await ui.press(buttons(ui, label)[0]); };
 const cards = (ui) => ui.find('place-card').map((node) => Number(node.props.place.name.replace('장소 ', '')));
-const tabs = (ui) => ui.find('day-plan').map((node) => [textOf(node), node.props['aria-pressed']]);
-const times = (ui) => ui.find('rp-plan-time').map(textOf);
+const tabs = (ui) => ui.find('day-plan').map((node, i) => [textOf(ui.find('rp-plan-name')[i]), node.props['aria-pressed']]);
+const pick = (ui, name) => ui.press(ui.find('day-plan')[tabs(ui).findIndex((plan) => plan[0] === name)]);
+const rows = (ui) => ui.find('day-plan').map(textOf);
+const bars = (ui) => ui.find('rp-plan-bar').map((bar) => bar.props.children.flat().filter(Boolean).map((part) => part.props['data-kind']).join(' '));
 const google = (n, more) => ({ id: 100 + n, googlePlaceId: `test-place-0${n}`, custom: null, optional: false, stayMin: 60, travel: null, returnTravel: null, ...more });
 /** 하루 일정. 1과 2는 필수, 3은 하루에 들지 않는 선택, 4는 드는 선택이다. */
 const saved = (info) => ({ ...savedRoute([[1, 2, 3, 4]]), places: [[google(1), google(2), google(3, { optional: true, stayMin: 900 }), google(4, { optional: true })]],
@@ -200,29 +204,31 @@ async function openEditor(t, { route = saved(), confirm = () => true } = {}) {
   return ui;
 }
 
-test('안 만들기를 누르면 묻고 세 안을 만들어 첫 안을 보이고, 바꿔 보고, 모두 저장한다', async (t) => {
+test('자동으로 짜기를 누르면 묻고 세 안을 만들어 첫 안을 보이고, 바꿔 보고, 모두 저장한다', async (t) => {
   const asked = [];
   let answer = false;
   const ui = await openEditor(t, { confirm: (text) => { asked.push(text); return answer; } });
-  assert.equal(times(ui).length, 0);
-  // 담은 순서 그대로면 1C에 남아 묻지 않으므로 먼저 순서를 바꾼다.
+  assert.equal(rows(ui).length, 0);
+  // 담은 순서 그대로면 모두 담은 안에 남아 묻지 않으므로 먼저 순서를 바꾼다.
   ui.find('drag-context')[0].props.onDragEnd({ type: 'PLACE', source: { droppableId: 'day1', index: 0 }, destination: { droppableId: 'day1', index: 2 } });
   await ui.settle();
-  await press(ui, '안 만들기');
-  assert.match(asked[0], /1A안/);
+  await press(ui, '자동으로 짜기');
+  assert.match(asked[0], /1일차의 장소와 순서/);
   assert.deepEqual([tabs(ui), cards(ui)], [[], [2, 3, 1, 4]], '취소하면 그대로다');
   answer = true;
-  await press(ui, '안 만들기');
-  assert.deepEqual(tabs(ui), [['1A', true], ['1B', false], ['1C', false]]);
+  await press(ui, '자동으로 짜기');
+  assert.deepEqual(tabs(ui), [['필수만', true], ['장소 4', false], ['모두 들르기', false]]);
   assert.deepEqual(cards(ui).sort(), [1, 2]);
-  assert.match(times(ui)[0], /1A.*2곳.*약 .*남음.*1구간 어림/);
-  assert.match(times(ui)[1], /1B.*3곳.*선택 1곳.*남음/);
-  assert.match(times(ui)[2], /1C.*4곳.*선택 2곳.*초과/);
+  assert.match(rows(ui)[0], /약 .*남음장소 \d · 장소 \d이동 1구간 어림/);
+  assert.match(rows(ui)[1], /약 .*남음장소 \d · 장소 \d · 장소 \d이동 2구간 어림/);
+  assert.match(rows(ui)[2], /약 .*초과.*장소 3.*이동 3구간 어림/);
+  assert.deepEqual(bars(ui), ['stay move stay rest limit', 'stay move stay move stay rest limit', 'stay move stay move stay move stay limit'], '넘치는 안에는 남는 칸이 없다');
+  assert.match(ui.text, /자동으로 짠 안/);
   assert.match(ui.text, /시간에 맞춰 만든 안/);
-  await press(ui, '1B');
+  await pick(ui, '장소 4');
   assert.deepEqual(cards(ui).sort(), [1, 2, 4]);
   assert.match(ui.text, /시간에 맞춰 만든 안/, '만든 안끼리 바꿔 볼 때는 다시 확인하지 않는다');
-  await press(ui, '안 만들기');
+  await press(ui, '자동으로 짜기');
   assert.equal(asked.length, 2, '고치지 않은 안은 묻지 않는다');
   await press(ui, '수정하기');
   const [day] = ui.log.put[0].body.days;
@@ -234,29 +240,39 @@ test('안 만들기를 누르면 묻고 세 안을 만들어 첫 안을 보이�
 test('안을 만들어도 경로를 조회하지 않고, 경로 보기로 받은 시간으로 남는 시간을 다시 계산한다', async (t) => {
   const ui = await openEditor(t);
   assert.ok(ui.find('directions').length, '저장된 일정은 경로를 그린다');
-  await press(ui, '안 만들기');
+  await press(ui, '자동으로 짜기');
   assert.equal(ui.find('directions').length, 0);
   await press(ui, '경로 보기');
   const [leg] = ui.find('directions');
   assert.equal(ui.find('directions').length, 1, '고른 안의 이웃한 구간만 조회한다');
   rememberTime(leg.props.origin, leg.props.destination, { mode: 'WALK', durationMin: 15 });
   ui.refresh();
-  assert.match(times(ui)[0], /6시간 45분 남음$/);
+  assert.match(rows(ui)[0], /필수만6시간 45분 남음/, '모두 아는 시간이면 약을 붙이지 않는다');
+  assert.doesNotMatch(rows(ui)[0], /어림/);
   assert.equal(ui.find('directions').length, 1, '다시 계산하면서 새로 조회하지 않는다');
 });
 
 test('시각이 없으면 안을 만들지 않고 먼저 넣으라고 알린다', async (t) => {
   const ui = await openEditor(t, { route: saved({ startTime: null }) });
-  await press(ui, '안 만들기');
+  await press(ui, '자동으로 짜기');
   assert.match(ui.log.alerts.at(-1), /시작 시각과 돌아갈 시각/);
   assert.deepEqual([tabs(ui), cards(ui)], [[], [1, 2, 3, 4]]);
+});
+
+test('돌아갈 시각이 없으면 모두 걸리는 시간을 적고, 위치를 모르면 막대를 그리지 않는다', async (t) => {
+  const [first, second] = [google(1), google(2, { travel: manual(20) })];
+  const ui = await openEditor(t, { route: saved({ endTime: null, otherPlans: [{ plan: 'B', places: [first, second] }, { plan: 'C', places: [] }] }) });
+  assert.match(rows(ui)[1], /모두 2시간 20분/);
+  assert.equal(bars(ui)[1], 'stay move stay');
+  assert.match(rows(ui)[2], /빈 안담은 장소 없음/);
+  assert.equal(bars(ui).length, 2);
 });
 
 test('저장한 일정 화면에서도 안마다 남는 시간을 보이고, 만들기는 없다', async () => {
   const ui = await openScreen('mapdetail.jsx', { params: { id: 'hash-55' }, viteEnv, nested,
     api: { get: () => saved({ otherPlans: [{ plan: 'B', places: [google(1, { travel: null }), google(2, { travel: manual(20) })] }] }) } });
   await ui.settle();
-  assert.equal(times(ui).length, 2);
-  assert.match(times(ui)[1], /1B 2곳 · 6시간 40분 남음$/, '모두 아는 시간이면 약을 붙이지 않는다');
-  assert.equal(buttons(ui, '안 만들기').length, 0);
+  assert.equal(rows(ui).length, 2);
+  assert.match(rows(ui)[1], /6시간 40분 남음장소 1 · 장소 2$/, '모두 아는 시간이면 약을 붙이지 않는다');
+  assert.equal(buttons(ui, '자동으로 짜기').length, 0);
 });

@@ -105,8 +105,9 @@ async function openEditor(t, route = saved()) {
 test('빠진 장소를 누르면 넣고, 경로를 새로 조회하지 않으며, 저장한다', async (t) => {
   const ui = await openEditor(t);
   assert.equal(rows(ui).length, 2);
-  assert.match(rows(ui)[0], /장소 3.*들르면 약 \+\d+시간.*초과/);
-  assert.match(rows(ui)[1], /장소 4.*들르면 약 \+1시간.*가능.*남음/);
+  assert.match(rows(ui)[0], /장소 3들르면 약 .*초과약 \+\d+시간/);
+  assert.match(rows(ui)[1], /장소 4들르면 약 .*남음약 \+1시간/);
+  assert.equal(textOf(ui.find('h4')[0]), '더 들를 수 있는 곳', '어림한 구간이 있으면 하루 합계와 다른 시간을 제목에 적지 않는다');
   await ui.press(button(ui, /장소 4.*넣기/));
   assert.deepEqual([...cards(ui)].sort(), [1, 2, 4]);
   assert.equal(rows(ui).length, 1);
@@ -115,6 +116,13 @@ test('빠진 장소를 누르면 넣고, 경로를 새로 조회하지 않으며
   await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '수정하기')[0]);
   const { places, days } = ui.log.put[0].body;
   assert.deepEqual([places[0].length, days[0].spare, days[0].otherPlans[0].places.length], [3, [], 3]);
+});
+
+test('이동 시간을 모두 알면 제목에 남는 시간을 적는다', async (t) => {
+  const route = saved();
+  route.places[0][1].travel = { mode: 'BUS', min: 20, source: 'manual' };
+  const ui = await openEditor(t, route);
+  assert.equal(textOf(ui.find('h4')[0]), '남는 3시간 40분에 들를 수 있는 곳');
 });
 
 test('안에서 뺀 선택 장소는 목록에 남고, 목록에서 지우면 사라진다', async (t) => {
@@ -131,8 +139,8 @@ test('안에서 뺀 선택 장소는 목록에 남고, 목록에서 지우면 �
 
 test('안을 지워도 그 안에만 있던 선택 장소는 남는다', async (t) => {
   const ui = await openEditor(t);
-  await ui.press(button(ui, /1일차 B안/));
-  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '1B 지우기')[0]);
+  await ui.press(ui.find('day-plan')[1]);
+  await ui.press(ui.find((node) => node.type === 'button' && textOf(node) === '이 안 지우기')[0]);
   assert.match(ui.asked[0], /선택 장소는/);
   assert.deepEqual(cards(ui), [1, 2]);
   assert.deepEqual(rows(ui).map((text) => text.match(/장소 \d/)[0]).sort(), ['장소 3', '장소 4']);
