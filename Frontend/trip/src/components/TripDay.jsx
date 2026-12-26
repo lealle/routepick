@@ -172,6 +172,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
     choose(null);
   } });
   const menu = useRef(null);
+  const currentLabel = Number.isFinite(now) && now >= 1440 ? '진행 중' : '오늘';
   const dateOf = number => [calendar[number-1]?.number, calendar[number-1]?.weekday].filter(Boolean).join(' ');
   const countOf = number => (itinerary['day' + number]?.length ?? 0) + '곳';
 
@@ -195,10 +196,10 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
     </div>
     <nav className="rt-dates" aria-label="날짜 바로가기" {...(calendar.length <= FIT_DAYS && { ...hands, 'data-swipe': true })}>
       {calendar.map((date, j) => <button key={j} onClick={() => pickDay(j+1)}
-        aria-label={`${j+1}일차 ${date?.label ?? ''}${today === j+1 ? ' 오늘' : ''}`}
+        aria-label={`${j+1}일차 ${date?.label ?? ''}${today === j+1 ? ' ' + currentLabel : ''}`}
         aria-current={day === j+1 ? 'date' : undefined}
         ref={el => { if (el && day === j+1 && el.parentElement.scrollWidth > el.parentElement.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
-        <b>{j+1}일차</b><span>{dateOf(j+1)}{today === j+1 && <em> 오늘</em>}</span></button>)}
+        <b>{j+1}일차</b><span>{dateOf(j+1)}{today === j+1 && <em> {currentLabel}</em>}</span></button>)}
     </nav>
     <div className="rt-map" ref={map}>
       {demo ? <DemoMap /> : <DayMap center={center} stops={stops} start={start} end={end}

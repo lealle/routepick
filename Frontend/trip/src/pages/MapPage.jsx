@@ -22,7 +22,7 @@ import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
-import { draftPlaceIds, draftSize, dropFound, findDraft, isGuestCopy, keepDraft, openDraft } from '../lib/draft';
+import { draftPlaceIds, draftSize, dropFound, findDraft, findOther, isFirstLogin, isGuestCopy, keepDraft, loginCount, offerDraft, openDraft } from '../lib/draft';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
 import { hasPosition, loadPlaceDetails } from '../lib/placeDetails';
 import { notify } from '../lib/notify';
@@ -798,41 +798,87 @@ const MapPage = ({
   const [draft, setDraft] = useState(() => findDraft(memberId, routeId));
   const kept = useRef(null); // 이 화면이 마지막으로 보관한 것
   const taken = useRef(null); // 이어서 하기로 했지만 아직 이 화면의 것으로 보관하지 못한 것
+  // 로그인하지 않고 이 화면에서 짠 내용이 있으면 { login, member }(lib/draft.js의 표시). 로그인해도 이어서 하기를 고르거나 저장할 때까지 남는다.
+  const guestWork = useRef(null);
+  const isGuestWork = () => memberId !== null && guestWork.current !== null;
   const dropMine = () => {
-    [kept, taken].forEach((mine) => { dropFound(mine.current); mine.current = null; });
+    // 처음 로그인한 회원이 아니면 다른 사람이 쓴 것일 수 있어 지우지 않는다
+    const canDrop = !isGuestWork() || isFirstLogin(guestWork.current, memberId);
+    [kept, taken].forEach((mine) => { if (canDrop) dropFound(mine.current); mine.current = null; });
+    guestWork.current = null;
   };
+  // 화면을 열어 둔 채 다른 탭에서 다른 회원으로 로그인하면 앞 회원에게 묻던 것을 거둔다.
+  const [isOtherAccount, setIsOtherAccount] = useState(false);
+  const hasOtherAccount = () => {
+    let isOther = false;
+    try { checkAccount(); } catch { isOther = true; }
+    setIsOtherAccount(isOther);
+    return isOther;
+  };
+  useEffect(() => {
+    window.addEventListener('storage', hasOtherAccount);
+    return () => window.removeEventListener('storage', hasOtherAccount);
+    // 계정이 바뀔 때만 다시 등록한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberId]);
   const [editVersion, setEditVersion] = useState(undefined); // 이어서 하는 내용의 바탕이 된 버전. 그 뒤 고친 일정이면 서버가 알려 준다
   const [isResuming, setIsResuming] = useState(false);
   const baseVersion = editVersion ?? currentRoute?.editVersion;
-  const asking = isReady && !isLoading && draft !== null && draft.content !== content;
+  // 로그인하기 전의 것은 열려 있는 내용과 같아도 이 회원이 이어서 할지 묻는다.
+  const isSame = draft?.content === content;
+  const isPending = isReady && !isLoading && draft !== null && draft.viewer === memberId && (!isSame || isGuestCopy(draft, memberId, routeId));
+  const asking = isPending && !isOtherAccount;
   useEffect(() => {
-    if (!isReady || isLoading || asking) return;
+    if (!isReady || isLoading) return;
+    if (draft && draft.viewer !== memberId) { setDraft(findDraft(memberId, routeId)); return; } // 로그인하기 전에 찾은 것이다
+    if (memberId === null) guestWork.current = unsaved ? { login: loginCount() } : null;
+    const isHeld = isGuestWork() && unsaved;
+    if (isPending && !isHeld) return;
+    // 날짜를 고르지 않은 새 일정은 언제나 오늘부터 시작한다.
+    const dates = trip ?? (!routeId && scheduleData ? { title: '', startDate: schedule.startDate, endDate: schedule.endDate } : null);
+    const info = { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion };
+    if (isHeld) { // 로그인만으로는 회원 것이 되지 않는다. 고를 때까지 로그인 전 초안에 이어서 보관한다
+      const canTake = isFirstLogin(guestWork.current, memberId);
+      if (!findOther(null, routeId, [kept.current, taken.current])) kept.current = keepDraft(null, routeId, info, undefined, guestWork.current) ?? kept.current;
+      if (canTake && !(isSame && isGuestCopy(draft, memberId, routeId))) setDraft(offerDraft(memberId, routeId, info));
+      return;
+    }
     if (draft) { // 보관한 것과 같은 내용이 이미 열려 있다
       taken.current = draft;
       setDraft(null);
     }
     if (!unsaved) { dropMine(); return; }
-    // 이어받아 처음 보관할 때는 그사이 다른 탭에서 더 고친 것을 덮지 않고 먼저 묻는다. 새 탭에서 로그인한 때도 같다.
-    const from = taken.current ?? (isGuestCopy(kept.current, memberId, routeId) ? kept.current : null);
-    const newer = from && findDraft(memberId, routeId);
-    if (newer && newer.at > from.at && newer.content !== content) { setDraft(newer); return; }
-    // 날짜를 고르지 않은 새 일정은 언제나 오늘부터 시작한다.
-    const dates = trip ?? (!routeId && scheduleData ? { title: '', startDate: schedule.startDate, endDate: schedule.endDate } : null);
-    const done = keepDraft(memberId, routeId, { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion });
+    // 다른 탭에서 고쳤거나 로그인하기 전의 것을 이어받을 때 이미 있던 것은 덮지 않고 먼저 묻는다.
+    const other = findOther(memberId, routeId, [kept.current, taken.current]);
+    if (other && other.content !== content) { setDraft(other); return; }
+    const done = keepDraft(memberId, routeId, info, undefined, guestWork.current ?? undefined);
     if (done) {
-      if (isGuestCopy(from, memberId, routeId)) dropFound(from); // 남기면 다음에 로그인한 다른 회원에게 보인다
+      if (isGuestCopy(taken.current, memberId, routeId)) dropFound(taken.current); // 회원 것으로 보관했으므로 사본은 지운다
       kept.current = done;
       taken.current = null;
     }
     // 일정에서 저장되는 값은 모두 content에 들어 있다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, isLoading, asking, unsaved, content, reviewing, dayCount, baseVersion, memberId, routeId]);
+  }, [isReady, isLoading, draft, isPending, unsaved, content, reviewing, dayCount, baseVersion, memberId, routeId]);
   const resumeDraft = async () => {
+    if (hasOtherAccount()) return;
+    if (isGuestWork() && isSame) { // 로그인하기 전부터 열려 있던 내용이라 다시 받지 않는다
+      taken.current = kept.current ?? draft;
+      kept.current = null;
+      guestWork.current = null;
+      setActiveTab('itinerary');
+      setDraft(null);
+      return;
+    }
+    const login = loginCount();
     if (!canEdit()) return;
     if (unsaved && !await askYes('지금 담은 내용 대신 보관한 일정을 열까요? 지금 담은 내용은 사라져요.', '열기')) return;
+    if (memberId !== null && hasOtherAccount()) return;
     setIsResuming(true);
     const details = await loadPlaceDetails(draftPlaceIds(draft), API_KEY);
     setIsResuming(false);
+    // 장소 응답이 오는 사이 다른 탭에서 계정이 바뀔 수 있다.
+    if (memberId !== null && hasOtherAccount()) return;
     const count = (status) => [...details.values()].filter((place) => place.status === status).length;
     if (count('failed') > 0) {
       notify('장소 정보를 받지 못해 아직 열지 못했어요. 보관한 일정은 그대로 있으니 연결을 확인하고 다시 눌러주세요.', 'error');
@@ -850,10 +896,12 @@ const MapPage = ({
     if (first && !routeId) setMapCenter({ lat: first.lat, lng: first.lng }); // 저장한 일정은 경로에 맞춰 이미 옮겼다
     setActiveTab('itinerary');
     taken.current = draft;
+    // 여는 사이 로그인했어도 로그인하지 않고 연 것은 로그인 전의 내용이다
+    guestWork.current = memberId === null ? { login } : null;
     setDraft(null);
   };
   const discardDraft = async () => {
-    if (!await askYes('보관한 일정을 지울까요? 되돌릴 수 없어요.', '지우기')) return;
+    if (hasOtherAccount() || !await askYes('보관한 일정을 지울까요? 되돌릴 수 없어요.', '지우기') || hasOtherAccount()) return;
     dropFound(draft);
     // 로그인 전후의 것이 둘 다 있었거나 다른 탭에서 더 고쳤으면 남은 것을 이어서 묻는다. 지금 열어 둔 것은 묻지 않는다.
     const rest = findDraft(memberId, routeId);
@@ -1148,9 +1196,9 @@ const MapPage = ({
               <div className="rp-draft" role="status">
                 <p><strong>저장하지 않은 일정이 있어요</strong>{draftTime(draft.at)} · 장소 {draftSize(draft)}곳</p>
                 {routeId && draft.editVersion !== currentRoute?.editVersion && <p>그 뒤에 이 일정을 다시 저장했어요. 이어서 저장할 때 덮어쓸지 다시 물어봐요.</p>}
-                {unsaved && <p>고르기 전에는 지금 담는 내용이 보관되지 않아요.</p>}
+                {unsaved && !isSame && <p>고르기 전에는 지금 담는 내용이 보관되지 않아요.</p>}
                 <button type="button" disabled={isBusy} onClick={resumeDraft}>{isResuming ? '여는 중' : '이어서 하기'}</button>
-                <button type="button" data-quiet disabled={isBusy} onClick={discardDraft}>지우기</button>
+                {!isSame && <button type="button" data-quiet disabled={isBusy} onClick={discardDraft}>지우기</button>}
               </div>
             )}
 
@@ -1322,7 +1370,7 @@ const MapPage = ({
                     {undo && <UndoRemove {...undo} busy={isBusy} />}
                     {!isLoggedIn && (
                       <p className="rp-login-tip">
-                        저장하려면 <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>하고 돌아와주세요.
+                        이 탭을 열어 둔 채 <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>한 뒤 돌아와 저장하세요.
                       </p>
                     )}
                     {saveFailed && !isSaving && !editConflict && !saveKeyReused && (

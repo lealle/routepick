@@ -31,7 +31,7 @@ class RouteControllerMemberRoutesTest {
 
     @Test
     void 비로그인이면_회원별_일정_목록은_401이다() {
-        ResponseEntity<List<RouteListItemDto>> response = controller.getRoutesByMember(1L, null);
+        ResponseEntity<List<RouteListItemDto>> response = controller.getRoutesByMember(1L, null, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(routeService, never()).getRoutesByMember(any());
@@ -41,7 +41,7 @@ class RouteControllerMemberRoutesTest {
     void 다른_회원의_일정_목록은_403이다() {
         TravelUser me = TravelUser.builder().id(1).build();
 
-        ResponseEntity<List<RouteListItemDto>> response = controller.getRoutesByMember(2L, me);
+        ResponseEntity<List<RouteListItemDto>> response = controller.getRoutesByMember(2L, null, me);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         verify(routeService, never()).getRoutesByMember(any());
@@ -53,7 +53,7 @@ class RouteControllerMemberRoutesTest {
         List<RouteListItemDto> routes = List.of();
         when(routeService.getRoutesByMember(1000L)).thenReturn(routes);
 
-        ResponseEntity<List<RouteListItemDto>> response = controller.getRoutesByMember(1000L, me);
+        ResponseEntity<List<RouteListItemDto>> response = controller.getRoutesByMember(1000L, null, me);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isSameAs(routes);

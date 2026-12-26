@@ -27,7 +27,7 @@ test('signup starts a session from the registration response', async () => {
   const form = readFileSync(new URL('../src/pages/SignUp/SignupComponent.jsx', import.meta.url), 'utf8');
   const values = new Map(), calls = [];
   const ctx = vm.createContext({
-    isFormValid: true, formData: {}, notify() {}, destination: '/', withReturn: screen => screen,
+    isFormValid: true, formData: {}, notify() {}, countLogin() {}, destination: '/', withReturn: screen => screen,
     localStorage: { setItem: (key, value) => values.set(key, value) },
     setUser: user => { ctx.member = user.memberId; },
     setIsLoggedIn: active => { ctx.active = active; },
@@ -70,7 +70,7 @@ test('login saves the returned user and does not log failed request data', async
   const context = {
     console: { error: (...args) => events.push(args) },
     localStorage: { setItem: (key, value) => values.set(key, value) },
-    setUser() {}, setIsLoggedIn() {},
+    setUser() {}, setIsLoggedIn() {}, countLogin() {},
     api: { post: async (url, body) => {
       assert.equal(url, '/sts/api/v1/auth/authenticate');
       if (body.password === 'sentinel-in') throw { config: { data: body } };

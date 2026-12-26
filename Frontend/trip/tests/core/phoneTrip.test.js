@@ -20,6 +20,7 @@ test('저장한 일정의 날짜 제목에 며칠째인지와 날짜, 요일이 
 });
 
 test('날짜 줄을 누르면 그날로 옮기고 누른 날을 표시한다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12) }); // 떠나기 전. 여행 중이면 오늘부터 보인다
   const ui = await openTrip([[1], [], [3]]);
   t.after(ui.close);
   await ui.settle();

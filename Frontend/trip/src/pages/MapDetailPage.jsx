@@ -21,11 +21,12 @@ import { useParams } from 'react-router-dom'; // ★ 필수 import
 import Button from 'react-bootstrap/Button';
 import { scrollToStop } from '../lib/scrollToStop';
 import { switchPlan } from '../lib/dayPlans';
-import { calendarDay, sortedDayKeys } from '../lib/itinerary';
-import { lodgingsOf } from '../lib/lodging';
+import { writtenEnd } from '../lib/dayTime';
+import { calendarDay, daySpan, sortedDayKeys } from '../lib/itinerary';
+import { dayEnds, lodgingsOf } from '../lib/lodging';
 import { hasOptional } from '../lib/needs';
 import { holdTop } from '../lib/holdTop';
-import { tripDayOn } from '../lib/today';
+import { lateMinute, tripDayOn } from '../lib/today';
 
 const CUSTOM_COLOR = "#6C5CE7";
 const CLOCK_MS = 15 * 1000;
@@ -54,9 +55,20 @@ const MapDetailPage = ({
 
   // 여행 중에는 오늘부터 보인다. 분이 바뀔 때만 다시 그리고, 화면을 켜 둔 채 날이 바뀌면 다음 날로 옮긴다.
   const [now, setNow] = useState(() => new Date());
-  const tripDay = tripDayOn(scheduleData?.startDate, scheduleData?.endDate, now);
+  // 마지막 날 일정이 자정을 넘기면 끝날 때까지 그날이 오늘이다. 다른 안을 눌러 봐도 바뀌지 않게 저장한 안으로 본다.
+  const { startDate, endDate } = scheduleData ?? {};
+  const lastDay = daySpan(startDate, endDate);
+  const end = useMemo(() => writtenEnd({ ...savedDayInfo?.[`day${lastDay}`], ...dayEnds(savedDayInfo, lastDay, lastDay),
+    places: savedItinerary[`day${lastDay}`] ?? [] }), [savedItinerary, savedDayInfo, lastDay]);
+  const late = lateMinute(startDate, endDate, now, end);
+  const clock = late ?? now;
+  const tripDay = late === null ? tripDayOn(startDate, endDate, now) : lastDay;
   const today = tripDay && itineraryByDay[`day${tripDay}`] ? tripDay : null;
   const isTravelling = today !== null;
+  // 여행이 끝나 오늘이 없어져도 보던 날을 1일차나 전체로 되돌리지 않는다.
+  const [lastToday, setLastToday] = useState(today);
+  if (isTravelling && today !== lastToday) setLastToday(today);
+  const openDay = today ?? lastToday;
   useEffect(() => {
     if (!isTravelling) return undefined;
     const minuteOf = (date) => Math.floor(date / 60000);
@@ -70,8 +82,8 @@ const MapDetailPage = ({
   }, [today]);
   // 지도에 보이는 날. 고르기 전에는 여행 중이면 오늘, 아니면 전체다. 날이 바뀌면 전체를 고른 때를 빼고 새 오늘을 보인다.
   const [chosen, setChosen] = useState(null);
-  const showDay = useCallback((next) => setChosen({ ...next, on: today }), [today]);
-  const view = useMemo(() => (chosen && (chosen.day === null || chosen.on === today) ? chosen : { day: today && `day${today}` }), [chosen, today]);
+  const showDay = useCallback((next) => setChosen({ ...next, on: openDay }), [openDay]);
+  const view = useMemo(() => (chosen && (chosen.day === null || chosen.on === openDay) ? chosen : { day: openDay && `day${openDay}` }), [chosen, openDay]);
   const mapDay = itineraryByDay[view.day]?.length ? view.day : null; // 갈 곳이 없는 날에는 전체를 보인다
   const shownPlaces = mapDay && itineraryByDay[mapDay];
   // 지도는 보이는 날의 장소에 맞춘다. 다른 날의 안을 바꿔 봐도 옮기지 않는다.
@@ -103,8 +115,8 @@ const MapDetailPage = ({
 
   if (phone) return (
     <Provider {...providerProps}>
-      <TripDay key={id + '-' + today} schedule={scheduleData} calendar={calendar} itinerary={itineraryByDay}
-        dayInfo={dayInfo} now={now} today={today} center={mapCenter} demo={demo} editTo={isOwner ? '/map/' + id : null}>
+      <TripDay key={id + '-' + openDay} schedule={scheduleData} calendar={calendar} itinerary={itineraryByDay}
+        dayInfo={dayInfo} now={clock} today={today} center={mapCenter} demo={demo} editTo={isOwner ? '/map/' + id : null}>
         {renderList}
       </TripDay>
     </Provider>
@@ -167,9 +179,9 @@ const MapDetailPage = ({
   </div>
 </div>
 
-          {dayKeys.length > 1 && <DayBar list={itineraryList} view={view} onView={showDay} today={today && `day${today}`} days={dayKeys.map((key, i) => (
+          {dayKeys.length > 1 && <DayBar list={itineraryList} view={view} onView={showDay} today={late === null && today && `day${today}`} days={dayKeys.map((key, i) => (
             { key, name: `${i + 1}일차`, date: calendar[i], color: DAY_COLORS[i % DAY_COLORS.length] }))} />}
-          {today && <TodayBar day={today} date={calendar[today - 1].label} now={now} itinerary={itineraryByDay}
+          {today && <TodayBar day={today} date={calendar[today - 1].label} now={clock} itinerary={itineraryByDay}
             dayInfo={dayInfo} count={dayKeys.length} color={DAY_COLORS[(today - 1) % DAY_COLORS.length]} mapLinks={!demo} />}
           <div className="itinerary-tab" ref={itineraryList}>
             {renderList()}

@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import api from './axiosConfig';
-import { dropAllDrafts } from '../../lib/draft.js';
+import { countLogin, dropAllDrafts } from '../../lib/draft.js';
 
 const AuthContext = createContext(null);
 
@@ -72,6 +72,7 @@ export const AuthProvider = ({ children }) => {
         !Number.isInteger(user_id) || user_id <= 0) return false;
 
     const userInfo = { memberId: user_id };
+    countLogin(); // 로그인하기 전의 초안은 처음 로그인한 회원만 이어서 할 수 있다
     localStorage.setItem('user', JSON.stringify(userInfo));
     localStorage.setItem('refresh_token', refresh_token);
     localStorage.setItem('access_token', access_token);

@@ -4,22 +4,28 @@ import assert from 'node:assert/strict';
 import { googlePlace, ids, savedRoute, searched, sentIds } from './editorHarness.js';
 import { fakeWindow } from './fakeBrowser.js';
 import { addFromMap, openScreen } from './screenHarness.js';
-import { dropAllDrafts, findDraft, keepDraft } from '../../src/lib/draft.js';
+import { countLogin, dropAllDrafts, findDraft, keepDraft } from '../../src/lib/draft.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const nested = { TabButton: 'components/TabButton.jsx', ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', MapPage: 'pages/MapPage.jsx' };
 
 /** 브라우저 저장소. 값은 객체의 속성으로 보여 Object.keys로 셀 수 있다. */
-function useStorage(t, start = {}) {
-  const storage = Object.create({
-    getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; },
-    setItem(key, value) { this[key] = String(value); },
-    removeItem(key) { delete this[key]; },
-  });
-  Object.assign(storage, start);
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+const fakeStorage = (start) => Object.assign(Object.create({
+  getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; },
+  setItem(key, value) { this[key] = String(value); },
+  removeItem(key) { delete this[key]; },
+}), start);
+/** 탭을 옮긴다. localStorage는 모든 탭이 함께 쓰고 sessionStorage는 탭마다 따로다. 새 탭이면 비어 있다. 옮긴 탭을 돌려준다. */
+function useTab(tab = fakeStorage()) {
+  Object.defineProperty(globalThis, 'sessionStorage', { value: tab, configurable: true, writable: true });
+  return tab;
+}
+function useStorage(t, start) {
+  const storage = fakeStorage(start);
+  const before = ['localStorage', 'sessionStorage'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true });
-  t.after(() => (before ? Object.defineProperty(globalThis, 'localStorage', before) : delete globalThis.localStorage));
+  useTab();
+  t.after(() => before.forEach(([name, old]) => (old ? Object.defineProperty(globalThis, name, old) : delete globalThis[name])));
   return storage;
 }
 const drafts = (storage) => Object.keys(storage).filter((key) => key.startsWith('rp-draft:'));
@@ -143,10 +149,11 @@ test('다른 회원의 것은 보이지 않고, 로그인 전에 짜던 것은 �
   assert.equal(findDraft(7, null), null);
   assert.doesNotMatch((await open()).text, /저장하지 않은 일정이 있어요/);
   keepDraft(null, null, content);
+  countLogin();
   assert.equal(findDraft(7, null).places[0][0].googlePlaceId, 'test-place-01');
   storage.access_token = 'x';
   dropAllDrafts();
-  assert.deepEqual(Object.keys(storage), ['access_token'], '로그아웃하면 보관한 일정만 모두 지운다');
+  assert.deepEqual(Object.keys(storage), ['rp-logins', 'access_token'], '로그아웃하면 보관한 일정만 모두 지운다');
 });
 
 test('로그인 전후의 것이 둘 다 있으면 나중에 고친 것을 연다', (t) => {
@@ -155,6 +162,7 @@ test('로그인 전후의 것이 둘 다 있으면 나중에 고친 것을 연�
   const opened = (now) => findDraft(7, undefined, now)?.places.flat().map(({ googlePlaceId }) => googlePlaceId);
   keepDraft(7, undefined, stop(1), DAY);
   keepDraft(null, undefined, stop(2), 2 * DAY);
+  countLogin();
   assert.deepEqual(opened(3 * DAY), ['test-place-02'], '로그인하기 전에 새로 짠 일정');
   keepDraft(7, undefined, stop(3), 4 * DAY);
   assert.deepEqual(opened(5 * DAY), ['test-place-03'], '로그인한 뒤 다시 고친 일정');
@@ -202,6 +210,7 @@ test('지우면 물어본 것만 지우고 남은 것을 이어서 묻는다', a
   put(7, 1, 9000);
   put(null, 2, 1000);
   put(8, 3, 500);
+  countLogin();
   const ui = await open();
   await discard(ui);
   assert.deepEqual(seen(storage), { '7:new': '1', '8:new': '3' });
@@ -222,6 +231,7 @@ test('지우는 동안 다른 탭에서 더 고친 것은 지우지 않고 그�
 test('로그인하기 전의 것을 이어서 하면 회원 것으로 보관하고 사본을 지워 다음 회원에게 보이지 않는다', async (t) => {
   const storage = useStorage(t);
   put(null, 2, 1000);
+  countLogin();
   const ui = await open();
   await resume(ui);
   assert.deepEqual(seen(storage), { '7:new': '2' });
@@ -233,11 +243,15 @@ test('회원 것으로 보관하지 못하면 두 초안을 모두 두고, 다�
   const storage = useStorage(t);
   put(7, 1, 9000);
   put(null, 2, 1000);
+  countLogin();
   const recover = failWrites(storage, 'rp-draft:7:new');
   const ui = await open();
   await resume(ui);
   assert.deepEqual(cards(ui), ['장소 2']);
   assert.deepEqual(seen(storage), { '7:new': '1', 'guest:new': '2' });
+  assert.equal(isAsking(ui), true, '회원이 전에 짜던 것을 덮기 전에 묻는다');
+  await discard(ui);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
   recover();
   await add(ui, searched(3));
   assert.deepEqual(seen(storage), { '7:new': '23' });
@@ -247,6 +261,7 @@ for (const [name, from] of [['로그인하기 전의 것을', null], ['내 것�
   test(`${name} 이어서 하려는 사이 다른 탭에서 더 고쳤으면 덮지 않고 그것을 먼저 묻는다`, async (t) => {
     const storage = useStorage(t);
     put(from, 2, 1000);
+    countLogin();
     const ui = await open({ api: { google: (id) => { if (id.endsWith('2')) put(7, 4, 0); return googlePlace(id); } } });
     await resume(ui);
     assert.equal(seen(storage)['7:new'], '4');
@@ -258,16 +273,20 @@ for (const [name, from] of [['로그인하기 전의 것을', null], ['내 것�
   });
 }
 
-test('새 탭에서 로그인해도 보관한 뒤에 사본을 지우고, 더 나중에 고친 회원 초안은 덮지 않는다', async (t) => {
+test('새 탭에서 로그인해도 이어서 하기를 골라야 회원 것으로 보관하고 사본을 지우며, 회원 초안은 덮지 않는다', async (t) => {
   const storage = useStorage(t);
   const session = { user: null };
   const modules = { AuthContext: { useAuth: () => ({ user: session.user, isLoggedIn: Boolean(session.user) }) } };
-  const login = async (ui) => { session.user = { memberId: 7 }; ui.refresh(); await ui.settle(); };
+  const login = async (ui) => { countLogin(); session.user = { memberId: 7 }; ui.refresh(); await ui.settle(); };
   const first = await open({ modules });
   await add(first, searched(2));
   assert.deepEqual(seen(storage), { 'guest:new': '2' });
   await login(first);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' }, '로그인만으로는 회원 것이 되지 않는다');
+  assert.equal(isAsking(first), true);
+  await resume(first);
   assert.deepEqual(seen(storage), { '7:new': '2' });
+  assert.deepEqual(first.log.google, [], '이미 열려 있는 내용은 다시 조회하지 않는다');
   first.close();
 
   storage.removeItem('rp-draft:7:new');
@@ -277,6 +296,9 @@ test('새 탭에서 로그인해도 보관한 뒤에 사본을 지우고, 더 �
   put(7, 4, -1000);
   await login(second);
   assert.deepEqual(seen(storage), { 'guest:new': '2', '7:new': '4' });
+  assert.equal(isAsking(second), true);
+  await resume(second);
+  assert.deepEqual(seen(storage), { 'guest:new': '2', '7:new': '4' }, '회원 초안을 어떻게 할지 고를 때까지 둘 다 남는다');
   assert.equal(isAsking(second), true);
 });
 
@@ -309,4 +331,259 @@ test('저장한 일정을 고치는 사이 다른 탭에서 더 고친 것은 �
   await ui.press(ui.find('rp-primary')[0]);
   assert.equal(ui.log.put.length, 1);
   assert.deepEqual(seen(storage), { '7:hash-55': '4' });
+});
+
+// 로그인하기 전의 초안은 그것을 쓴 탭에서, 쓴 뒤 처음 로그인한 회원만 이어서 할 수 있다. 그 밖에는 있다는 것도 보이지 않는다.
+const session = (user = null) => {
+  const now = { user };
+  const modules = { AuthContext: { useAuth: () => ({ user: now.user, isLoggedIn: Boolean(now.user) }) } };
+  const login = async (ui, memberId) => { countLogin(); now.user = { memberId }; ui.refresh(); await ui.settle(); };
+  return { modules, login };
+};
+const visit = async (memberId) => {
+  const ui = await open({ user: memberId ? { memberId } : null });
+  ui.close();
+  return isAsking(ui);
+};
+/** 로그인하지 않고 이 탭에서 n을 담은 뒤 화면을 떠난다. */
+const guestWrites = async (n) => { const ui = await open({ user: null }); await add(ui, searched(n)); ui.close(); };
+
+test('로그인 전의 초안은 쓴 탭에서만 이어서 할 수 있고, 다른 탭에는 있다는 것도 보이지 않는다', async (t) => {
+  const storage = useStorage(t);
+  const writer = globalThis.sessionStorage;
+  await guestWrites(2);
+  const kept = storage['rp-draft:guest:new'];
+  useTab();
+  countLogin();
+  const other = await open();
+  assert.equal(isAsking(other), false);
+  assert.doesNotMatch(other.text, /이어서 하기|지우기/);
+  await add(other, searched(3));
+  other.close();
+  assert.equal(storage['rp-draft:guest:new'], kept, '보지 못한 초안은 덮거나 지우지 않는다');
+  storage.removeItem('rp-draft:7:new');
+  useTab(writer);
+  const ui = await open();
+  assert.equal(isAsking(ui), true);
+  assert.equal(storage['rp-draft:guest:new'], kept, '보기만 해서는 바뀌지 않는다');
+  await resume(ui);
+  assert.deepEqual(seen(storage), { '7:new': '2' });
+});
+
+test('이어서 하지 않은 채 로그인이 끊기면 같은 탭에서도 다른 회원에게는 보이지 않고, 로그인하지 않으면 다시 열린다', async (t) => {
+  const storage = useStorage(t);
+  await guestWrites(2);
+  countLogin();
+  assert.equal(await visit(7), true);
+  countLogin(); // 로그아웃하지 않고 만료된 뒤 다른 회원이 로그인했다
+  assert.equal(await visit(8), false);
+  assert.equal(await visit(7), true, '먼저 물어본 회원에게는 다시 묻는다');
+  const guest = await open({ user: null });
+  await resume(guest);
+  assert.deepEqual(cards(guest), ['장소 2']);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
+});
+
+test('첫 회원이 지도를 열지 않고 로그인이 끊겨도 다음 회원에게 넘어가지 않는다', async (t) => {
+  const storage = useStorage(t);
+  await guestWrites(2);
+  countLogin();
+  countLogin();
+  assert.equal(await visit(8), false);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
+});
+
+test('쓴 탭이라도 그 뒤 다른 사람이 새로 쓴 로그인 전 초안은 보이지 않는다', async (t) => {
+  const storage = useStorage(t);
+  const writer = globalThis.sessionStorage;
+  put(null, 2, 1000);
+  useTab();
+  put(null, 3, 500);
+  useTab(writer);
+  countLogin();
+  assert.equal(await visit(7), false);
+  assert.deepEqual(seen(storage), { 'guest:new': '3' });
+});
+
+test('표시를 읽지 못하는 옛 초안과 탭 저장소를 쓸 수 없는 초안은 회원에게 보이지 않고 로그인하지 않으면 열린다', async (t) => {
+  useStorage(t);
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  await guestWrites(2);
+  countLogin();
+  assert.equal(await visit(7), false);
+  assert.equal(await visit(null), true);
+});
+
+test('로그인하지 않고 묻는 것을 보던 탭이 로그인하면 자기가 쓰지 않은 초안은 거둔다', async (t) => {
+  const storage = useStorage(t);
+  await guestWrites(2);
+  useTab();
+  const { modules, login } = session();
+  const ui = await open({ modules });
+  assert.equal(isAsking(ui), true);
+  await login(ui, 7);
+  assert.equal(isAsking(ui), false);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
+});
+
+test('쓰던 탭에서 로그인한 뒤 고르기 전에 고친 것도 로그인 전 초안에 이어서 보관한다', async (t) => {
+  const storage = useStorage(t);
+  const { modules, login } = session();
+  const ui = await open({ modules });
+  await add(ui, searched(2));
+  await login(ui, 7);
+  await add(ui, searched(3));
+  assert.deepEqual(seen(storage), { 'guest:new': '23' });
+  assert.equal(button(ui, '지우기'), undefined, '열려 있는 내용과 같은 초안에는 지우기를 두지 않는다');
+  ui.close();
+  const again = await open();
+  await resume(again);
+  assert.deepEqual(cards(again), ['장소 2', '장소 3']);
+  assert.deepEqual(seen(storage), { '7:new': '23' });
+});
+
+test('로그인 전에 보관하지 못한 내용도 로그인하면 이어서 할 수 있고, 회원 초안은 덮지 않는다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 1, 9000);
+  const recover = failWrites(storage, 'rp-draft:guest:new');
+  const { modules, login } = session();
+  const ui = await open({ modules });
+  await add(ui, searched(2));
+  await login(ui, 7);
+  assert.equal(isAsking(ui), true);
+  await resume(ui);
+  assert.deepEqual(seen(storage), { '7:new': '1' });
+  assert.deepEqual(cards(ui), ['장소 2']);
+  await discard(ui);
+  assert.deepEqual(seen(storage), { '7:new': '2' });
+  recover();
+});
+
+test('로그인한 뒤 고르기 전에 다른 탭이 새로 쓴 로그인 전 초안은 덮지 않고, 열려 있는 내용은 이어서 할 수 있다', async (t) => {
+  const storage = useStorage(t);
+  const { modules, login } = session();
+  const ui = await open({ modules });
+  await add(ui, searched(2));
+  await login(ui, 7);
+  const writer = globalThis.sessionStorage;
+  useTab();
+  put(null, 4, 0);
+  useTab(writer);
+  await add(ui, searched(3));
+  assert.deepEqual(seen(storage), { 'guest:new': '4' });
+  await resume(ui);
+  assert.deepEqual(seen(storage), { 'guest:new': '4', '7:new': '23' });
+});
+
+test('쓰던 탭이 첫 로그인을 놓치고 다른 회원으로 바뀌면 묻지 않고, 내용은 로그인 전 초안으로 남는다', async (t) => {
+  const storage = useStorage(t);
+  const { modules, login } = session();
+  const ui = await open({ modules });
+  await ui.press(ui.find('rp-day')[0]);
+  await add(ui, searched(2));
+  countLogin();
+  await login(ui, 8);
+  assert.equal(isAsking(ui), false);
+  await add(ui, searched(3));
+  assert.deepEqual(seen(storage), { 'guest:new': '23' });
+  await ui.press(ui.find('tab-button')[1]);
+  await ui.press(button(ui, '현재 순서 유지'));
+  await ui.press(ui.find('rp-primary')[0]);
+  assert.equal(ui.log.post.length, 1);
+  assert.deepEqual(seen(storage), { 'guest:new': '23' }, '저장해도 다른 사람의 초안일 수 있어 지우지 않는다');
+});
+
+test('묻는 사이 다른 탭에서 다른 회원이 로그인하면 묻던 것을 거두고, 돌아오면 다시 묻는다', async (t) => {
+  const storage = useStorage(t);
+  await guestWrites(2);
+  countLogin();
+  const listeners = new Set();
+  const browser = { addEventListener: (type, run) => type === 'storage' && listeners.add(run), removeEventListener: (type, run) => listeners.delete(run) };
+  const ui = await open({ window: { ...fakeWindow(), ...browser, confirm: () => true } });
+  assert.equal(isAsking(ui), true);
+  const becomes = async (memberId) => {
+    storage.user = JSON.stringify({ memberId });
+    listeners.forEach((run) => run({ key: 'user', newValue: storage.user }));
+    ui.refresh();
+    await ui.settle();
+  };
+  const stale = [button(ui, '이어서 하기'), button(ui, '지우기')];
+  storage.user = JSON.stringify({ memberId: 8 }); // 알림이 오기 전에 눌러도 마찬가지다
+  for (const node of stale) await ui.press(node);
+  assert.deepEqual(ui.log.google, []);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
+  await becomes(8);
+  assert.equal(isAsking(ui), false);
+  await becomes(7);
+  assert.equal(isAsking(ui), true);
+});
+
+test('이어서 하기로 해도 회원이 전에 짜던 것은 고를 때까지 덮지 않는다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 1, 9000);
+  await guestWrites(2);
+  countLogin();
+  const ui = await open();
+  await resume(ui);
+  assert.deepEqual(cards(ui), ['장소 2']);
+  assert.deepEqual(seen(storage), { '7:new': '1', 'guest:new': '2' });
+  await resume(ui);
+  assert.deepEqual(cards(ui), ['장소 1']);
+  assert.deepEqual(seen(storage), { '7:new': '1', 'guest:new': '2' }, '고르지 않은 쪽도 남는다');
+});
+
+for (const [name, user] of [['회원', { memberId: 7 }], ['로그인하지 않은 사람', null]]) {
+  test(`오래 열어 둔 ${name}의 탭은 다른 탭에서 더 고친 초안을 덮지 않고 먼저 묻는다`, async (t) => {
+    const storage = useStorage(t);
+    const slot = `${user?.memberId ?? 'guest'}:new`;
+    const ui = await open({ user });
+    await add(ui, searched(1));
+    useTab();
+    put(user?.memberId ?? null, 4, 0);
+    await add(ui, searched(2));
+    assert.deepEqual(seen(storage), { [slot]: '4' });
+    assert.equal(isAsking(ui), true);
+    await discard(ui);
+    assert.deepEqual(seen(storage), { [slot]: '12' });
+  });
+}
+
+test('로그인 전 초안을 여는 사이 로그인해도 고르기 전에는 회원 것이 되지 않는다', async (t) => {
+  const storage = useStorage(t);
+  put(null, 2, 1000);
+  useTab();
+  const { modules, login } = session();
+  let ui = null;
+  let during = null;
+  ui = await open({ modules, api: { google: async (id) => { during ??= login(ui, 7); return googlePlace(id); } } });
+  await resume(ui);
+  await during;
+  await ui.settle();
+  assert.deepEqual(cards(ui), ['장소 2']);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
+});
+
+test('로그아웃하면 이 탭의 표시도 지운다', async (t) => {
+  useStorage(t);
+  await guestWrites(2);
+  countLogin();
+  await visit(7);
+  globalThis.sessionStorage.other = 'x';
+  dropAllDrafts();
+  assert.deepEqual(Object.keys(globalThis.sessionStorage), ['other']);
+});
+
+test('초안의 장소 정보를 기다리는 사이 다른 회원으로 바뀌면 내용을 열지 않는다', async (t) => {
+  const storage = useStorage(t);
+  await guestWrites(2);
+  countLogin();
+  const ui = await open({ api: { google: (id) => {
+    storage.user = JSON.stringify({ memberId: 8 });
+    return googlePlace(id);
+  } } });
+  await resume(ui);
+  assert.equal(ui.log.google.length, 1);
+  assert.deepEqual(cards(ui), []);
+  assert.equal(isAsking(ui), false);
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
 });

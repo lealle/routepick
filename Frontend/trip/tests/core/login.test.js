@@ -12,10 +12,11 @@ const TOO_MANY = /여러 번 틀렸/;
 /** 로그인 화면을 채워 엽니다. 로그인 함수는 AuthContext.jsx의 실제 코드이고, respond가 서버 대신 답합니다. */
 async function openLogin(respond) {
   const sent = [];
+  const stored = [];
   const auth = read('pages/Login/AuthContext.jsx');
   const session = evaluate({
     api: { post: async (url, body) => { sent.push([url, body]); return { data: await respond(url) }; } },
-    localStorage: { setItem() {} }, setUser() {}, setIsLoggedIn() {},
+    localStorage: { setItem: (key) => stored.push(key) }, countLogin: () => stored.push('login'), setUser() {}, setIsLoggedIn() {},
   }, `${auth.slice(auth.indexOf('const login ='), auth.indexOf('const logout ='))}\nreturn { login, restore };`);
   const ui = await openScreen('pages/Login/LoginPage.jsx', {
     session, nested: { LoginComponent: 'pages/Login/LoginComponent.jsx' },
@@ -27,13 +28,14 @@ async function openLogin(respond) {
   const submit = () => { ui.find('form')[0].props.onSubmit({ preventDefault() {} }); ui.refresh(); };
   const button = () => ui.nodes.find((node) => node.props.type === 'submit');
   const notice = () => ui.find((node) => node.props.role === 'alert').length;
-  return { ui, sent, submit, button, notice };
+  return { ui, sent, stored, submit, button, notice };
 }
 
 test('로그인에 성공하면 알림창 없이 홈으로 간다', async () => {
-  const { ui, sent, submit, notice } = await openLogin(() => issued);
+  const { ui, sent, stored, submit, notice } = await openLogin(() => issued);
   submit();
   await ui.settle();
+  assert.deepEqual(stored, ['login', 'user', 'refresh_token', 'access_token'], '다른 탭이 새 로그인을 알기 전에 로그인 횟수부터 늘린다');
   assert.deepEqual(sent, [['/sts/api/v1/auth/authenticate', { email: 'demo@example.invalid', password: 'fixture-pass' }]]);
   assert.deepEqual(ui.log.alerts, []);
   assert.deepEqual(ui.log.navigate, ['/']);

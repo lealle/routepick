@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ import com.example.project.member.repository.MemberLikeRouteRepository;
 import com.example.project.member.repository.TravelUserRepository;
 import com.example.project.place.domain.Place;
 import com.example.project.review.repository.ReviewRepository;
+import com.example.project.route.domain.LastDayStop;
 import com.example.project.route.domain.Route;
 import com.example.project.route.domain.RouteDay;
 import com.example.project.route.domain.RoutePlace;
@@ -209,6 +211,35 @@ public class RouteService {
         return routes.stream()
                 .map(route -> new RouteListItemDto(route, firstPlaceByRoute.get(route.getId())))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 특정 회원의 일정 목록에, homeDate 당일이나 전날에 끝난 일정이면 마지막 날이 끝나는 시각을 더합니다.
+     * 그런 일정이 없으면 쿼리를 더하지 않고, 있으면 일정 수와 관계없이 한 번만 더합니다.
+     */
+    public List<RouteListItemDto> getRoutesByMember(Long memberId, LocalDate homeDate) {
+        List<RouteListItemDto> items = getRoutesByMember(memberId);
+        Map<Long, Integer> lastDays = new HashMap<>();
+        for (RouteListItemDto item : items) {
+            LocalDate end = item.getEndDate();
+            int lastDay = periodDays(item.getStartDate(), end);
+            if (lastDay > 0 && (end.equals(homeDate) || end.plusDays(1).equals(homeDate))) {
+                lastDays.put(item.getRouteId(), lastDay);
+            }
+        }
+        if (lastDays.isEmpty()) {
+            return items;
+        }
+        Map<Long, List<LastDayStop>> stops = routePlaceRepository
+                .findLastDayStops(lastDays.keySet(), Set.copyOf(lastDays.values())).stream()
+                .filter(stop -> lastDays.get(stop.routeId()) == stop.dayIndex())
+                .collect(Collectors.groupingBy(LastDayStop::routeId));
+        for (RouteListItemDto item : items) {
+            if (stops.containsKey(item.getRouteId())) {
+                item.setLastDayEndMinute(LastDayStop.endMinute(stops.get(item.getRouteId())));
+            }
+        }
+        return items;
     }
 
    

@@ -12,11 +12,13 @@ import com.example.project.route.service.RouteService;
 import com.example.project.member.domain.TravelUser;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -100,11 +102,13 @@ public class RouteController {
     /**
      * 특정 회원의 일정 목록 조회 — 본인만 볼 수 있습니다.
      * 비로그인은 401, 다른 회원 ID 는 403 으로 응답합니다.
+     * homeDate(YYYY-MM-DD, 화면이 보는 오늘)를 보내면 그날이나 전날에 끝난 일정에 lastDayEndMinute을 더합니다. 없으면 예전 목록 그대로입니다.
      * (GET /api/route/** 가 SecurityConfiguration 에서 permitAll 이라 여기서 직접 검사합니다.)
      */
     @GetMapping("/member/{memberId}")
     public ResponseEntity<List<RouteListItemDto>> getRoutesByMember(
             @PathVariable("memberId") Long memberId,
+            @RequestParam(name = "homeDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate homeDate,
             @AuthenticationPrincipal TravelUser loginUser
     ) {
         if (loginUser == null) {
@@ -114,7 +118,8 @@ public class RouteController {
                 || loginUser.getId().longValue() != memberId.longValue()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        return ResponseEntity.ok(routeService.getRoutesByMember(memberId));
+        return ResponseEntity.ok(homeDate == null
+                ? routeService.getRoutesByMember(memberId) : routeService.getRoutesByMember(memberId, homeDate));
     }
 
     /** 일정 수정 */

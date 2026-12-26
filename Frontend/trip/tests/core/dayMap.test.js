@@ -29,6 +29,7 @@ async function openTrip(t) {
 }
 
 test('처음에는 전체를 보이고, 날짜를 누르면 그날 번호만 남고 다른 날은 점과 옅은 선이 된다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12) }); // 떠나기 전. 여행 중이면 오늘부터 보인다
   const ui = await openTrip(t);
   assert.equal(ui.all().props['aria-pressed'], true);
   assert.deepEqual(ui.pins(true), []);
@@ -66,6 +67,7 @@ test('갈 곳이 없는 날을 누르면 지도는 전체를 보인다', async (
 });
 
 test('다른 날의 점을 누르면 그날로 바뀌고 목록에서 그 장소를 찾는다. 전체에서는 그대로 전체다', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12) }); // 떠나기 전. 여행 중이면 오늘부터 보인다
   const ui = await openTrip(t);
   const press = (day) => ui.press(ui.find('map-pin').find(({ props }) => props.day === day));
   await press(2);

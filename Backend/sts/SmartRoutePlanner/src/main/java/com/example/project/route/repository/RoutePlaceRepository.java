@@ -1,5 +1,6 @@
 package com.example.project.route.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -7,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.example.project.route.domain.LastDayStop;
 import com.example.project.route.domain.RoutePlace;
 
 /**
@@ -41,6 +43,18 @@ public interface RoutePlaceRepository extends JpaRepository<RoutePlace, Long> {
             + "AND rp.plan = COALESCE((SELECT d.plan FROM RouteDay d WHERE d.route = rp.route AND d.dayIndex = rp.dayIndex), 'A') "
             + "ORDER BY rp.route.id ASC, rp.dayIndex ASC, rp.orderIndex ASC")
     List<RoutePlace> findAllWithPlaceByRouteIds(@Param("routeIds") List<Long> routeIds);
+
+    /** 시작 시각을 적은 날의 고른 안 장소를 일정마다 순서대로 조회. 직접 찍은 장소도 있고, dayIndexes 중 어느 날인지는 부르는 쪽이 고릅니다. */
+    @Query("SELECT new com.example.project.route.domain.LastDayStop(rp.route.id, rp.dayIndex, rp.stayMin, "
+            + "rp.travel.source, rp.travel.min, d.startTime, d.endTime, "
+            + "CASE WHEN before.lodgingPlace.id IS NOT NULL OR before.lodgingCustom.name IS NOT NULL THEN 1 ELSE 0 END) "
+            + "FROM RoutePlace rp "
+            + "JOIN RouteDay d ON d.route = rp.route AND d.dayIndex = rp.dayIndex AND d.plan = rp.plan "
+            + "LEFT JOIN RouteDay before ON before.route = rp.route AND before.dayIndex = rp.dayIndex - 1 "
+            + "WHERE rp.route.id IN :routeIds AND rp.dayIndex IN :dayIndexes AND d.startTime IS NOT NULL "
+            + "ORDER BY rp.route.id ASC, rp.orderIndex ASC")
+    List<LastDayStop> findLastDayStops(@Param("routeIds") Collection<Long> routeIds,
+                                       @Param("dayIndexes") Collection<Integer> dayIndexes);
 
     @Modifying
     @Query("DELETE FROM RoutePlace rp WHERE rp.route.id IN (SELECT r.id FROM Route r WHERE r.user.id = :userId)")

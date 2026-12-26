@@ -32,13 +32,14 @@ function writeSelected(value) {
 
 // 다음에 갈 곳 { stop, waiting }. 머무는 시간을 적지 않은 곳은 종류마다 기본값이 다른데 일정 응답에는 종류가 없다.
 // 하루 목록과 같은 시각이 나오도록 이미 도착한 곳의 종류만 묻고, 받지 못하면 틀릴 수 있는 시각은 보이지 않는다.
-function useNextStop(places, day, now) {
+// late는 어젯밤부터 이어지는 여행인지다. 그런 여행으로는 Google에 새로 묻지 않고 자정 전에 받은 것만 쓴다(아래 두 훅도 같다).
+function useNextStop(places, day, now, late) {
   const [types, setTypes] = useState({}); // { 장소 ID: 종류 목록 }. 받지 못했으면 null
   const time = dayTime({ ...day, places: places.map(place => ({ ...place, types: types[place.googlePlaceId] })) });
   const reached = lastStop(time, now)?.arrive ?? -1;
   const guessed = time.stops.filter(({ place, isUsual, arrive }) => isUsual && place.googlePlaceId && arrive !== null && arrive <= reached)
     .map(({ place }) => place.googlePlaceId);
-  const wanted = guessed.filter(id => !(id in types)).join();
+  const wanted = late ? '' : guessed.filter(id => !(id in types)).join();
   useEffect(() => {
     if (!wanted) return;
     let live = true;
@@ -73,16 +74,16 @@ function useSchedule(active, now) {
   const stops = route?.places[day - 1] ?? [];
   const info = route?.days?.[day - 1];
   const start = route?.days?.[day - 2]?.lodging;
-  const { stop, waiting } = useNextStop(stops, { startTime: info?.startTime, start, end: info?.lodging }, now);
+  const { stop, waiting } = useNextStop(stops, { startTime: info?.startTime, start, end: info?.lodging }, active?.late ?? now, active?.late != null);
   if (failed) return { failed, retry: () => { setFailed(null); setAttempt(attempt + 1); } };
   if (!route || waiting) return { loading: !!routeKey };
   return { stops, stop, from: start && stop?.leg?.from === start ? '숙소에서' : '이전 장소에서' };
 }
 
-function useStopDetails(id, photos) {
+function useStopDetails(id, photos, late) {
   const [details, setDetails] = useState(null);
   useEffect(() => {
-    if (!id || findDemoPlace(id) || !key || !/^[\w-]+$/.test(id)) return;
+    if (late || !id || findDemoPlace(id) || !key || !/^[\w-]+$/.test(id)) return;
     const controller = new AbortController();
     fetch('https://places.googleapis.com/v1/places/' + id + '?languageCode=ko', {
       signal: controller.signal,
@@ -91,22 +92,22 @@ function useStopDetails(id, photos) {
       if (data && !controller.signal.aborted) setDetails({ id, data });
     }).catch(() => {});
     return () => controller.abort();
-  }, [id, photos]);
+  }, [id, photos, late]);
   return id && details?.id === id ? details.data : null;
 }
 
 // 첫 방문지와 다음 장소가 같으면 이미 받은 사진 정보를 재사용한다.
-function useCover(firstId, nextId, photo) {
+function useCover(firstId, nextId, photo, late) {
   const [loaded, setLoaded] = useState(null);
   const id = firstId !== nextId ? firstId : null;
   useEffect(() => {
-    if (!id) return;
+    if (late || !id) return;
     let live = true;
     loadPlacePhoto(id, key, undefined, 1170).then(image => {
       if (live) setLoaded({ id, image });
     });
     return () => { live = false; };
-  }, [id]);
+  }, [id, late]);
   if (id && loaded?.id !== id) return null;
   if (id && loaded?.image) return loaded.image;
   return photo?.name ? { url: placesPhotoUrl(photo.name, key, 1170), fromNext: true, ...creditOf(photo) } : null;
@@ -169,15 +170,16 @@ export function HomeMenu({ loggedIn, close }) {
 function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
   const { stops, stop, from, loading: detailLoading, failed, retry: retrySchedule } = useSchedule(active, now);
   const photos = readShowPhotos();
+  const late = active?.late != null;
   const until = active?.until; // 아직 떠나지 않았으면 지금 시각으로 다음 장소를 고르지 않는다
   const when = until ? '첫날' : '오늘';
   const nextId = until ? null : stop?.place.googlePlaceId;
-  const details = useStopDetails(nextId, photos);
+  const details = useStopDetails(nextId, photos, late);
   const photo = photos && details?.photos?.[0];
   const firstId = photos && stops?.find(p => p.googlePlaceId && !findDemoPlace(p.googlePlaceId))?.googlePlaceId;
-  const cover = useCover(firstId, nextId, photo);
+  const cover = useCover(firstId, nextId, photo, late);
   const name = stop?.place.custom?.name || (nextId && findDemoPlace(nextId)?.name) || details?.displayName?.text;
-  const date = active && tripRange(active.trip) + ' · ' + dayLabel(active);
+  const date = active && tripRange(active.trip) + ' · ' + dayLabel(active) + (late ? ' 진행 중' : '');
   const heading = active ? active.trip.title || '나의 여행' : loading ? '여행을 불러오는 중'
     : failure ? '여행을 불러오지 못했어요' : '어디로 떠날까요?';
   return <>
@@ -193,7 +195,7 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
           {date}<span>여행 전환</span><FiChevronDown /></button> : <span>{date || (loading || failure ? '내 여행' : '여행 계획의 시작')}</span>}
         <h1>{heading}</h1>
       </div>
-      <Link className="rt-start" to={active?.to ?? '/history'}>{active ? until ? '일정 보기' : '오늘 일정 보기' : loading || failure ? '내 여행 보기' : '여행 계획하기'} <FiArrowRight /></Link>
+      <Link className="rt-start" to={active?.to ?? '/history'}>{active ? until ? '일정 보기' : late ? '이어서 보기' : '오늘 일정 보기' : loading || failure ? '내 여행 보기' : '여행 계획하기'} <FiArrowRight /></Link>
     </div>
     <div className="rt-next">
       {loading ? <p role="status">오늘 일정을 확인하고 있어요</p>
@@ -214,7 +216,7 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
       : !active ? <><Link to="/map"><span>장소 찾기</span><strong>가고 싶은 곳부터 담아 보세요</strong></Link><FiSearch /></>
       : stop && !until ? <>
         <Link to={active.to}>
-          <span>다음 장소 · {clockText(stop.arrive)}</span>
+          <span>다음 장소 · {clockText(late ? stop.arrive - 1440 : stop.arrive)}</span>
           <strong>{name || '일정에서 장소 확인'}</strong>
           {stop.leg?.min != null && <small>{from} {MODE_NAMES[stop.leg.mode]} {durationText(stop.leg.min)}</small>}
         </Link>
