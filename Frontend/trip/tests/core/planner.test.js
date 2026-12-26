@@ -543,7 +543,11 @@ test('비로그인으로 짜는 동안 저장하려면 로그인이 필요하다
     const ui = await build(t, { session: { isLoggedIn } });
     const links = ui.nodes.filter(({ props }) => props.href === '/login');
     assert.equal(links.length, isLoggedIn ? 0 : 1);
-    if (!isLoggedIn) assert.match(ui.text, /이 탭을 열어 둔 채/)
+    if (!isLoggedIn) {
+      assert.match(ui.text, /이 탭은 열어 두세요/);
+      assert.match(links[0].props.rel, /noopener/);
+      assert.match(links[0].props.rel, /noreferrer/);
+    }
     if (!isLoggedIn) assert.equal(links[0].props.target, '_blank'); // 담은 장소가 있는 이 화면을 떠나지 않는다
   }
 });
