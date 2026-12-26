@@ -40,6 +40,8 @@
 .rt-row small { display:block; font-size:13px; margin-top:4px; color:var(--muted); }
 .rt-leg { position:relative; padding-left:89px; min-height:22px; font-size:13px; color:var(--muted); }
 .rt-leg:not(:first-child)::before { position:absolute; content:""; left:65px; top:-17px; bottom:-17px; width:1px; background:#c8d7ec; }
+.rt-leg:has(.rt-ride) { min-height:44px; }
+.rt-ride { display:flex; align-items:center; min-height:44px; margin-left:10px; font-weight:700; color:var(--blue); }
 .rt-left { margin:4px 0 14px; padding-left:89px; font-size:13px; color:var(--muted); }
 .rt-photo { width:84px; padding:4px 0; }
 .rt-photo img { width:64px; height:56px; border-radius:10px; object-fit:cover; margin-left:auto; }

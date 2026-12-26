@@ -47,6 +47,23 @@ test('예제 일정은 지도와 길찾기 요청 없이 열리고 작성자는 
   assert.equal(ui.find(n=>n.props.to==='/map/demo').length,1);
 });
 
+test('전철이나 버스로 가는 구간에는 두 곳 사이의 타는 법을 여는 링크가 있고, 걷는 구간에는 없다',async t=>{
+  const itinerary={day1:[
+    {id:'a',lat:35.6,lng:139.7,name:'도쿄역'},
+    {id:'b',lat:35.1,lng:138.86,name:'누마즈역'},
+    {id:'c',lat:35.08,lng:138.856,name:'누마즈항',travel:{mode:'BUS',min:22,source:'manual'}},
+    {id:'d',lat:35.0801,lng:138.856,name:'수족관',travel:{mode:'WALK',min:2,source:'manual'}},
+  ],day2:[]};
+  const ui=await phone(t,{itinerary});
+  const rides=ui.find('rt-ride');
+  assert.deepEqual(rides.map(a=>a.props['aria-label']),['도쿄역에서 누마즈역까지 타는 법','누마즈역에서 누마즈항까지 타는 법']);
+  const url=new URL(rides[0].props.href);
+  assert.deepEqual(['origin','destination','travelmode'].map(name=>url.searchParams.get(name)),['도쿄역','누마즈역','transit']);
+  assert.match(ui.text,/버스 22분/);
+  const demo=await phone(t,{itinerary,demo:true});
+  assert.equal(demo.find('rt-ride').length,0);
+});
+
 const childText=node=>[node].flat(9).map(child=>child?.props?childText(child.props.children):typeof child==='string'||typeof child==='number'?child:'').join('');
 const hotel={place_id:'hotel',name:'호텔',lat:35.01,lng:138};
 const typed=min=>({mode:'TRANSIT',min,source:'manual'});
@@ -69,7 +86,7 @@ const link=ui=>ui.find('rp-map-link')[0]?.props['aria-label'];
 test('하루 목록은 숙소를 나서는 시각에서 시작해 돌아가는 시각과 넘친 시간으로 끝난다',async t=>{
   const ui=await second(t,new Date(2026,11,28,9,30));
   assert.deepEqual(rows(ui),['08:30호텔출발 숙소','09:001항구1시간 머무름','10:202수족관1시간 머무름','12:00호텔돌아갈 숙소 · 30분 초과']);
-  assert.deepEqual(ui.find('rt-leg').map(childText),['전철 30분','전철 20분','전철 40분']);
+  assert.deepEqual(ui.find('rt-leg').map(childText),['전철 30분','전철 20분','전철 40분'].map(leg=>leg+'전철·버스 타는 법'));
   assert.equal(ui.find('map-pin').filter(pin=>pin.props.kind==='stop').length,2,'숙소는 번호를 세지 않는다');
 });
 
@@ -128,4 +145,9 @@ test('도착 시각을 모르는 곳이 남아 있으면 끝났다고 하지 않
     day2:[{id:'p1',lat:35,lng:138,name:'항구',stayMin:60,travel:typed(30)},{id:'p2',lat:35.02,lng:138,name:'수족관',travel:typed(20)},{id:'p3',lat:36,lng:138,name:'온천'}]}});
   assert.doesNotMatch(foot(ui),/끝났어요/);
   assert.equal(link(ui),'수족관까지 길찾기');
+});
+
+test('숙소로 돌아가는 구간에도 타는 법 링크가 있다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,7,0));
+  assert.equal(ui.find('rt-ride').at(-1).props['aria-label'],'수족관에서 호텔까지 타는 법');
 });
