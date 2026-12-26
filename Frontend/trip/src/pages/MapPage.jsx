@@ -281,12 +281,10 @@ const MapPage = ({
     setMapFocus({ place });
     setShowNearbyResult(false);
   };
-  const nearbyButton = type => (
-    <button type="button" onClick={() => {
-      handleSelectPlaceForFood(opened.place, type);
-      setIsSidebarOpen(true); // 찾은 목록은 사이드바 안에 있다
-    }}>{`주변 ${NEARBY_KINDS[type].name}`}</button>
-  );
+  const findAround = (place, type) => {
+    handleSelectPlaceForFood(place, type);
+    setIsSidebarOpen(true); // 찾은 목록은 사이드바 안에 있다
+  };
   const handleSelectDayForFood = day => {
     const first = itineraryByDay[day]?.[0];
     if (first) handleSelectPlaceForFood(first);
@@ -1283,8 +1281,8 @@ const MapPage = ({
                 <button type="button" onClick={() => swapTo(choice)}>{labelOf(swapTarget.place)} 대신 넣기</button>
                 <button type="button" onClick={() => setOpenPlace(swapTarget.place)}>다른 후보 보기</button>
               </> : <>
-                {opened && nearbyButton('restaurant')}
-                {opened && nearbyButton('tourist_attraction')}
+                {opened && <button type="button" onClick={() => findAround(opened.place, 'restaurant')}>주변 맛집</button>}
+                {opened && <button type="button" onClick={() => findAround(opened.place, 'tourist_attraction')}>주변 관광명소</button>}
                 {undone && <button type="button" title={`${labelOf(lastSwap.from)} 다시 넣기`} onClick={undoLastSwap}>되돌리기</button>}
                 <LodgingAction key={openPlace.id} place={place} dayInfo={dayInfo} calendar={calendar} night={pickNight} busy={isBusy} onChange={setLodging} />
                 {opened && place && <NearbyAlternatives place={opened.place} center={{ lat: place.lat, lng: place.lng }} around={isAroundOpen ? around : null} choices={choices}
