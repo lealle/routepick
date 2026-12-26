@@ -172,6 +172,20 @@ class SignupValidationTest {
         return send("authenticate", Map.of("email", email, "password", password)).getStatus();
     }
 
+    /** 이메일 열은 100자라 더 긴 계정은 없습니다. 넘는 값은 로그인 횟수를 세는 메모리에도 남기지 않습니다. */
+    @Test
+    void 로그인과_복구는_100자가_넘는_이메일을_확인하지_않고_거절한다() throws Exception {
+        String email = "u".repeat(60) + "@" + "d".repeat(32) + ".invalid";
+        for (String endpoint : new String[] { "authenticate", "restore" }) {
+            for (int i = 0; i <= LoginAttemptLimiter.ATTEMPTS; i++) {
+                MockHttpServletResponse response = send(endpoint, Map.of("email", email, "password", PASSWORD));
+
+                assertThat(response.getStatus()).isEqualTo(400);
+                assertThat(json.readTree(response.getContentAsByteArray()).path("message").asText()).contains("이메일은 100자");
+            }
+        }
+    }
+
     /** 올바른 가입 요청에서 일부 항목만 바꿔 보냅니다. */
     private MockHttpServletResponse register(Map<String, Object> change) throws Exception {
         Map<String, Object> body = new HashMap<>(Map.of("email", UUID.randomUUID() + "@example.invalid",

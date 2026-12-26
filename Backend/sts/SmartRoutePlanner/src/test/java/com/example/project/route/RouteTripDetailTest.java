@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -345,11 +346,46 @@ class RouteTripDetailTest {
                 bad("겹치는 안", b -> day(b, 0).put("plan", "A")),
                 bad("다른 안끼리 겹침", b -> ((ObjectNode) b.at("/days/0/otherPlans/1")).put("plan", "A")),
                 bad("다른 안의 잘못된 장소", b -> ((ObjectNode) b.at("/days/0/otherPlans/0/places/0")).put("stayMin", -1)),
-                bad("spare의 잘못된 장소", b -> ((ObjectNode) b.at("/days/0/spare/0")).putNull("placeId")));
+                bad("spare의 잘못된 장소", b -> ((ObjectNode) b.at("/days/0/spare/0")).putNull("placeId")),
+                bad("256자 장소 ID", b -> place(b, 0).put("placeId", "a".repeat(256))),
+                bad("31일", b -> addEmptyDays(b, 28)),
+                bad("다른 안과 spare까지 501곳", b -> fillTo(b, 501)));
     }
 
     private static Arguments bad(String name, Consumer<ObjectNode> spoil) {
         return Arguments.of(name, spoil);
+    }
+
+    @Test
+    void 날짜_30일과_장소_500곳까지_저장한다() throws Exception {
+        ObjectNode body = trip();
+        addEmptyDays(body, 27);
+        fillTo(body, 500);
+
+        String route = create(body);
+
+        assertSaved(route, body);
+        assertThat(update(route, body).getStatus()).isEqualTo(200);
+    }
+
+    /** 상한이 생기기 전에 저장한 일정입니다. */
+    @Test
+    void 상한을_넘게_저장된_일정도_열고_공개하고_지운다() throws Exception {
+        String route = create(plain("a", "b"));
+        long id = hashids.decode(route)[0];
+        db.update("UPDATE route SET total_days = 40 WHERE id = ?", id);
+        for (int order = 2; order <= 600; order++) {
+            db.update("INSERT INTO route_place (route_id, place_id, day_index, order_index, plan, is_optional) "
+                    + "SELECT route_id, place_id, 40, ?, plan, is_optional FROM route_place WHERE route_id = ? AND day_index = 1",
+                    order, id);
+        }
+
+        JsonNode saved = detail(route);
+
+        assertThat(saved.path("places")).hasSize(40);
+        assertThat(saved.at("/places/39")).hasSize(599);
+        ok(send(patch("/api/route/" + route + "/visibility"), Map.of("isPublic", true)));
+        assertThat(send(delete("/api/route/" + route), null).getStatus()).isEqualTo(200);
     }
 
     @Test
@@ -411,6 +447,24 @@ class RouteTripDetailTest {
             places.addArray().addObject().put("placeId", id).put("placeName", "이름").put("lat", 37.5).put("lng", 127);
         }
         return body;
+    }
+
+    private static void addEmptyDays(ObjectNode body, int count) {
+        for (int i = 0; i < count; i++) {
+            ((ArrayNode) body.get("places")).addArray();
+            ((ArrayNode) body.get("days")).addObject().putNull("startTime").putNull("endTime").putNull("lodging")
+                    .put("plan", "A").putArray("otherPlans");
+            day(body, body.get("days").size() - 1).putArray("spare");
+        }
+    }
+
+    /** 고른 안, 다른 안, spare에 나눠 담아 장소를 모두 합쳐 total곳으로 만듭니다. */
+    private static void fillTo(ObjectNode body, int total) {
+        ArrayNode[] lists = { (ArrayNode) body.at("/places/1"), (ArrayNode) body.at("/days/0/otherPlans/0/places"),
+                (ArrayNode) body.at("/days/0/spare") };
+        for (int count = 7; count < total; count++) { // trip()에는 7곳이 있다
+            lists[count % lists.length].add(body.at("/days/0/spare/0").deepCopy());
+        }
     }
 
     private static ObjectNode day(ObjectNode body, int index) {
