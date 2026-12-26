@@ -5,6 +5,11 @@ import google.generativeai as genai
 from google.api_core.exceptions import ResourceExhausted, ServiceUnavailable
 from modules.places_v1 import photo_credit
 
+# 한 번 부를 때의 제한(초). 정하지 않으면 라이브러리가 600초까지 기다린다.
+CALL_SECONDS = 20
+# 다시 부르려고 기다리는 시간까지 합친 제한(초). Spring은 90초가 지나면 답을 받지 않는다.
+TOTAL_SECONDS = 60
+
 class PlaceProcessor:
     def __init__(self, api_key):
         self.api_key = api_key
@@ -82,12 +87,15 @@ class PlaceProcessor:
         - No markdown formatting.
         """
 
+        deadline = time.monotonic() + TOTAL_SECONDS
         while retry_count < max_retries:
             try:
                 # 기본적으로 2초는 무조건 대기 (과부하 방지)
                 time.sleep(2)
                 
-                response = self.model.generate_content(prompt)
+                # retry=None: 라이브러리가 503에 스스로 다시 부르지 않게 해, 호출은 max_retries 번을 넘지 않는다.
+                response = self.model.generate_content(
+                    prompt, request_options={"timeout": CALL_SECONDS, "retry": None})
                 text = response.text.replace("```json", "").replace("```", "").strip()
                 ai_data = json.loads(text)
 
@@ -112,6 +120,10 @@ class PlaceProcessor:
                 if match:
                     # 구글이 시키는 시간 + 1초 여유
                     wait_time = float(match.group(1)) + 1.0
+
+                if time.monotonic() + wait_time > deadline:
+                    print("❌ AI 분석 제한 시간 초과 (기본값 사용)")
+                    break
 
                 print(f"⏳ [API 한도 초과] {wait_time:.1f}초 대기 후 재시도합니다... ({retry_count}/{max_retries})")
                 
