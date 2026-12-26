@@ -5,6 +5,7 @@
   width: 0;
   height: 0;
   z-index: 1;
+  touch-action: none; /* 핀 위의 손짓은 지도가 받는다. 웹페이지는 커지지 않는다 */
 }
 .rp-pin-anchor:has(.rp-peek), .rp-pin-anchor:focus-within { z-index: 10; }
 .rp-pin-line { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }

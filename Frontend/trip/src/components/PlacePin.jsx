@@ -5,6 +5,7 @@ import { observePhoto, photoFor, requestPreview } from '../lib/displayedPhotos';
 import { flyToPlaces } from '../lib/mapFlight';
 import { NEED_NAMES, NEED_SHAPES } from '../lib/needs';
 import { hasPosition } from '../lib/placeDetails';
+import { sharePinGestures } from '../lib/pinGestures';
 import { registerPin } from '../lib/pinLayout';
 import { UNASSIGNED_COLOR } from '../lib/routePalette';
 import GoogleCredit from './GoogleCredit';
@@ -134,7 +135,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
       const panes = overlay.getPanes();
       panes.overlayLayer.appendChild(line);
       panes.overlayMouseTarget.appendChild(host);
-      maps.OverlayView.preventMapHitsAndGesturesFrom(host);
+      sharePinGestures(host, maps.OverlayView);
     };
     overlay.draw = () => {
       const projection = overlay.getProjection();
