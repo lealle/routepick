@@ -23,7 +23,7 @@ import LoginV2Users from '../../resources/img/Intro7.webp';
 import RoutePick from '../../resources/img/RoutePick.png';
 
 
-function IntroCommponent() {
+function IntroCommponent({ phone } = {}) {
 
   // 검색 기능
   const navigate = useNavigate();
@@ -73,7 +73,7 @@ function IntroCommponent() {
 
       {/* 그림 1들어갈 예정 */}
       <div>
-        <TodayTrip />
+        {!phone && <TodayTrip />}
         {welcome && (
           <div className="welcome-banner" role="status">
             <div>

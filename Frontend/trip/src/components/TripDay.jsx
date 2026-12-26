@@ -1,0 +1,124 @@
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
+import { Map } from '@vis.gl/react-google-maps';
+import { FiChevronLeft, FiEdit2, FiList, FiMap, FiMaximize2, FiMinimize2, FiNavigation, FiMoreHorizontal } from 'react-icons/fi';
+import { dayTime, durationText, clockText, MODE_NAMES } from '../lib/dayTime';
+import { dayEnds } from '../lib/lodging';
+import { subscribe, timeBetween, timesVersion } from '../lib/routeTimes';
+import { tripRange } from '../lib/phoneLayout';
+import { nextStop } from '../lib/today';
+import { directionsLink } from '../lib/mapLinks';
+import { hasPosition } from '../lib/placeDetails';
+import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
+import MapLink from './MapLink';
+import MapRecenter from './MapRecenter';
+import PlacePin from './PlacePin';
+import PlacePhoto from './PlacePhoto';
+import DirectionsPolyline from './DirectionsPolyline';
+import { DemoMap } from './DemoPlaces';
+import './TripDay.css';
+
+const BLUE = '#145bd5';
+const styles = [{ featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] }];
+const travel = leg => leg?.min == null ? '이동 시간 미정' : MODE_NAMES[leg.mode] + ' ' + durationText(leg.min);
+const nameOf = place => place?.name?.trim() || '이름 정보 없음';
+
+function DayMap({ center, stops, start, end, selected, choose, day, expanded, photos }) {
+  // 크기나 날짜가 바뀔 때만 범위를 다시 맞춘다. 사진 선택은 경로를 다시 요청하지 않는다.
+  const bounds = useMemo(() => ({ [day]: [start, ...stops, end].filter(Boolean) }), [start, stops, end, day]);
+  const legs = [start, ...stops, end];
+  return <Map defaultCenter={center} defaultZoom={15} gestureHandling="greedy" disableDefaultUI
+    clickableIcons={false} styles={styles} isFractionalZoomEnabled>
+    <MapRecenter key={expanded ? 'large' : 'small'} center={center} itinerary={bounds} />
+    {start && <PlacePin place={start} kind="lodging" />}
+    {end && (!start || start.lat !== end.lat || start.lng !== end.lng) && <PlacePin place={end} kind="lodging" />}
+    {stops.map((place, index) => <PlacePin key={place.id} trip place={place} kind="stop" day={day}
+      order={index+1} color={BLUE} selected={selected === place} showPhotos={photos}
+      optional={place.optional ? true : undefined} onClick={() => choose(place)} action="장소 선택" />)}
+    {stops.length > 0 && legs.slice(1).map((to, index) => hasPosition(to) && hasPosition(legs[index]) &&
+      <DirectionsPolyline key={index} origin={legs[index]} destination={to} color={BLUE} />)}
+  </Map>;
+}
+
+function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, demo, editTo, children }) {
+  const [day, setDay] = useState(today ?? 1);
+  const [view, setView] = useState('map');
+  const [choice, choose] = useState(null);
+  const [photos, setPhotos] = useState(readShowPhotos);
+  const list = useRef(null);
+  const expanded = view === 'large';
+  const key = 'day' + day;
+  const stops = itinerary[key] ?? [];
+  const { start, end } = dayEnds(dayInfo, day, calendar.length);
+  useSyncExternalStore(subscribe, timesVersion, timesVersion);
+  const time = dayTime({ places: stops, start, end, startTime: dayInfo[key]?.startTime }, timeBetween);
+  const next = today === day ? nextStop(time, now) : null;
+  const selected = stops.includes(choice) ? choice : next?.place ?? stops[0];
+  const current = time.stops.find(s => s.place === selected) ?? next;
+  const index = stops.indexOf(selected);
+  const pickDay = number => {
+    setDay(number);
+    choose(null);
+  };
+
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const item = el.querySelector('[data-selected="true"]');
+    el.scrollTop = view === 'list' || !item ? 0 : item.offsetTop;
+  }, [selected, view, day]);
+
+  const direction = !demo && selected && directionsLink({ to: selected, mode: current?.leg?.mode });
+  return <div className="rt-day" data-view={view}>
+    <div className="rt-top">
+      <Link to="/" aria-label="홈으로"><FiChevronLeft /></Link>
+      <div><b>{schedule?.title || '여행 일정'}</b><small>{tripRange(schedule)}</small></div>
+      {editTo && <Link to={editTo}><FiEdit2 />편집</Link>}
+    </div>
+    <nav className="rt-dates" aria-label="날짜 바로가기">
+      {calendar.map((date, j) => <button key={j} onClick={() => pickDay(j+1)}
+        aria-label={`${j+1}일차 ${date?.label ?? ''}${today === j+1 ? ' 오늘' : ''}`}
+        aria-current={day === j+1 ? 'date' : undefined}
+        ref={el => { if (el && day === j+1 && el.parentElement.scrollWidth > el.parentElement.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
+        <b>{date?.number ?? j+1}</b>{date?.weekday ?? '일차'}</button>)}
+    </nav>
+    <div className="rt-map">
+      {demo ? <DemoMap /> : <DayMap center={center} stops={stops} start={start} end={end}
+        selected={selected} choose={choose} day={day} expanded={expanded} photos={photos} />}
+      <button className="rt-zoom" aria-label={expanded ? '지도 축소' : '지도 확대'} onClick={() => setView(expanded ? 'map' : 'large')}>
+        {expanded ? <FiMinimize2 /> : <FiMaximize2 />}</button>
+    </div>
+    <div className="rt-strip">
+      <strong>{day}일차</strong><span>{today === day && '오늘 · '}{stops.length}곳</span>
+      <button onClick={() => setView(view === 'list' || view === 'detail' ? 'map' : 'list')}>
+        {view === 'list' || view === 'detail' ? <><FiMap />지도 보기</> : <><FiList />전체 일정</>}</button>
+      <details><summary aria-label="일정 메뉴"><FiMoreHorizontal /></summary>
+        <div onClick={e => { e.currentTarget.parentElement.open = false; }}>
+          <button onClick={() => setView(view === 'detail' ? 'list' : 'detail')}>{view === 'detail' ? '간단히 보기' : '일정 상세 · 플랜'}</button>
+          <button onClick={() => { keepShowPhotos(!photos); setPhotos(!photos); }}>사진 {photos ? '끄기' : '켜기'}</button>
+          {editTo && <Link to="/history">내 일정 목록</Link>}
+        </div>
+      </details>
+    </div>
+    {view === 'detail' && <div className={photos ? 'rt-details' : 'rt-details rp-compact'}>{children(key, photos)}</div>}
+    <div className="rt-stops" ref={list} hidden={view === 'detail'}>
+      {time.stops.map(({place, arrive, stayMin, leg}, j) => <Fragment key={place.id}>
+        {leg && <div className="rt-leg">{travel(leg)}</div>}
+        <div className="rt-row" data-selected={selected === place || undefined}>
+          <button aria-pressed={selected === place} onClick={() => choose(place)}>
+            <time>{clockText(arrive) ?? '미정'}</time><i>{j+1}</i>
+            <span><b>{nameOf(place)}</b><small>{durationText(stayMin)} 머무름{place.optional ? ' · 선택' : ''}</small></span>
+          </button>
+          {photos && <div className="rt-photo"><PlacePhoto place={place} fallback="/noimage.svg" alt="" /></div>}
+        </div>
+      </Fragment>)}
+      {!stops.length && <p>이날은 담은 장소가 없어요.</p>}
+    </div>
+    {selected && <div className="rt-foot">
+      <div><small>{next?.place === selected ? '다음 장소' : index >= 0 ? (index+1)+'번째 장소' : '숙소'} · {nameOf(selected)}</small>
+        <b>{current?.leg ? travel(current.leg) : clockText(current?.arrive ?? null) || '첫 장소'}</b></div>
+      {direction && <MapLink href={direction} label={nameOf(selected)+'까지 길찾기'}><FiNavigation />길찾기</MapLink>}
+    </div>}
+  </div>;
+}
+export default TripDay;

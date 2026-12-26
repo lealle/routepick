@@ -74,7 +74,7 @@ function captionOf({ kind, place, day, order }) {
  * optional이 true면 선택 장소, false면 필수 장소 표시를 더하고, 없으면 표시하지 않는다.
  * faint면 번호 대신 작은 점을 제자리에 찍는다(고른 날이 아닌 장소). joins가 참이면 멀리서 볼 때 가까운 핀과 한 묶음이 된다.
  */
-function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, faint = false, joins = JOINED.includes(kind), showPhotos = true }) {
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, faint = false, trip = false, joins = !trip && JOINED.includes(kind), showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -125,6 +125,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
         host.style.setProperty('--peek-x', peek.left + 'px');
         host.style.setProperty('--peek-y', peek.top + 'px');
         host.dataset.side = peek.side;
+        const edge = peek.side === 'left' ? -peek.left - (peek.rect.right - peek.rect.left) : peek.left;
+        host.style.setProperty('--label-gap', Math.max(0, edge - 14) + 'px');
       } else delete host.dataset.side;
     });
     const overlay = new maps.OverlayView();
@@ -159,8 +161,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   }, [joins, open, faint, day, about, map, maps]);
 
   useEffect(() => {
-    if (open && !narrow && showPhotos && !photo) requestPreview(place);
-  }, [open, narrow, showPhotos, place, photo]);
+    if (!trip && open && !narrow && showPhotos && !photo) requestPreview(place);
+  }, [trip, open, narrow, showPhotos, place, photo]);
 
   useEffect(() => {
     slot.current?.ready(Boolean(autoPhoto));
@@ -174,14 +176,14 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
     const observer = new ResizeObserver(entries => {
       for (const { target } of entries) {
         if (target.classList.contains('rp-peek')) {
-          current.preview({ w: target.offsetWidth, h: target.offsetHeight });
+          current.preview({ w: target.offsetWidth, h: target.offsetHeight, trip, selected });
         } else current.measure(target.offsetHeight);
       }
     });
     host.querySelectorAll('.rp-peek, .rp-thumb-pin').forEach(el => observer.observe(el));
-    if (!open) current.preview(null);
+    if (!trip && !open) current.preview(null);
     return () => observer.disconnect();
-  }, [host, line, map, maps, lat, lng, color, open, thumb, photo, showPhotos]);
+  }, [host, line, map, maps, lat, lng, color, open, thumb, photo, showPhotos, trip, selected]);
 
   const name = place.name?.trim() || place.placeName || '이름 정보 없음';
   const need = typeof optional === 'boolean' ? (optional ? 'optional' : 'must') : null;
@@ -201,7 +203,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
           setOpen(previewOnClick);
           onClick?.();
         }}>
-        {!faint && <PinFace kind={kind} place={place} day={day} order={order} />}
+        {!faint && (trip ? order : <PinFace kind={kind} place={place} day={day} order={order} />)}
         {!faint && need && <svg className="rp-need" data-need={need} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d={NEED_SHAPES[need]} />
         </svg>}
@@ -210,8 +212,13 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
         <PreviewPhoto photo={photo} width={224} />
         <GoogleCredit credits={photo.credits} source={photo.source} />
       </div>}
-      {open && !narrow && <PinPreview photo={showPhotos && photo} name={name} caption={caption} />}
-      {narrow && createPortal(
+      {trip && <div className="rp-peek rt-label" data-active={selected || undefined}>
+        {selected && showPhotos && photo && <PreviewPhoto photo={photo} width={180} />}
+        <strong>{name}</strong>
+        {selected && showPhotos && photo && <GoogleCredit credits={photo.credits} source={photo.source} />}
+      </div>}
+      {!trip && open && !narrow && <PinPreview photo={showPhotos && photo} name={name} caption={caption} />}
+      {!trip && narrow && createPortal(
         <p className="rp-pin-label" style={{ '--pin-color': color }} aria-hidden="true"><small>{caption}</small>{name}</p>, mapDiv)}
     </div>, host
   );

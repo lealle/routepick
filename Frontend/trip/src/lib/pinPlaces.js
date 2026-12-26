@@ -1,6 +1,7 @@
 // 핀 번호를 놓을 자리. 겹치면 서로 조금씩 밀고, 멀리서 볼 때 거의 한 점인 곳은 한 묶음으로 만든다.
 // 앞 프레임의 자리에서 이어서 밀기 때문에 줌하는 동안 매 프레임 계산해도 튀지 않는다. 지도 좌표는 바꾸지 않는다.
 const PIN = { w: 52, h: 46, up: 23 }; // px. 번호가 차지하는 크기. up은 좌표에서 몸통 가운데까지의 높이
+const TRIP_PIN = { ...PIN, w: 40 }; // 휴대폰의 하루 지도는 순서만 적은 작은 번호를 쓴다
 const GROUP_HEIGHT = 42;
 const NEAR = 20; // px. 이보다 가까우면 한 묶음
 const GROUP_BELOW = 14; // 이 배율부터는 가까운 곳도 따로 보인다. 같은 자리의 두 곳도 끝내 나뉘어야 한다
@@ -75,7 +76,7 @@ export function placePins(points, { zoom, width, height, before, moving }) {
       places, x: mean(places.map(({ x }) => x)), y: mean(places.map(({ y }) => y)),
       w: 78 + 13 * new Set(places.map(({ day }) => day)).size, h: GROUP_HEIGHT, up: 0, ...from(places),
     })),
-    ...shown.filter((p) => !p.faint && !grouped.has(p)).map((source) => ({ source, x: source.x, y: source.y, ...PIN, ...from([source]) })),
+    ...shown.filter((p) => !p.faint && !grouped.has(p)).map((source) => ({ source, x: source.x, y: source.y, ...(source.preview?.trip ? TRIP_PIN : PIN), ...from([source]) })),
   ];
   const [steps, most] = before && moving ? [MOVING_STEPS, MAX_PER_FRAME] : [SETTLED_STEPS, Infinity];
   return [

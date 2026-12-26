@@ -1,8 +1,8 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerPin, thumbSlots } from '../../src/lib/pinLayout.js';
 
-function scene(t, coords, about = () => undefined) {
+function scene(t, coords, clientWidth = 1140, clientHeight = 970, about = () => undefined) {
   const zoom = { now: 16 };
   const frames = new Map();
   const listeners = new Map();
@@ -20,7 +20,7 @@ function scene(t, coords, about = () => undefined) {
   };
   const map = {
     getZoom: () => zoom.now,
-    getDiv: () => { paints++; return { clientWidth: 1140, clientHeight: 970 }; }, // 멈춘 뒤의 배치만 지도 크기를 잰다
+    getDiv: () => { paints++; return { clientWidth, clientHeight }; }, // 멈춘 뒤의 배치만 지도 크기를 잰다
     addListener(name, run) {
       assert.equal(listeners.has(name), false, '지도 하나에 이벤트마다 한 번만 등록');
       listeners.set(name, run);
@@ -108,7 +108,7 @@ test('줌하는 동안 번호는 매 프레임 조금씩 따라오고, 사진과
 
 test('멀리서 볼 때 묶은 핀은 첫 핀이 대신 그리고, 확대하면 줌하는 중에 바로 나뉜다', t => {
   const places = ['센소지', '덴보인', '스카이트리'];
-  const { labels, flush, emit, zoom } = scene(t, [[400,400],[404,402],[600,400]], i => ({ joins: true, day: 4, about: places[i] }));
+  const { labels, flush, emit, zoom } = scene(t, [[400,400],[404,402],[600,400]], 1140, 970, i => ({ joins: true, day: 4, about: places[i] }));
   const [first, second, other] = labels.map(p => p.label);
   assert.equal(first.group, null);
   zoom.now = 10;
@@ -154,4 +154,34 @@ test('줌 중 마지막 핀이 사라지면 대기 중인 배치와 지도 리�
   labels[1].slot.remove();
   assert.equal(frames.size, 0);
   assert.equal(listeners.size, 0);
+});
+
+test('휴대폰 지도에서는 선택한 사진을 우선하고 사진과 다른 장소 이름을 겹치지 않는다', t => {
+  const { labels, flush } = scene(t, [[155,185],[232,185]]);
+  labels[0].slot.preview({ w: 104, h: 50, trip: true });
+  labels[1].slot.preview({ w: 110, h: 70, trip: true, selected: true });
+  flush();
+  const [a,b] = labels.map(({label})=>label.peek?.rect);
+  assert.ok(b, 'selected photo should fit');
+  assert.ok(!a || a.right <= b.left || b.right <= a.left || a.top >= b.bottom || b.top >= a.bottom, 'separate labels');
+});
+
+test('들어갈 수 없는 큰 사진은 지도 바깥으로 잘라서 표시하지 않는다', t => {
+  const { labels, flush } = scene(t, [[80,110]]);
+  labels[0].slot.preview({ w: 1300, h: 120, trip: true, selected: true });
+  flush();
+  assert.ok(!labels[0].label.peek, 'hide oversized label');
+});
+
+test('390px 누마즈항 지도에서 가까운 세 곳의 번호와 수족관 사진을 함께 볼 수 있다', t => {
+  const { labels, flush } = scene(t, [[227,110],[280,76],[260,147],[109,223]], 390,259);
+  labels.forEach(({slot}, j) => slot.preview({ w: j===1 ? 96 : 62, h: j===1 ? 108 : 22, trip:true, selected:j===1 }));
+  flush();
+  const rect = labels[1].label.peek?.rect;
+  assert.ok(rect, 'aquarium photo visible');
+  assert.ok(rect.left >= 0 && rect.right <= 390 && rect.top >= 0 && rect.bottom < 239);
+  for (const [j,[x,y]] of [[227,110],[280,76],[260,147],[109,223]].entries()) {
+    const {dx,dy}=labels[j].label;
+    assert.ok(rect.right < x+dx-14 || rect.left > x+dx+14 || rect.top > y+dy || rect.bottom < y+dy-35);
+  }
 });
