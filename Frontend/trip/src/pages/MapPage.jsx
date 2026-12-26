@@ -22,7 +22,7 @@ import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
-import { draftPlaceIds, draftSize, dropDraft, findDraft, keepDraft, openDraft } from '../lib/draft';
+import { draftPlaceIds, draftSize, dropFound, findDraft, isGuestCopy, keepDraft, openDraft } from '../lib/draft';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
 import { hasPosition, loadPlaceDetails } from '../lib/placeDetails';
 import { notify } from '../lib/notify';
@@ -699,7 +699,7 @@ const MapPage = ({
       if (saved) {
         setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
         setSteps([]);
-        dropDraft(memberId, routeId); // 저장하면 곧 다른 화면으로 옮겨 아래 효과가 돌지 않는다
+        dropMine(); // 저장하면 곧 다른 화면으로 옮겨 아래 효과가 돌지 않는다
       }
       else storedPlaces.current.clear();
     } finally {
@@ -794,17 +794,34 @@ const MapPage = ({
   // 저장하지 않은 내용은 바뀔 때마다 이 브라우저에 보관하고, 다시 열면 이어서 할지 묻는다.
   // 고르기 전에는 보관한 것을 지금 내용으로 덮지 않는다.
   const [draft, setDraft] = useState(() => findDraft(memberId, routeId));
+  const kept = useRef(null); // 이 화면이 마지막으로 보관한 것
+  const taken = useRef(null); // 이어서 하기로 했지만 아직 이 화면의 것으로 보관하지 못한 것
+  const dropMine = () => {
+    [kept, taken].forEach((mine) => { dropFound(mine.current); mine.current = null; });
+  };
   const [editVersion, setEditVersion] = useState(undefined); // 이어서 하는 내용의 바탕이 된 버전. 그 뒤 고친 일정이면 서버가 알려 준다
   const [isResuming, setIsResuming] = useState(false);
   const baseVersion = editVersion ?? currentRoute?.editVersion;
   const asking = isReady && !isLoading && draft !== null && draft.content !== content;
   useEffect(() => {
     if (!isReady || isLoading || asking) return;
-    if (draft) setDraft(null); // 보관한 것과 같은 내용이 이미 열려 있다
-    if (!unsaved) { dropDraft(memberId, routeId); return; }
+    if (draft) { // 보관한 것과 같은 내용이 이미 열려 있다
+      taken.current = draft;
+      setDraft(null);
+    }
+    if (!unsaved) { dropMine(); return; }
+    // 이어받아 처음 보관할 때는 그사이 다른 탭에서 더 고친 것을 덮지 않고 먼저 묻는다. 새 탭에서 로그인한 때도 같다.
+    const from = taken.current ?? (isGuestCopy(kept.current, memberId, routeId) ? kept.current : null);
+    const newer = from && findDraft(memberId, routeId);
+    if (newer && newer.at > from.at && newer.content !== content) { setDraft(newer); return; }
     // 날짜를 고르지 않은 새 일정은 언제나 오늘부터 시작한다.
     const dates = trip ?? (!routeId && scheduleData ? { title: '', startDate: schedule.startDate, endDate: schedule.endDate } : null);
-    keepDraft(memberId, routeId, { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion });
+    const done = keepDraft(memberId, routeId, { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion });
+    if (done) {
+      if (isGuestCopy(from, memberId, routeId)) dropFound(from); // 남기면 다음에 로그인한 다른 회원에게 보인다
+      kept.current = done;
+      taken.current = null;
+    }
     // 일정에서 저장되는 값은 모두 content에 들어 있다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady, isLoading, asking, unsaved, content, reviewing, dayCount, baseVersion, memberId, routeId]);
@@ -830,10 +847,16 @@ const MapPage = ({
     const first = Object.values(opened.itinerary).flat().find(hasPosition);
     if (first && !routeId) setMapCenter({ lat: first.lat, lng: first.lng }); // 저장한 일정은 경로에 맞춰 이미 옮겼다
     setActiveTab('itinerary');
+    taken.current = draft;
     setDraft(null);
   };
   const discardDraft = async () => {
-    if (await askYes('보관한 일정을 지울까요? 되돌릴 수 없어요.', '지우기')) setDraft(null);
+    if (!await askYes('보관한 일정을 지울까요? 되돌릴 수 없어요.', '지우기')) return;
+    dropFound(draft);
+    // 로그인 전후의 것이 둘 다 있었거나 다른 탭에서 더 고쳤으면 남은 것을 이어서 묻는다. 지금 열어 둔 것은 묻지 않는다.
+    const rest = findDraft(memberId, routeId);
+    const known = [draft, kept.current, taken.current].some((mine) => mine?.text === rest?.text);
+    setDraft(known ? null : rest);
   };
   const isBusy = isOptimizing || isSaving || isResuming;
   // 경로 조회는 구간마다 Google 요청을 쓰므로, 직접 정한 순서는 누를 때만 지도에 잇는다.

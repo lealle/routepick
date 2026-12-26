@@ -14,27 +14,37 @@ const attempt = (run) => { try { return run(globalThis.localStorage); } catch { 
 
 /**
  * 지금 내용을 보관한다. info는 { content, trip, reviewed, editVersion }이고 의미는 pages/MapPage.jsx에 있다.
- * itinerary의 day0(날짜를 정하지 않은 장소)도 함께 보관한다.
+ * itinerary의 day0(날짜를 정하지 않은 장소)도 함께 보관한다. 보관한 것 { key, text, at }을 돌려주고, 쓰지 못했으면 null이고 앞서 보관한 것은 그대로다.
  */
 export function keepDraft(memberId, routeId, { itinerary, dayInfo, count, ...info }, now = Date.now()) {
   const text = JSON.stringify({ ...info, ...draftValues(itinerary, dayInfo, count), version: VERSION, at: now });
-  attempt((storage) => storage?.setItem(keyOf(memberId, routeId), text));
+  const key = keyOf(memberId, routeId);
+  return attempt((storage) => {
+    storage.setItem(key, text);
+    return { key, text, at: now };
+  });
 }
 
-/** 보관한 내용. 없거나 오래됐거나 읽을 수 없으면 null이고 지운다. 로그인하기 전에 짜던 것도 있으면 나중에 고친 쪽이다. */
+/** 보관한 내용. 없거나 오래됐거나 읽을 수 없으면 null이고 지운다. 로그인하기 전에 짜던 것도 있으면 나중에 고친 쪽이다. key와 text는 dropFound가 쓴다. */
 export function findDraft(memberId, routeId, now = Date.now()) {
   let latest = null;
   for (const key of new Set([keyOf(memberId, routeId), keyOf(null, routeId)])) {
-    const draft = attempt((storage) => JSON.parse(storage?.getItem(key) ?? 'null'));
+    const text = attempt((storage) => storage?.getItem(key));
+    const draft = attempt(() => JSON.parse(text ?? 'null'));
     const isUsable = draft?.version === VERSION && now - draft.at < KEEP_MS && Array.isArray(draft.places) && Array.isArray(draft.days);
     if (!isUsable) attempt((storage) => storage?.removeItem(key));
-    else if (!latest || draft.at > latest.at) latest = draft;
+    else if (!latest || draft.at > latest.at) latest = { ...draft, key, text };
   }
   return latest;
 }
 
-export const dropDraft = (memberId, routeId) => [memberId, null]
-  .forEach((member) => attempt((storage) => storage?.removeItem(keyOf(member, routeId))));
+/** findDraft나 keepDraft가 돌려준 그것만 지운다. 그 뒤 다른 탭에서 고쳤으면 그대로 둔다. */
+export const dropFound = (draft) => attempt((storage) => {
+  if (draft && storage.getItem(draft.key) === draft.text) storage.removeItem(draft.key);
+});
+
+/** 로그인한 회원에게 남아 있는, 로그인하기 전의 사본인지. */
+export const isGuestCopy = (draft, memberId, routeId) => (memberId ?? null) !== null && draft?.key === keyOf(null, routeId);
 
 /** 로그아웃하면 이 브라우저에 보관한 일정을 모두 지운다. */
 export const dropAllDrafts = () => attempt((storage) => Object.keys(storage ?? {})
