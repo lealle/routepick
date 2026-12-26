@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import TripHome from './TripHome';
+import TripHome, { TravelNav } from './TripHome';
 
 function home(titles, loggedIn = true) {
   const active = titles.map((title, i) => ({
@@ -34,5 +34,13 @@ describe('모바일 여행 홈', () => {
     }
     expect(html).not.toContain('여행 전환');
     expect(home(['강릉'])).not.toContain('여행 전환');
+  });
+  it('아래 메뉴의 로그인은 보던 화면으로 돌아오게 한다', () => {
+    const nav = (page, loggedIn) => renderToStaticMarkup(<MemoryRouter initialEntries={['/' + page]}>
+      <TravelNav page={page} loggedIn={loggedIn} />
+    </MemoryRouter>);
+    expect(nav('ranking', false)).toContain('href="/login?next=%2Franking"');
+    expect(nav('mytravel', false)).toContain('href="/login?next=%2Fmytravel"');
+    expect(nav('ranking', true)).toContain('href="/mytravel"');
   });
 });
