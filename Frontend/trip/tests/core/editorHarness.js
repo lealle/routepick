@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
 import { fileURLToPath } from 'node:url';
+import { answerWith } from './askHarness.js';
 import { fakeWindow } from './fakeBrowser.js';
 import { hasPosition, loadPlaceDetails, loadPlaceTypes, PlaceDetailsError } from '../../src/lib/placeDetails.js';
 
@@ -117,7 +118,7 @@ const PREVIEW = "  if (import.meta.env.MODE === 'docker'";
 export async function createStage({ params, state = null, api = {}, user = { memberId: 7 }, session = {}, window = fakeWindow() }) {
   const hooks = createHooks();
   const log = { put: [], post: [], place: [], google: [], optimize: [], generate: [], alerts: [], notices: [], navigate: [], navigateOptions: [],
-    prompts: [], answer: () => '새 여행' }; // prompts: 제목 창의 기본값, answer: 그 창에 사용자가 넣는 값(취소는 null)
+    prompts: [], answer: () => '새 여행', choose: () => null }; // prompts: 제목 창의 기본값, answer: 그 창에 사용자가 넣는 값(취소는 null), choose: 고르는 창에서 고르는 값
   const notify = (text, tone, options) => { log.alerts.push(text); log.notices.push({ text, tone, ...options }); }; // 앱 알림. 브라우저 alert는 두지 않아 부르면 실패한다
   const location = { state };
   const navigate = (to, options) => { log.navigate.push(to); log.navigateOptions.push(options); };
@@ -150,10 +151,16 @@ export async function createStage({ params, state = null, api = {}, user = { mem
   };
   const env = {
     console: { log() {}, warn() {}, error() {} },
-    prompt: (_, initial) => { log.prompts.push(initial); return log.answer(initial); },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     window, document: { title: '' },
   };
+  // 질문 창의 답. 예·아니요는 window.confirm에 넣은 가짜 답을 쓴다. 화면은 브라우저의 confirm을 부르지 않는다.
+  answerWith(({ text, input, choices, ...question }) => {
+    if (choices) return log.choose({ text, choices, ...question });
+    if (input === undefined) return env.window.confirm(text) || null;
+    log.prompts.push(input);
+    return log.answer(input);
+  });
 
   const hookPath = 'pages/Route/useRouteLogic.jsx';
   const hookSource = read(hookPath);

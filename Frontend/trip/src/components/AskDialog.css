@@ -1,0 +1,67 @@
+.rp-ask {
+  width: min(400px, calc(100vw - 32px));
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: #142138;
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  text-align: left;
+  letter-spacing: -.02em;
+}
+.rp-ask::backdrop { background: #07192c80; }
+.rp-ask form { margin: 0; padding: 22px 22px 14px; }
+.rp-ask p { margin: 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.rp-ask .rp-ask-title { font-size: 17px; font-weight: 700; }
+.rp-ask .rp-ask-text { margin-top: 6px; color: #56667c; font-size: 15px; }
+.rp-ask input {
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 2px solid #1556cf;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 17px; /* 16px보다 작으면 iOS가 화면을 확대한다 */
+}
+.rp-ask input:focus { outline: none; }
+.rp-ask button {
+  min-height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #45576c;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rp-ask button:focus-visible { outline: 2px solid #1556cf; outline-offset: -2px; }
+.rp-ask button:active { background: #e8effb; }
+.rp-ask-choices { margin-top: 12px; }
+.rp-ask .rp-ask-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0 6px;
+  border-top: 1px solid #e6ebf1;
+  border-radius: 0;
+  color: #1556cf;
+  text-align: left;
+  word-break: keep-all;
+}
+.rp-ask-choices small { flex: none; color: #56667c; font-size: 14px; font-weight: 400; }
+.rp-ask-buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 16px; }
+.rp-ask-choices + .rp-ask-buttons { margin-top: 0; border-top: 1px solid #e6ebf1; padding-top: 8px; }
+.rp-ask .rp-ask-ok { padding-inline: 26px; background: #1556cf; color: #fff; }
+.rp-ask .rp-ask-ok:active { background: #0d3f9c; }
+.rp-ask .rp-ask-ok:disabled { background: #edf1f6; color: #59697c; cursor: default; }

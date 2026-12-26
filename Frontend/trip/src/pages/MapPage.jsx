@@ -2,13 +2,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
 import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { Link } from 'react-router-dom';
+import { FiHome } from 'react-icons/fi';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { scrollToStop } from '../lib/scrollToStop';
 import { searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockAssigned, lockDay, moveInMergedList, movePlace, sameOrder, toDays, unlockDay } from '../lib/itinerary';
 import { clearedTravels, dayInfoPlaces, dropStaleTravel, savedValues } from '../lib/dayInfo';
+import { ask, askYes } from '../lib/ask';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
@@ -223,6 +225,7 @@ const MapPage = ({
   }, [activeTab]);
 
   const location = useLocation();
+  const navigate = useNavigate();
 
   // 편집하는 동안에는 로그인이 끊겨도 로그인 화면으로 옮기지 않는다. 옮기면 초안이 사라진다.
   useEffect(() => protectDraft(), []);
@@ -604,13 +607,13 @@ const MapPage = ({
 
   // 다시 저장할 때 보여 줄 제목. 제목이 달라지면 서버는 앞서 저장한 일정과 다른 내용으로 본다.
   const draftTitle = useRef("나의 멋진 여행");
-  const onSaveClick = (asNew = false) => {
+  const onSaveClick = async (asNew = false) => {
     if (saving.current) return;
     if (totalItineraryCount === 0 && !otherPlanCount(dayInfo)) {
       notify("장소를 한 곳 이상 추가한 뒤 저장해주세요.", 'warning');
       return;
     }
-    const newTitle = tripTitle || prompt("여행 제목을 입력해주세요!", draftTitle.current);
+    const newTitle = tripTitle || await ask({ title: "여행 제목을 정해 주세요", input: draftTitle.current, ok: "저장" });
     if (!newTitle) return;
     draftTitle.current = newTitle;
     submitRoute(() => handleCreateRoute({
@@ -690,7 +693,7 @@ const MapPage = ({
   }, [isReady, isLoading, asking, unsaved, content, reviewing, dayCount, baseVersion, memberId, routeId]);
   const resumeDraft = async () => {
     if (!canEdit()) return;
-    if (unsaved && !window.confirm('지금 담은 내용 대신 보관한 일정을 열까요? 지금 담은 내용은 사라져요.')) return;
+    if (unsaved && !await askYes('지금 담은 내용 대신 보관한 일정을 열까요? 지금 담은 내용은 사라져요.', '열기')) return;
     setIsResuming(true);
     const details = await loadPlaceDetails(draftPlaceIds(draft), API_KEY);
     setIsResuming(false);
@@ -712,8 +715,8 @@ const MapPage = ({
     setActiveTab('itinerary');
     setDraft(null);
   };
-  const discardDraft = () => {
-    if (window.confirm('보관한 일정을 지울까요? 되돌릴 수 없어요.')) setDraft(null);
+  const discardDraft = async () => {
+    if (await askYes('보관한 일정을 지울까요? 되돌릴 수 없어요.', '지우기')) setDraft(null);
   };
   const isBusy = isOptimizing || isSaving || isResuming;
   // 경로 조회는 구간마다 Google 요청을 쓰므로, 직접 정한 순서는 누를 때만 지도에 잇는다.
@@ -749,11 +752,11 @@ const MapPage = ({
     if (repeated.length) notify(`다른 날에도 있는 장소예요: ${repeated.join(', ')}. 한 번만 가려면 한쪽에서 빼주세요.`, 'info');
   };
   const plansState = { itinerary: itineraryByDay, dayInfo, locks: lockedIds };
-  const makePlans = (day) => {
+  const makePlans = async (day) => {
     if (!canEdit()) return;
     const { problem, question, plans, state } = buildPlans(plansState, day, dayCount, timeBetween);
     if (problem) { notify(problem, 'warning'); return; }
-    if (question && !window.confirm(question)) return;
+    if (question && !await askYes(question, '다시 짜기')) return;
     const made = dropStaleTravel(itineraryByDay, state.itinerary);
     const after = contentOf(made, state.dayInfo, trip);
     setSteps(after === content ? [] : [{ kind: 'plan', day, before: { ...plansState, review, isOptimized }, after }]);
@@ -811,17 +814,17 @@ const MapPage = ({
     return lost ? { text: lastStep ? `순서를 바꿔 ${lost}` : `최적화하면서 ${lost}`, onUndo: lastStep ? undoStep : restore } : null;
   };
   const undo = getUndo();
-  const askRemovePlan = (day, plan) => {
+  const askRemovePlan = async (day, plan) => {
     const places = itineraryByDay[day] ?? [];
     const kept = places.some((place) => place.optional) ? ' 선택 장소는 ‘들를 수 있는 곳’ 목록에 남아요.' : '';
     const name = planNames(plansState, day)[plan];
-    if (!window.confirm(`이 플랜을 지울까요? ${day.slice(3)}일차 ‘${name}’에 담은 장소 ${places.length}곳도 함께 지워져요.${kept}`)) return;
+    if (!await askYes(`이 플랜을 지울까요? ${day.slice(3)}일차 ‘${name}’에 담은 장소 ${places.length}곳도 함께 지워져요.${kept}`, '지우기')) return;
     changePlan((state, key, letter) => keepRemoved(state, removePlan(state, key, letter), key), day, plan);
   };
   const [editingTrip, setEditingTrip] = useState(false);
-  const applyTrip = (info, days) => {
+  const applyTrip = async (info, days) => {
     const question = droppedDaysQuestion(dayInfo, days);
-    if (question && !window.confirm(question)) return;
+    if (question && !await askYes(question)) return;
     setDayInfo(keepDays(dayInfo, days));
     setTrip(info);
     setEditingTrip(false);
@@ -833,6 +836,27 @@ const MapPage = ({
     if (reviewing) setReview({ source: review.source, itinerary: next });
   };
   const save = () => (routeId ? onUpdateClick() : onSaveClick());
+  // 미지정 장소가 있으면 저장을 막는 대신 그 자리에서 날짜를 고르고 이어서 저장한다. 자동으로 나누면 결과를 본 뒤 직접 저장한다.
+  const saveNext = useRef(false);
+  const placeAndSave = async () => {
+    if (!canEdit()) return;
+    const day = await ask({
+      title: `날짜를 정하지 않은 장소가 ${unassigned.length}곳 있어요`, text: "어느 날에 담고 저장할까요?",
+      choices: [...DAY_KEYS.map((key, i) => ({ value: key, label: `${i + 1}일차`, note: calendar[i]?.label })),
+        { value: 'split', label: optimizeLabel, note: "나눈 뒤 확인하고 저장" }],
+    });
+    if (day === 'split') handleOptimize();
+    if (!DAY_KEYS.includes(day)) return;
+    const { day0, ...rest } = itineraryByDay;
+    setItineraryByDay(dropStaleTravel(itineraryByDay, { ...rest, [day]: [...(rest[day] ?? []), ...day0] }));
+    day0.forEach(keepDay);
+    saveNext.current = true;
+  };
+  useEffect(() => {
+    if (!saveNext.current || pending) return;
+    saveNext.current = false;
+    save();
+  });
   const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
   const canOpenMenu = !pending && totalItineraryCount > 0;
   // 누르면 같은 자리의 버튼이 바뀔 수 있다. 더블클릭의 두 번째 클릭은 무시한다.
@@ -932,8 +956,12 @@ const MapPage = ({
           <DragDropContext onDragEnd={handleOnDragEnd}>
           <div className="sidebar rp-planner">
             <div className="sidebar-tabs" ref={sidebarTabs}>
-              <Link to="/" className="rp-brand" title="홈으로 가기"
-                onClick={(event) => { if (unsaved && !confirmLeave(window)) event.preventDefault(); }}>RoutePick</Link>
+              <Link to="/" className="rp-brand" aria-label="RoutePick 홈으로 가기" title="홈으로 가기"
+                onClick={async (event) => {
+                  if (!unsaved) return;
+                  event.preventDefault();
+                  if (await confirmLeave()) navigate('/');
+                }}><FiHome aria-hidden="true" />RoutePick</Link>
               <TabButton isActive={activeTab === "search"} onClick={() => { closeFoodPanel(); setActiveTab("search"); }}>
                 장소 찾기
               </TabButton>
@@ -1126,8 +1154,8 @@ const MapPage = ({
                       <p className="rp-save-failed" role="status"><strong>저장을 마치지 못했어요.</strong> 고친 내용은 이 화면에 그대로 있어요.</p>
                     )}
                     <div className="save-dropdown-wrapper">
-                      <button type="button" className="rp-primary" disabled={isBusy || pending}
-                        aria-describedby={pending ? 'rp-save-reason' : undefined} onClick={firstClick(save)}>
+                      <button type="button" className="rp-primary" disabled={isBusy}
+                        aria-describedby={pending ? 'rp-save-reason' : undefined} onClick={firstClick(pending ? placeAndSave : save)}>
                         {primaryLabel}
                       </button>
                       {canOpenMenu && (
@@ -1160,7 +1188,7 @@ const MapPage = ({
                     {pending && (
                       <>
                         <p className="rp-save-reason" id="rp-save-reason">
-                          날짜를 정하지 않은 장소 {unassigned.length}곳을 날짜로 옮기거나 아래 버튼으로 나누면 저장할 수 있어요.
+                          날짜를 정하지 않은 장소가 {unassigned.length}곳 있어요. 저장을 누르면 날짜를 고를 수 있어요.
                         </p>
                         <button className="rp-secondary" {...optimizeProps}>{optimizeLabel}</button>
                         {pinGuide && <p className="rp-pin-guide" id="rp-pin-guide">{pinGuide}</p>}

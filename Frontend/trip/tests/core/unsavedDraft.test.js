@@ -6,6 +6,7 @@ import { UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-route
 import { warnBeforeLeave, watchHistory } from '../../src/lib/leaveGuard.js';
 import { AuthError } from '../../src/lib/authSession.js';
 import { dragInList, openEditor, savedRoute, searched } from './editorHarness.js';
+import { answerWith } from './askHarness.js';
 import { fakeWindow } from './fakeBrowser.js';
 import { lostConnection } from './screenHarness.js';
 
@@ -146,7 +147,8 @@ test('랭킹에서 넘겨받은 장소를 비워도 뒤로 가기를 되물을 �
 for (const [name, delta, from] of [['뒤로', -1, 1], ['두 번 뒤로', -2, 2], ['앞으로', 1, 1]]) {
   test(`React Router는 취소한 이동을 모르고, 허락한 이동만 따른다: ${name}`, async () => {
     let leave = false;
-    const window = fakeWindow({ confirm: () => leave });
+    const window = fakeWindow();
+    answerWith(() => leave || null);
     watchHistory(window);
     const router = createBrowserHistory({ window, v5Compat: true });
     const moves = [];
@@ -169,7 +171,7 @@ for (const [name, delta, from] of [['뒤로', -1, 1], ['두 번 뒤로', -2, 2],
     assert.notEqual(window.url(), start);
     stop();
     assert.equal(window.listeners.length, 2); // watchHistory와 라우터 것만 남는다
-    window.confirm = () => assert.fail('그만둔 뒤에는 묻지 않아야 한다');
+    answerWith(() => assert.fail('그만둔 뒤에는 묻지 않아야 한다'));
     window.history.go(-delta);
     await tick();
     assert.equal(window.url(), start);
