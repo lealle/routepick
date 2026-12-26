@@ -1,12 +1,16 @@
 -- T3: 직접 찍은 장소, 숙소, 시각, 이동, 여러 안을 저장할 열과 테이블 추가 (Oracle)
 --
 -- 확인: H2의 Oracle 호환 모드에서만 실행했습니다. 실제 Oracle에서는 아직 실행하지 않았습니다.
--- 먼저 복사본에서 실행하고, 실행 전에 DB를 백업하세요. Oracle의 ALTER와 CREATE는 자동 커밋됩니다.
+-- 먼저 백업을 복원한 복사본에서 실행하세요. 실제 DB에서는 모든 서버와 쓰기를 멈춘 뒤 최종 백업을 만들고 실행합니다.
+-- Oracle의 ALTER와 CREATE는 자동 커밋됩니다. 순서와 실행 뒤 확인할 조회는 README.md에 있습니다.
 --
 -- 실행할 때: 새 서버를 켜기 "전에" 한 번. 열이 없으면 새 서버에서 일정을 읽을 수 없습니다.
--- 기존 일정은 A안 하나, 모두 필수 장소, 나머지 빈 값이 됩니다. 이전 서버도 그대로 쓸 수 있습니다.
+-- 기존 일정은 A안 하나, 모두 필수 장소, 나머지 빈 값이 됩니다.
+-- 이전 서버는 새 서버가 일정을 저장하기 전까지만 쓸 수 있습니다. 그 뒤 이전 서버로 다시 저장하면 새 값이 사라지고 여러 안이 A안으로 합쳐집니다.
+-- P2-place-content-cleanup.sql까지 실행했다면 P2 전의 서버는 켤 수 없습니다.
 -- 로컬 H2(ddl-auto=update)에서는 서버를 켤 때 자동으로 바뀌므로 실행하지 않습니다.
 
+-- 표를 소유한 계정으로 접속하고, 파일 전체를 한꺼번에 실행하지 마세요.
 -- 0) 먼저 확인: 첫 조회가 0줄이면 1번, 둘째 조회가 N이면 2번, 셋째 조회가 0줄이면 3번을 실행합니다.
 SELECT column_name FROM user_tab_columns WHERE table_name = 'ROUTE_PLACE' AND column_name = 'PLAN';
 SELECT nullable FROM user_tab_columns WHERE table_name = 'ROUTE_PLACE' AND column_name = 'PLACE_ID';
@@ -19,7 +23,7 @@ ALTER TABLE route_place ADD (
     travel_mode VARCHAR2(10 CHAR), travel_min NUMBER(10,0), travel_source VARCHAR2(20 CHAR),
     return_mode VARCHAR2(10 CHAR), return_min NUMBER(10,0), return_source VARCHAR2(20 CHAR));
 
--- 2) 직접 찍은 장소에는 Google 장소가 없습니다.
+-- 2) 직접 찍은 장소에는 Google 장소가 없습니다. 빠뜨려도 새 서버는 validate로 켜지므로, 실행한 뒤 둘째 조회가 Y인지 꼭 확인합니다.
 ALTER TABLE route_place MODIFY (place_id NULL);
 
 -- 3) 날짜마다 붙는 값
@@ -33,8 +37,14 @@ CREATE TABLE route_day (
     lodging_name VARCHAR2(100 CHAR), lodging_lat FLOAT(53), lodging_lng FLOAT(53),
     CONSTRAINT uk_route_day UNIQUE (route_id, day_index));
 
--- 되돌리기. 이전 서버로 돌아간 뒤에만 실행합니다. 직접 찍은 장소, 숙소, 시각, 이동, 고르지 않은 안이 지워집니다.
--- 고른 안이 A가 아닌 날은 route_day를 지우기 전에 route_place의 plan을 먼저 맞바꾸지 않으면 고른 안의 장소를 잃습니다.
+-- 실행한 뒤: README.md의 'T3 확인'에서 PLACE_ID의 NULLABLE = Y, 새 열과 기본값, route_day의 제약을 확인합니다.
+
+-- 되돌리기. 새 서버가 일정을 저장했다면 아래 문장을 그대로 실행하지 마세요. 새 서버를 고쳐 다시 배포하는 것이 먼저입니다.
+-- 실행해야 한다면 모든 서버와 쓰기를 멈추고 최종 백업을 만든 뒤, 이전 서버를 켜기 "전에" 복사본에서 확인한 절차로만 합니다.
+-- 이전 서버가 이미 일정을 다시 저장했다면 실행하지 마세요. 그 장소는 A안인데 route_day에는 전에 고른 안이 남아 있어, 맞바꾸면 방금 저장한 장소가 지워집니다.
+-- P2를 실행한 뒤에는 이 문장으로도 P2 전의 서버로 돌아갈 수 없습니다. P2 실행 전의 백업이 필요합니다.
+-- 지워지는 것: 직접 찍은 장소, 숙소, 시각, 이동, 고르지 않은 안, 예비 장소.
+-- 고른 안이 A가 아닌 날은 route_day를 지우기 전에 route_place의 plan을 먼저 맞바꾸지 않으면 고른 안의 장소를 잃습니다. 맞바꾸는 문장은 시험한 것이 없어 여기에 적지 않았습니다.
 -- DELETE FROM route_place WHERE place_id IS NULL OR plan <> 'A';
 -- DROP TABLE route_day;
 -- ALTER TABLE route_place MODIFY (place_id NOT NULL);
