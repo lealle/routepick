@@ -24,7 +24,8 @@ const provided = { innerRef: null, draggableProps: { style: {} }, dragHandleProp
 const passDrag = ({ children }) => children(provided, { isDragging: false });
 const FAKES = {
   'react-modal': { default: ({ isOpen, children }) => (isOpen ? children : null) },
-  fa: { FaHeart: 'heart-on', FaRegHeart: 'heart-off' }, fa6: { FaTrash: 'trash' },
+  fa: { FaHeart: 'heart-on', FaRegHeart: 'heart-off' },
+  fi: { FiArrowRight: 'arrow', FiShare: 'share', FiTrash2: 'trash' },
   OwnCalendar: host('calendar'), PlacePhoto: host('photo'), GoogleCredit: host('google-credit'), 'RoutePick.png': {},
   dnd: { DragDropContext: ({ onDragEnd, children }) => h('drag-context', { onDragEnd }, children), Droppable: passDrag, Draggable: passDrag },
   SearchResultItem: host('place-card'), Button: host('button'), 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'google-provider' },

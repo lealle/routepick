@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import "../../resources/css/HistoryPage.css";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
-import { FaTrash } from "react-icons/fa6";
+import { FiArrowRight, FiShare, FiTrash2 } from "react-icons/fi";
 import Modal from "react-modal";
 import OwnCalendar from "./../survey/OwnCalendar";
 import { Link, useNavigate } from "react-router-dom";
@@ -191,19 +191,7 @@ const HistoryComponent = () => {
       {cards.map((item) => (
         <div key={item.id} className="history-card">
           <div className="history-img-box">
-            <PlacePhoto place={item.mainPlace} alt="trip" fallback={RoutePick} overlay />
-
-            <button
-              type="button"
-              className="history-trash-icon"
-              aria-label={`${item.title} 삭제`}
-              onClick={async (e) => {
-                e.stopPropagation();
-                if (await handleDeleteRoute(item.routeId)) await handleGetMyRoutes();
-              }}
-            >
-              <FaTrash size={20} />
-            </button>
+            <PlacePhoto place={item.mainPlace} alt="" fallback={RoutePick} overlay />
           </div>
 
           <div className="history-info">
@@ -227,20 +215,35 @@ const HistoryComponent = () => {
             <div className="history-btn-area">
               <button
                 className="btn-detail"
+                aria-label={`${item.title || '여행'} 자세히 보기`}
                 onClick={() => {
                   navigate(`/mapdetail/${encodeId(item.routeId)}`, {
                     state: { detailId: encodeId(item.routeId) },
                   });
                 }}
               >
-                자세히 보기
+                자세히 보기 <FiArrowRight aria-hidden="true" />
               </button>
 
               <button
                 className="btn-share"
+                title="공유하기"
+                aria-label={`${item.title || '여행'} 공유하기`}
                 onClick={() => openShare(item.routeId)}
               >
-                공유하기
+                <FiShare aria-hidden="true" /><span>공유하기</span>
+              </button>
+              <button
+                type="button"
+                className="history-trash-icon"
+                title="삭제"
+                aria-label={`${item.title || '여행'} 삭제`}
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  if (await handleDeleteRoute(item.routeId)) await handleGetMyRoutes();
+                }}
+              >
+                <FiTrash2 aria-hidden="true" />
               </button>
             </div>
           </div>

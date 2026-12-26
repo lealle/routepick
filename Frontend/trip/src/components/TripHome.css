@@ -9,7 +9,7 @@
   .rt-home button { display:flex; align-items:center; justify-content:center; background:none; border:0; color:inherit; padding:0; font:inherit; min-height:44px; }
   .rt-home :is(a,button):focus-visible { outline:3px solid #135fd9; outline-offset:-3px; }
   .rt-home .rt-cover :is(button,.rt-brand a):focus-visible { outline-color:white; }
-  .rt-cover[data-travel=true] { background:radial-gradient(ellipse at 95% 120%,#36b7c9,transparent 65%),linear-gradient(145deg,#07396e,#186dc9); }
+  .rt-cover[data-travel=true] { background:#164581 url('../resources/img/trip-horizon.svg') center bottom/cover; }
   .rt-landscape,.rt-cover[data-travel=true]::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
   .rt-cover[data-travel=true]::after { content:""; background:linear-gradient(#04183491,#071b368a 36%,transparent 70%,#00142d66); z-index:-1; }
   .rt-cover .google-credit { position:absolute; bottom:7px; right:12px; font-size:11px; justify-content:flex-end; color:white; background:#071d35b5; padding:2px 6px; border-radius:4px; max-width:calc(100% - 24px); max-height:42px; overflow:auto; }
@@ -40,9 +40,10 @@
   .rt-create { min-height:78px; border:0; flex-wrap:wrap; gap:5px; }
   .rt-create a { color:#104aa8; min-height:44px; gap:4px; font-size:14px; font-weight:600; }
   .rt-dock { position:sticky; bottom:0; z-index:2; background:white; box-sizing:content-box; min-height:67px; justify-content:space-around; border-block:1px solid #e4eaf3; padding-bottom:env(safe-area-inset-bottom); }
-  .rt-dock a { flex-direction:column; justify-content:center; gap:4px; font-size:12px; color:#546a84; min-height:54px; flex:1 }
+  .rt-dock a { flex-direction:column; justify-content:center; gap:5px; font-size:12px; line-height:1.25; letter-spacing:-.025em; color:#526780; min-height:56px; flex:1; }
+  .rt-dock a svg { font-size:22px; stroke-width:1.8; }
   .rt-dock [aria-current] { color:#115adb; font-weight:700; }
-  .rt-dock [aria-current] svg { fill:currentColor; }
+  .rt-dock [aria-current] svg { stroke-width:2.5; }
 
   .rt-sheet { position:fixed; inset:auto 0 0; width:100%; max-width:100%; margin:0; padding:0; border:0; color:#132441; background:#fff; border-radius:24px 24px 0 0; max-height:85dvh; overscroll-behavior:contain; }
   .rt-sheet::backdrop { background:#07192c80; }
