@@ -15,7 +15,7 @@ const stops = ui => ui.find('map-pin').filter(pin => pin.props.kind === 'stop').
 let nextLat = 35;
 
 async function editor(t, reply) {
-  const requests = [];
+  const requests = [], types = [];
   const lat = nextLat++;
   const food = (n, rating = 4.6) => ({
     id: `restaurant-${lat}-${n}`, displayName: `식당 ${n}`, rating, userRatingCount: 112,
@@ -26,8 +26,9 @@ async function editor(t, reply) {
   const lib = { Place: class {
     constructor({ id }) { this.id = id; }
     async fetchFields() { Object.assign(this, { location: { lat: () => lat, lng: () => 127 } }); }
-    static async searchNearby({ locationRestriction: { center, radius } }) {
+    static async searchNearby({ locationRestriction: { center, radius }, includedTypes }) {
       requests.push({ center, radius });
+      types.push(...includedTypes);
       return { places: reply ? await reply(requests.length, food) : [food(1), food(2), food(3, 3.4)] };
     }
   } };
@@ -46,7 +47,7 @@ async function editor(t, reply) {
   }
   await ui.press(ui.find('rp-day')[1]); // 다른 날이 담을 날짜여도 기준 장소 뒤에 추가
   await ui.press(ui.find('tab-button')[1]);
-  return { ui, requests, lat };
+  return { ui, requests, types, lat };
 }
 
 test('일정 핀은 목록만 스크롤하고 주변 맛집 버튼으로 시점을 옮겨 새로 검색한다', async t => {
@@ -87,6 +88,38 @@ test('전체 순서에서도 핀으로 해당 일정에 스크롤하고 지도�
   await ui.press(pin);
   assert.equal(ui.log.scrolls[0].node.props['data-stop-id'], encodeURIComponent(pin.props.place.id));
   assert.equal(focus(ui), null);
+});
+
+const button = (ui, text) => ui.find(node => node.type === 'button' && node.props.children === text)[0];
+
+test('일정 핀의 정보 창에서 주변 관광명소를 찾고, 목록에서 맛집으로 바꿀 수 있다', async t => {
+  const { ui, requests, types } = await editor(t);
+  await ui.press(ui.find('map-pin').filter(pin => pin.props.kind === 'stop')[1]);
+  await ui.press(button(ui, '주변 관광명소'));
+  assert.match(ui.text, /기준: 장소 2/);
+  assert.deepEqual(types, ['tourist_attraction']);
+  assert.equal(requests[0].radius, 2000);
+  assert.deepEqual(pins(ui).map(pin => pin.props.place.type), ['tourist_attraction', 'tourist_attraction']);
+  assert.deepEqual(['맛집', '관광명소'].map(name => button(ui, name).props['aria-pressed']), [false, true]);
+
+  await ui.press(button(ui, '맛집'));
+  assert.match(ui.text, /기준: 장소 2/);
+  assert.deepEqual(types, ['tourist_attraction', 'restaurant']);
+  assert.deepEqual(requests[1], { ...requests[0], radius: 700 });
+  await ui.press(button(ui, '맛집'));
+  assert.equal(requests.length, 2, '이미 고른 종류는 다시 찾지 않는다');
+});
+
+test('일정 목록에서 연 주변 찾기에서 관광명소로 바꿔 담으면 기준 장소 뒤에 들어가고 다음에도 관광명소를 찾는다', async t => {
+  const { ui, types } = await editor(t);
+  await ui.press(ui.find('place-item')[0]);
+  assert.deepEqual(types, ['restaurant']);
+  await ui.press(button(ui, '관광명소'));
+  await ui.press(ui.find('food-add-icon')[0]);
+  assert.deepEqual(stops(ui), ['장소 1', '식당 1', '장소 2']);
+  assert.equal(ui.find('map-pin').filter(pin => pin.props.kind === 'stop')[1].props.place.type, 'tourist_attraction');
+  assert.deepEqual(types, ['restaurant', 'tourist_attraction', 'tourist_attraction']);
+  assert.deepEqual(pins(ui).map(pin => pin.props.place.type), ['tourist_attraction']);
 });
 
 test('추천 목록에서 추가하면 기준 장소 바로 뒤에 넣고 다시 검색한다', async t => {

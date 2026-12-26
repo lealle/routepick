@@ -54,6 +54,7 @@ import DirectionsPolyline from '../components/DirectionsPolyline';
 
 import FoodSidebar from '../components/FoodSidebar';
 import NearbyFoodController from '../components/NearbyFoodController';
+import { NEARBY_KINDS } from '../lib/nearbyKinds';
 
 import MapClickHandler from '../components/MapClickHandler';
 import './MapPage.css';
@@ -237,7 +238,8 @@ const MapPage = ({
   const [around, setAround] = useState(null); // '근처 다른 곳'의 결과
   const [mapFocus, setMapFocus] = useState(null);
   const [selectedPlace, setSelectedPlace] = useState(null);
-  const [foodRadius, setFoodRadius] = useState(700);
+  const [foodType, setFoodType] = useState('restaurant');
+  const [foodRadius, setFoodRadius] = useState(NEARBY_KINDS.restaurant.radius);
   const [foodResults, setFoodResults] = useState(null);
   const [foodSelection, setFoodSelection] = useState(null);
   const [showNearbyResult, setShowNearbyResult] = useState(false);
@@ -261,7 +263,13 @@ const MapPage = ({
     setOpenPlace(place);
     setPinSelection({ id: place.id });
   };
-  const handleSelectPlaceForFood = place => {
+  const changeFoodType = type => {
+    setFoodSelection(null);
+    setFoodResults(null);
+    setFoodType(type);
+    setFoodRadius(NEARBY_KINDS[type].radius);
+  };
+  const handleSelectPlaceForFood = (place, type = foodType) => {
     if (demo) return;
     if (!hasPosition(place)) {
       notify('위치 정보가 없어 지도에 표시할 수 없습니다.', 'warning');
@@ -271,9 +279,14 @@ const MapPage = ({
     setAround(null);
     setFoodSelection(null);
     if (place !== selectedPlace) setFoodResults(null);
+    if (type !== foodType) changeFoodType(type);
     setSelectedPlace(place);
     setMapFocus({ place });
     setShowNearbyResult(false);
+  };
+  const findAround = (place, type) => {
+    handleSelectPlaceForFood(place, type);
+    setIsSidebarOpen(true); // 찾은 목록은 사이드바 안에 있다
   };
   const handleSelectDayForFood = day => {
     const first = itineraryByDay[day]?.[0];
@@ -460,11 +473,11 @@ const MapPage = ({
   const addRestaurant = restaurant => {
     if (!canEdit() || isBusy || !foodDay || !hasPosition(restaurant)) return false;
     if (hasPlace(itineraryByDay, restaurant)) {
-      notify("이미 일정에 추가된 음식점입니다.", 'warning');
+      notify("이미 일정에 담은 곳입니다.", 'warning');
       return false;
     }
     const added = {
-      ...restaurant, type: 'restaurant',
+      ...restaurant,
       formatted_address: restaurant.formatted_address || restaurant.vicinity,
     };
     const places = [...itineraryByDay[foodDay]];
@@ -475,7 +488,7 @@ const MapPage = ({
     handleSelectPlaceForFood(added);
     return true;
   };
-  // 맛집 카드에서 연 정보 창은 카드의 + 단추처럼 기준 장소 바로 뒤에 담는다.
+  // 주변 찾기 카드에서 연 정보 창은 카드의 + 단추처럼 기준 장소 바로 뒤에 담는다.
   const isFoodOpen = Boolean(openPlace) && restaurants.some(item => item.id === openPlace.id);
   const addFromInfo = place => (isFoodOpen ? addRestaurant(place) : onAddPlace(place));
   // 검색 결과를 담은 자리. 담지 않았으면 undefined
@@ -1110,7 +1123,7 @@ const MapPage = ({
                       list={mergedBeforeOptimize}
                       colors={DAY_KEYS.flatMap((key, i) => (itineraryByDay[key] ?? []).map(() => DAY_COLORS[i % DAY_COLORS.length]))}
                       removeFromItinerary={removePlace}
-                      onSelectPlace={handleSelectPlaceForFood}
+                      onSelectPlace={(place) => handleSelectPlaceForFood(place)}
                     />
                   ) : (
                     <ItineraryListOptimized
@@ -1120,7 +1133,7 @@ const MapPage = ({
                       itineraryByDay={itineraryByDay}
                       removeFromItinerary={removePlace}
                       onSelectDay={handleSelectDayForFood}
-                      onSelectPlace={handleSelectPlaceForFood}
+                      onSelectPlace={(place) => handleSelectPlaceForFood(place)}
                       onAssignDay={assignDay}
                       lockedIds={lockedIds}
                       onToggleLock={toggleLock}
@@ -1235,6 +1248,8 @@ const MapPage = ({
             <FoodSidebar
               basePlace={selectedPlace}
               restaurants={restaurants}
+              type={foodType}
+              onTypeChange={changeFoodType}
               loading={foodResults === null}
               radius={foodRadius}
               selection={foodSelection}
@@ -1275,7 +1290,7 @@ const MapPage = ({
               <AutoSearcher keyword={initialSearchKeyword} onPlaceFound={place => searchFromMap([place])} />
             )}
             {showFoodPanel && selectedPlace && !showNearbyResult && (
-              <NearbyFoodController selectedPlace={selectedPlace} radius={foodRadius} onResults={setFoodResults} />
+              <NearbyFoodController selectedPlace={selectedPlace} type={foodType} radius={foodRadius} onResults={setFoodResults} />
             )}
             <MapRecenter pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
@@ -1331,10 +1346,8 @@ const MapPage = ({
                 <button type="button" onClick={() => swapTo(choice)}>{labelOf(swapTarget.place)} 대신 넣기</button>
                 <button type="button" onClick={() => setOpenPlace(swapTarget.place)}>다른 후보 보기</button>
               </> : <>
-                {opened && <button type="button" onClick={() => {
-                  handleSelectPlaceForFood(opened.place);
-                  setIsSidebarOpen(true); // 음식점 목록은 사이드바 안에 있다
-                }}>주변 맛집</button>}
+                {opened && <button type="button" onClick={() => findAround(opened.place, 'restaurant')}>주변 맛집</button>}
+                {opened && <button type="button" onClick={() => findAround(opened.place, 'tourist_attraction')}>주변 관광명소</button>}
                 {undone && <button type="button" title={`${labelOf(lastSwap.from)} 다시 넣기`} onClick={undoLastSwap}>되돌리기</button>}
                 <LodgingAction key={openPlace.id} place={place} dayInfo={dayInfo} calendar={calendar} night={pickNight} busy={isBusy} onChange={setLodging} />
                 {opened && place && <NearbyAlternatives place={opened.place} center={{ lat: place.lat, lng: place.lng }} around={isAroundOpen ? around : null} choices={choices}
