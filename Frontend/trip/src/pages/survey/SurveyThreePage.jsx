@@ -1,7 +1,7 @@
 import Header from '../../components/common/Header';
 import "../../resources/css/SurveyPage.css";
 import Footer from '../../components/common/Footer.jsx'
-import survey2 from './../../resources/img/survey2.png';
+
 import { Link } from 'react-router-dom';
 import OwnCalendar from './OwnCalendar.jsx';
 import useSurveyGuard from './useSurveyGuard.jsx';
@@ -41,16 +41,11 @@ function SurveyThreePage() {
             <section className='k2'>
                 <div className='k3'>
                     <div>
-                        <h3>
-                            이번 여행, 언제 떠나볼까요?
-                        </h3>
-                        <br />
-                        <h4><b>여행 기간을</b> <br />
-                            선택해주세요.</h4>
+                        <span className="rp-step">AI 여행 일정 · 2 / 3</span>
+                        <h3>언제 떠날까요?</h3>
+                        <h4>출발일과 마지막 날을 선택하세요. 최대 5일이에요.</h4>
                     </div>
-                    <div>
-                        <img src={survey2} width={250} alt="설문조사 이미지" />
-                    </div>
+
                 </div>
 
                 <OwnCalendar onDateSelectComplete={handleDateSelect} />

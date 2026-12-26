@@ -1,53 +1,38 @@
 import Header from '../../components/common/Header';
 import "../../resources/css/SurveyPage.css";
 import {Link} from 'react-router-dom';
-import survey from './../../resources/img/welcome.png';
+import survey from './../../resources/img/trip-coast.webp';
 import Footer from '../../components/common/Footer';
 import { useAuth } from '../Login/AuthContext';
 import { loginPath } from '../../lib/loginReturn.js';
 
 function SurveyFirstPage() {
     const { isLoggedIn } = useAuth();
-    
-    // 유효성 검사 등 필요한 로직
+
     const handleNextClick = () => {
-    
-    // 핵심: 다음 페이지 접근 허용 플래그 저장
-    localStorage.setItem('survey_step_1_completed', 'true');
-};
-    
+        localStorage.setItem('survey_step_1_completed', 'true');
+    };
+
     return (
         <div className="page-with-header">
-        <Header/>
-        <div className="survey-center">
-        <img src={survey} width={400} />
-            <h1>
-            AI 톡톡 플래너에<br/> 오신 것을 환영합니다.
-            </h1>
-            <br/><br/> 
-            <h3>
-                여행을 계획 중이신가요?<br/>
-                여행을 떠날 지역, 기간, 테마만 알려주시면<br/>
-                자동으로 맞춤형 코스를 만들어 드립니다.
-            </h3>
-
-            {!isLoggedIn && (
-                <p>
-                    AI 일정을 만들고 저장하려면 로그인이 필요해요.{' '}
-                    <Link to={loginPath(window.location)}>먼저 로그인하기</Link>
-                </p>
-            )}
-            <br/>
-            <Link to="/survey/SurveyTwoPage" 
-            className="cta-button"
-            onClick={handleNextClick}>
-                START!
-            </Link>
-            <br/>       
-            </div>  
-        <Footer/>
-        </div>       
-    )
+            <Header />
+            <div className="survey-center">
+                <img src={survey} alt="" />
+                <h1>AI로 여행 짜기</h1>
+                <h3>여행지와 날짜, 테마를 고르면<br />자동으로 맞춤형 코스를 만들어 드립니다.</h3>
+                {!isLoggedIn && (
+                    <p>
+                        AI 일정을 만들고 저장하려면 로그인이 필요해요.{' '}
+                        <Link to={loginPath(window.location)}>먼저 로그인하기</Link>
+                    </p>
+                )}
+                <Link to="/survey/SurveyTwoPage" className="cta-button" onClick={handleNextClick}>
+                    여행지 선택하기
+                </Link>
+            </div>
+            <Footer />
+        </div>
+    );
 }
 
 export default SurveyFirstPage;

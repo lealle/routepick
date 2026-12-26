@@ -1,4 +1,4 @@
-.rt-day { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:#fff; color:#142746; font:15px/1.4 -apple-system,BlinkMacSystemFont,Arial,"Apple SD Gothic Neo",sans-serif; letter-spacing:-.035em; --blue:#105bd9; --muted:#596b84; --edge:#e3e9f2; }
+.rt-day { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:#fff; color:#142746; font:15px/1.4 -apple-system,BlinkMacSystemFont,Arial,"Apple SD Gothic Neo",sans-serif; letter-spacing:-.035em; --blue:#145bd5; --muted:#596b84; --edge:#e3e9f2; }
 .rt-day :is(button,a,summary):focus-visible,.rt-home a:focus-visible { outline:3px solid #1d70de; outline-offset:-3px; }
 .rt-top,.rt-dates,.rt-strip,.rt-foot,.rt-zoom,.rt-row,.rt-row button,.rt-strip button,.rt-strip summary,.rt-top a,.rt-foot a,.rt-leg { display:flex; align-items:center; }
 .rt-day :where(button,summary) { background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; letter-spacing:inherit; }
@@ -32,10 +32,9 @@
 .rt-details { padding:0 12px; }
 .rt-row { gap:8px; position:relative; min-height:68px; }
 .rt-row button { text-align:left; flex:1; min-width:0; min-height:64px; }
-.rt-row time { font:bold 15px Arial,sans-serif; width:54px; flex:none; }
+.rt-row time { font:bold 15px Arial,sans-serif; width:54px; flex:none; color:var(--blue); }
 .rt-row i { display:grid; place-items:center; width:24px; height:24px; font:bold 12px Arial; color:var(--blue); border-radius:50%; background:#eef5ff; flex:none; }
 .rt-row [aria-pressed=true] i { background:var(--blue); color:white; box-shadow:0 0 0 4px #e6f0ff; }
-.rt-row [aria-pressed=true] time { color:var(--blue); }
 .rt-row button span { margin-left:11px; flex:1; min-width:0; }
 .rt-row b { font-size:16px; }
 .rt-row small { display:block; font-size:13px; margin-top:4px; color:var(--muted); }
@@ -71,6 +70,21 @@
 .rt-map .rt-label a { pointer-events:auto; }
 .rt-day[data-view=large] .rt-label canvas { height:68px; }
 .rt-day[data-view=large] .rt-strip details div { top:auto; bottom:44px; }
+/* 상세 · 플랜: 날짜는 위의 날짜 단추와 날짜 줄에 이미 있다. 시각, 번호, 오른쪽 사진은 간단 목록을 따른다. */
+.rt-details .rp-clock { color:var(--blue); }
+.rt-details .itinerary-wrapper .place-item .rp-stop-card > .result-card { --stop-ink:var(--blue); grid-template-columns:34px auto minmax(0,1fr) auto auto auto; }
+.rt-details .itinerary-wrapper .rp-stop-card .result-card .result-index { color:var(--blue); background:#eef5ff; }
+.rt-details .itinerary-wrapper .rp-stop-card .result-card .result-index[aria-pressed=true] { color:white; background:var(--blue); }
+.rt-details .itinerary-wrapper .place-item .rp-stop-card .result-title { color:#142746; }
+.rt-details .itinerary-wrapper .place-item .rp-stop-card .result-sub { grid-area:2 / 2 / auto / 6; color:var(--muted); }
+.rt-details .itinerary-wrapper .place-item .rp-stop-card .result-rating { grid-area:3 / 2 / auto / 6; color:var(--muted); }
+.rt-details .itinerary-wrapper .place-item .rp-stop-card .result-photo { grid-area:1 / 6 / span 3; width:64px; margin:2px 0 4px 10px; text-align:right; }
+.rt-details .itinerary-wrapper .place-item .rp-stop-card .result-thumb { height:56px; border-radius:10px; }
+/* 확대 지도: 핀 사진이 보일 때만 하단 사진을 접는다. 핀이 이 사진을 복사해 쓰므로 지우지 않고 숨긴다.
+   하단 목록 높이는 고정이라 이름을 줄 바꿈해도 지도 크기와 핀 배치가 흔들리지 않는다. */
+.rt-day[data-view=large][data-pin-photo] .rt-stops .rt-photo { display:none; }
+.rt-day[data-view=large][data-pin-photo] .rt-row b { white-space:normal; overflow-wrap:anywhere; }
+.rt-day[data-view=large] .rt-foot small { white-space:normal; overflow-wrap:anywhere; }
 @media(max-height:600px) {
   .rt-day .rt-map { flex-basis:30dvh; }
   .rt-top,.rt-dates,.rt-strip { height:44px; }

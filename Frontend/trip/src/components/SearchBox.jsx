@@ -78,7 +78,7 @@ export default function SearchBox({ onFound }) {
 
   return (
     <div className="searchbox-container">
-      <input className="searchbox-input" placeholder="가고 싶은 장소를 검색해주세요! (ex: 해운대)"
+      <input className="searchbox-input" placeholder="장소나 주소 검색"
         aria-label="장소 검색" role="combobox" aria-autocomplete="list"
         aria-expanded={choices.length > 0} aria-controls="place-suggestions"
         aria-activedescendant={index >= 0 ? 'place-choice-' + index : undefined}

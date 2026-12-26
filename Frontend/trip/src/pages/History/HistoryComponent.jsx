@@ -25,14 +25,8 @@ const HistoryComponent = () => {
 
   const {
     encodeId,
-    title, setTitle,
-    startDate, setStartDate,
-    endDate, setEndDate,
-    schedule, addPlaceToDay,
-    myRoutes, currentRoute, listLoad,
-    handleCreateRoute,
+    myRoutes, listLoad,
     handleGetMyRoutes,
-    handleGetRouteDetail,
     handleDeleteRoute,
     isRoutePublic,
     handleShareRoute,
@@ -173,8 +167,8 @@ const HistoryComponent = () => {
           setIsOpen(true);
         }}
       >
-        <span className="history-add-mark" aria-hidden="true">➕</span>
-        <span className="history-add-label">새로운 여행 일정 만들기</span>
+        <span className="history-add-mark" aria-hidden="true">+</span>
+        <span className="history-add-label">새 일정 만들기</span>
       </button>
 
       {listLoad.status === "loading" && cards.length === 0 && (
@@ -230,9 +224,8 @@ const HistoryComponent = () => {
               </button>
             </div>  
             <div className="history-time-temp">
-              <span>🕒 {item.starttime} ~ {item.endtime}</span>
+              <span>{item.starttime} ~ {item.endtime}</span>
             </div>
-          </div>
 
             <div className="history-btn-area">
               <button
@@ -254,18 +247,19 @@ const HistoryComponent = () => {
               </button>
             </div>
           </div>
-        
+        </div>
       ))}
 
       <Modal
         onRequestClose={closeModal}
         isOpen={isOpen}
-        className="custom-modal"
-        overlayClassName="custom-modal-overlay"
+        className="custom-modal rp-trip-modal"
+        contentLabel={modalType === "create" ? "새로운 일정 생성" : "링크 만들기"}
+        overlayClassName="custom-modal-overlay rp-trip-overlay"
       >
         {modalType === "share" && (
           <>
-            <h2>👻 링크 만들기</h2>
+            <h2>링크 만들기</h2>
             <br />
 
             {share.step === "checking" && <p role="status">공개 여부를 확인하는 중입니다...</p>}
@@ -325,44 +319,17 @@ const HistoryComponent = () => {
 
         {modalType === "create" && (
           <>
-            <h2>📝 새로운 일정 생성</h2>
-            <br />
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                padding: "0px 10px",
-                fontSize: "15px",
-                fontWeight: "bold",
-              }}
-            >
-              언제 떠나시나요?
-            </div>
-
+            <h2>새로운 일정 생성</h2>
+            <p className="rp-range-summary" role="status">
+              {selectedSchedule?.startDate && selectedSchedule?.endDate
+                ? selectedSchedule.startDate.slice(5).replace('-', '.') + ' – ' + selectedSchedule.endDate.slice(5).replace('-', '.') + ' · ' + selectedSchedule.text
+                : '출발일과 마지막 날을 선택하세요. 최대 5일이에요.'}
+            </p>
             <OwnCalendar onDateSelectComplete={handleDateSelectComplete} />
-
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "20px" }}>
-              <button
-                onClick={handleMapCheck}
-                style={{
-                  display: "inline-block",
-                  padding: "8px 14px",
-                  borderRadius: "6px",
-                  textDecoration: "none",
-                  background: isDateSelected ? "#ff8c00" : "#cccccc",
-                  color: isDateSelected ? "#ffffff" : "#666666",
-                  cursor: isDateSelected ? "pointer" : "not-allowed",
-                  opacity: isDateSelected ? 1 : 0.6,
-                  pointerEvents: isDateSelected ? "auto" : "none",
-                }}
-              >
-                확인하기
-              </button>
-
-              &emsp;&emsp;&emsp;
-
-              <button onClick={() => setIsOpen(false)}>취소하기</button>
+            <div className="rp-range-actions">
+              <button type="button" onClick={closeModal}>취소하기</button>
+              <button type="button" onClick={handleMapCheck} disabled={!isDateSelected}
+                style={{ pointerEvents: isDateSelected ? "auto" : "none" }}>확인하기</button>
             </div>
           </>
         )}

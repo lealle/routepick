@@ -26,7 +26,7 @@ afterEach(() => {
 async function openHome(t, list = () => TRIPS, { nested, detail = { places: [[], []], days: [] }, ...options } = {}) {
   const ui = await openScreen('components/TodayTrip.jsx', {
     props: { phone: true }, nested: { ...nested, TripHome: 'components/TripHome.jsx' },
-    api: { get: (url) => (url.includes('/member/') ? list(url) : detail) }, ...options,
+    api: { get: (url) => (url.includes('/member/') ? list(url) : typeof detail === 'function' ? detail() : detail) }, ...options,
   });
   t.after(ui.close);
   await ui.settle();
@@ -129,3 +129,43 @@ test('다음 장소 사진을 받지 못하면 깨진 그림과 출처를 남기
   assert.equal(ui.find('google-credit').length, 1, '표지의 출처만 남는다');
   assert.match(ui.text, /다음 카페/, '장소 이름과 시각은 그대로 남는다');
 });
+
+test('다른 계정에서는 같은 여행 번호가 있어도 이전 선택을 쓰지 않는다', async (t) => {
+  const first = await openHome(t, () => TRIPS, { user: { memberId: 1 } });
+  await choose(first, '시즈오카');
+  first.close();
+  const next = await openHome(t, () => TRIPS, { user: { memberId: 2 } });
+  assert.equal(titleOf(next), '누마즈');
+  next.close();
+  assert.equal(titleOf(await openHome(t, () => TRIPS, { user: { memberId: 1 } })), '누마즈');
+});
+
+test('끝난 여행의 선택을 지운다', async (t) => {
+  const first = await openHome(t);
+  await choose(first, '시즈오카');
+  first.close();
+  const next = await openHome(t, () => TRIPS.slice(0, 1));
+  next.close();
+  assert.equal(titleOf(await openHome(t)), '누마즈');
+});
+
+test('오늘 일정이 실패하면 선택은 유지하고 상세만 다시 받는다', async (t) => {
+  let lists = 0;
+  let requests = 0;
+  const ui = await openHome(t, () => { lists++; return TRIPS; }, { detail: () => {
+    if (++requests === 1) throw httpError(503);
+    return { places: [[], []] };
+  } });
+  assert.match(ui.text, /오늘 일정을 불러오지 못했어요/);
+  await ui.press(button(ui, '다시 시도'), touch);
+  assert.match(ui.text, /오늘 일정 · 0곳/);
+  assert.deepEqual([lists, requests], [1, 2]);
+});
+
+for (const status of [401, 403]) {
+  test('오늘 일정 접근 거절은 계정 확인을 안내한다 ' + status, async (t) => {
+    const ui = await openHome(t, () => TRIPS, { detail: () => { throw httpError(status); } });
+    assert.ok(ui.find((node) => node.props.to === '/login' && textOf(node).includes('다시 로그인')).length);
+    assert.equal(button(ui, '다시 시도'), undefined);
+  });
+}

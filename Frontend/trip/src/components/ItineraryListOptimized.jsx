@@ -188,6 +188,7 @@ const ItineraryListOptimized = ({
                   key={dayKey}
                   draggableId={dayKey}
                   index={dayIndex}
+                  isDragDisabled={Boolean(onlyDay && !inEditor)}
                 >
                   {(dayProvided, daySnapshot) => (
                     <div
@@ -205,8 +206,8 @@ const ItineraryListOptimized = ({
                         background: 'white',
                       }}
                     >
-                      {/* Day 헤더 (여기를 잡고 드래그해야 함 -> dragHandleProps) */}
-                      <div
+                      {/* 모바일 단일 날짜 상세는 TripDay 상단에 이미 날짜가 있다. */}
+                      {(!onlyDay || inEditor) && <div
                         className="day-header"
                         {...dayProvided.dragHandleProps}
                         onClick={() => onSelectDay && onSelectDay(dayKey)}
@@ -232,7 +233,7 @@ const ItineraryListOptimized = ({
                           {dayPlaces.length}곳
                         </span>}
                         <span style={{ fontSize: '12px', color: '#999' }}>↕</span>
-                      </div>
+                      </div>}
                       {renderPlans?.(dayKey)}
 
                       <LodgingStop place={start} label="출발 숙소" clock={dayPlaces.length > 0 && startTime} link={mapLinks && start && placeLink(start)} />

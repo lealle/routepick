@@ -130,7 +130,7 @@ const SignupComponent = () => {
 
         {/* 회원가입 제목 섹션 */}
         <h2 className="signup-title">
-          회원가입 <br />
+          회원가입
         </h2>
 
         <form onSubmit={submitOnce} className="form-style">
@@ -144,7 +144,7 @@ const SignupComponent = () => {
               className="login-input"
               value={formData.email}
               onChange={handleChange}
-              placeholder="example@gmail.com"
+              placeholder="name@example.com"
               required
             />
           </div>
@@ -154,7 +154,7 @@ const SignupComponent = () => {
           <div className="input-group">
             <label htmlFor="nickname">닉네임</label>
             <input
-              id="nickname"
+              id="nickname" placeholder="여행에서 사용할 이름"
               type="text"
               className="login-input"
               value={formData.nickname}
@@ -168,7 +168,7 @@ const SignupComponent = () => {
             <label htmlFor="password">비밀번호</label>
             <div className="input-container">
               <input
-                id="password"
+                id="password" placeholder="8자 이상"
                 type={showPassword ? 'text' : 'password'}
                 // 비밀번호가 유효하지 않을 때만 input-error 클래스 적용
                 className={`login-input ${!isPasswordValid ? 'input-error' : ''}`}
@@ -196,7 +196,7 @@ const SignupComponent = () => {
             <label htmlFor="confirmPassword">비밀번호 확인 </label>
             <div className="input-container">
               <input
-                id="confirmPassword"
+                id="confirmPassword" placeholder="비밀번호를 한 번 더 입력하세요"
                 type={showConfirmPassword ? 'text' : 'password'}
                 // 비밀번호 불일치 시 input-error 클래스 적용
                 className={`login-input ${!passwordMatch && formData.confirmPassword.length > 0 ? 'input-error' : ''}`}
@@ -241,10 +241,6 @@ const SignupComponent = () => {
             type="submit" 
             className="login-button" 
             disabled={!passwordMatch || isSending}
-            style={{ 
-              backgroundColor: passwordMatch && !isSending ? '#ff8c00' : '#cccccc',
-              cursor: passwordMatch && !isSending ? 'pointer' : 'not-allowed'
-            }}
           >
             {isSending ? '가입하는 중...' : '회원가입하기'}
           </button>

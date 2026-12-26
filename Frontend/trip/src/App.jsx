@@ -1,5 +1,6 @@
 import { BrowserRouter } from "react-router-dom";
 import * as MyLayout from "./lib/MyLayout.jsx";
+import TravelFrame from './components/common/TravelFrame';
 import AppRouter from "./AppRouter.jsx";
 import { AuthProvider } from "./pages/Login/AuthContext.jsx";
 import Feedback from "./components/Feedback.jsx";
@@ -12,7 +13,7 @@ const App = () => (
     <BrowserRouter>
       <AuthProvider>
         <MyLayout.Layout>
-          <AppRouter />
+          <TravelFrame><AppRouter /></TravelFrame>
         </MyLayout.Layout>
       </AuthProvider>
     </BrowserRouter>

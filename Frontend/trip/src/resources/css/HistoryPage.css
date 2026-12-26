@@ -1,211 +1,62 @@
-/* 12.17 */
-.history-img-box {
-  position: relative;
-}
-
-.history-trash-icon {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-
-  padding: 6px;
-  border: 0;
-  background: none;
-  line-height: 0;
-  cursor: pointer;
-  color: white;              /* 사진 위라 흰색이 제일 안정적 */
-
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6)); /* 사진 위 가독성 */
-  transition: transform 0.15s ease, color 0.15s ease;
-}
-
-.history-trash-icon:hover {
-  transform: scale(1.15);
-  color: #ff4d4f;            /* hover 시만 경고 색 */
-}
-/* 페이지 전체 */
-.history-page {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-
-  padding-top: 120px;
-}
-
-.history-title {
-  margin-top: 50x;
-  font-size: 30px;
-  font-weight: 800;
-  text-align: center;
-}
-
-.his {
-  display: flex;
-  justify-content: center;
-  padding : 5px 0 5px 0;
-}
-
-/* 카드 영역 */
-.history-wrapper {
-  margin-top: 60px;
-  margin: 60px auto 100px;
-  width: 80%;
-  max-width: 1100px;
-  margin-bottom: 100px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 40px 30px;
-  justify-content: center;
-}
-
-/* 추가 카드 */
+/* 내 여행 */
+.history-page { padding-top:108px; color:var(--rp-ink); }
+.history-title, .history-wrapper { width:min(680px,calc(100% - 40px)); margin:0 auto; text-align:left; }
+.history-title { font-size:26px; font-weight:750; line-height:44px; letter-spacing:-.055em; }
+.history-wrapper { position:relative; margin-top:16px; min-height:50vh; }
 .history-card2 {
-    /* 배경/스타일 설정 */
-    background: white;
-    padding: 18px;
-    border-radius: 20px;
-    box-shadow: 0px 4px 15px rgba(0,0,0,0.15);
-    
-    /* 내부 정렬: Flexbox를 사용하여 콘텐츠를 중앙에 배치 */
-    display: flex;
-    flex-direction: column; /* 세로로 쌓기 */
-    justify-content: center; /* 세로 중앙 정렬 */
-    align-items: center; /* 가로 중앙 정렬 */
-    gap: 40px;
-    min-height: 180px;
-    border: 0;
-    color: inherit;
+  position:absolute; right:0; top:-60px; display:flex; align-items:center; gap:6px;
+  min-height:44px; color:var(--rp-blue); border:0; background:none; padding:0; font-size:15px; font-weight:700;
+}
+.history-add-mark { font:24px/1 Arial; }
+.history-notice { padding:52px 14px; text-align:center; color:var(--rp-muted); text-wrap:balance; }
+.history-notice :is(a,button) { display:block; margin:18px auto; width:fit-content; }
+.history-card { display:flex; padding:20px 0; gap:16px; border-top:1px solid var(--rp-edge); position:relative; }
+.history-img-box { width:clamp(98px,30vw,156px); position:relative; flex:none; border-radius:12px; overflow:hidden; }
+.history-img-box img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; border-radius:12px; }
+.history-trash-icon, .history-like-icon {
+  border:none; padding:0; background:none; width:44px; height:44px; display:grid; place-items:center; color:#536982;
+}
+.history-trash-icon { position:absolute; right:0; top:0; color:#fff; filter:drop-shadow(0 1px 3px #172339); }
+.history-trash-icon:focus-visible { outline-offset:-3px; }
+.history-trash-icon svg { background:#10203888; padding:6px; width:30px; height:30px; border-radius:50%; }
+.history-info { flex:1; min-width:0; display:flex; flex-direction:column; }
+.history-date-line { display:flex; align-items:flex-start; justify-content:space-between; }
+.history-date-title { overflow-wrap:anywhere; font-size:18px; line-height:1.4; letter-spacing:-.04em; font-weight:700; }
+.history-like-icon { margin:-8px -10px -8px 0; flex:none; }
+.history-time-temp { margin:3px 0 16px; color:var(--rp-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.history-btn-area { display:flex; gap:8px; margin-top:auto; }
+.history-btn-area button { color:#184887; background:#edf4ff; border:0; border-radius:10px; min-height:44px; padding:0 15px; font-weight:650; font-size:14px; }
+.history-btn-area .btn-share { color:#425570; background:#f2f5f9; }
+.history-card2:hover, .history-btn-area button:hover { color:#073776; text-decoration:underline; }
+@media (max-width:600px) {
+  .history-page { padding-top:18px; }
+  .history-wrapper { min-height:calc(100svh - 220px); }
+  .history-card { gap:13px; padding:18px 0; }
+  .history-btn-area button { flex:1; padding:0 3px; }
 }
 
-.history-add-mark {
-  font-size: 40px;
-  line-height: 1;
+/* ReactModal은 앱 바깥에 마운트된다. */
+body:has(.rp-trip-overlay) { overflow:hidden; }
+.custom-modal-overlay.rp-trip-overlay {
+  position:fixed; inset:0; z-index:1500; background:#081c3885; display:flex; justify-content:center; align-items:center;
 }
-
-.history-add-label {
-  font-size: 18px;
-  font-weight: 500;
+.custom-modal.rp-trip-modal {
+  position:relative; inset:auto; transform:none; max-height:95dvh; overflow:auto; overscroll-behavior:contain;
+  width:min(100%,470px); max-width:none; margin:0; padding:26px; border:0; border-radius:22px;
+  background:white; text-align:left; color:var(--rp-ink); box-sizing:border-box;
 }
-
-/* 불러오는 중·일정 없음·실패 안내 */
-.history-notice {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  min-height: 180px;
-  text-align: center;
+.rp-trip-modal h2 { font-weight:750; font-size:22px; letter-spacing:-.05em; margin:0; }
+.rp-trip-modal p { font-size:14px; margin:8px 0 0; color:var(--rp-muted); line-height:1.5; }
+.rp-trip-modal input { min-width:0; border-radius:8px; }
+.rp-trip-modal div:not(.rp-calendar,.rp-calendar *) > button {
+  background:#f0f4fa; color:#344b67; flex:1; min-height:48px; border:0; border-radius:12px; font-size:15px; font-weight:700;
 }
-
-/* 개별 카드 */
-.history-card {
-  background: white;
-  padding: 18px;
-  border-radius: 20px;
-  box-shadow: 0px 4px 15px rgba(0,0,0,0.15);
+.rp-trip-modal .rp-range-actions { display:flex; gap:10px; margin-top:20px; }
+.rp-trip-modal .rp-range-actions button:last-child, .rp-trip-modal div:not(.rp-calendar,.rp-calendar *,.rp-range-actions) > button:first-child {
+  flex:1.8; background:var(--rp-blue); color:white;
 }
-
-/* 이미지 */
-.history-img-box {
-  width: 100%;
-  height: 140px;
-  border-radius: 16px;
-  overflow: hidden;
-  position: relative;
-}
-
-.history-img-box img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* ❤️ 좋아요 아이콘 */
-.history-like-icon {
-  flex: none;
-  padding: 4px;
-  border: 0;
-  background: none;
-  line-height: 0;
-  cursor: pointer;
-}
-
-/* 본문 */
-.history-info {
-  margin-top: 12px;
-}
-
-.history-date-line {
-    display: flex;
-    font-size: 18px;
-    font-weight: 800;
-    padding: 3px 0 3px 0;
-    justify-content: space-between;
-}
-
-.history-time-temp {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 3px;
-}
-
-.history-detail-line {
-  margin-top: 4px;
-  font-size: 14px;
-}
-
-.history-detail-line.highlight {
-  color: #ff6600;
-  font-weight: 700;
-}
-
-/* 버튼 */
-.history-btn-area {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 15px;
-}
-
-.btn-detail,
-.btn-share {
-  width: 48%;
-  padding: 10px 0;
-  border-radius: 18px;
-  border: none;
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.btn-detail {
-  background: #ff8b00;
-  color: white;
-}
-
-.btn-share {
-  background: #f2f2f2;
-}
-
-/* 휴대폰: 카드를 한 줄에 하나씩 */
-@media (max-width: 700px) {
-  .history-title {
-    padding: 0 20px;
-    font-size: 24px;
-    text-wrap: balance;
-  }
-
-  .custom-modal h2 {
-    font-size: 24px;
-  }
-
-  .history-wrapper {
-    grid-template-columns: minmax(0, 1fr);
-    width: calc(100% - 32px);
-    margin-top: 30px;
-  }
+.rp-trip-modal .rp-range-actions button:last-child:disabled { color:#657389; background:#e6ebf2; }
+@media (max-width:600px) {
+  .custom-modal-overlay.rp-trip-overlay { align-items:flex-end; }
+  .custom-modal.rp-trip-modal { border-radius:22px 22px 0 0; padding:24px 20px calc(18px + env(safe-area-inset-bottom)); }
 }
