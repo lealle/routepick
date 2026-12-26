@@ -5,10 +5,10 @@ const withObject = (name) => {
   return code >= 0 && code < 11172 ? `${name}${code % 28 ? '을' : '를'}` : name;
 };
 
-/** 바로 전에 지운 장소를 알리고 되돌리는 줄. */
-const UndoRemove = ({ place, busy, onUndo }) => (
+/** 바로 전에 지운 장소(place)나 한 일(text)을 알리고 되돌리는 줄. */
+const UndoRemove = ({ place, text, busy, onUndo }) => (
   <p className="rp-undo" role="status">
-    <span>{withObject(place.name?.trim() || place.placeName || '이름 없는 장소')} 지웠어요</span>
+    <span>{text ?? `${withObject(place.name?.trim() || place.placeName || '이름 없는 장소')} 지웠어요`}</span>
     <button type="button" disabled={busy} onClick={onUndo}>되돌리기</button>
   </p>
 );

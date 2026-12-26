@@ -5,7 +5,8 @@ import api from '../pages/Login/axiosConfig';
 import { useAuth } from '../pages/Login/AuthContext';
 import { dayTime, clockText, durationText, MODE_NAMES } from '../lib/dayTime';
 import { findDemoPlace } from '../lib/demoPlaces';
-import { nextStop } from '../lib/today';
+import { loadPlaceTypes } from '../lib/placeDetails';
+import { lastStop, nextStop } from '../lib/today';
 import { tripRange } from '../lib/phoneLayout';
 import { readShowPhotos } from '../lib/listPhotos';
 import { creditOf, loadPlacePhoto, placesPhotoUrl } from '../lib/placePhoto';
@@ -29,6 +30,26 @@ function writeSelected(value) {
   } catch { /* 저장하지 못해도 화면은 그대로 쓴다 */ }
 }
 
+// 다음에 갈 곳 { stop, waiting }. 머무는 시간을 적지 않은 곳은 종류마다 기본값이 다른데 일정 응답에는 종류가 없다.
+// 하루 목록과 같은 시각이 나오도록 이미 도착한 곳의 종류만 묻고, 받지 못하면 틀릴 수 있는 시각은 보이지 않는다.
+function useNextStop(places, day, now) {
+  const [types, setTypes] = useState({}); // { 장소 ID: 종류 목록 }. 받지 못했으면 null
+  const time = dayTime({ ...day, places: places.map(place => ({ ...place, types: types[place.googlePlaceId] })) });
+  const reached = lastStop(time, now)?.arrive ?? -1;
+  const guessed = time.stops.filter(({ place, isUsual, arrive }) => isUsual && place.googlePlaceId && arrive !== null && arrive <= reached)
+    .map(({ place }) => place.googlePlaceId);
+  const wanted = guessed.filter(id => !(id in types)).join();
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    Promise.all(wanted.split(',').map(async id => [id, await loadPlaceTypes(id, key)]))
+      .then(found => { if (live) setTypes(prev => ({ ...prev, ...Object.fromEntries(found) })); });
+    return () => { live = false; };
+  }, [wanted]);
+  if (wanted) return { waiting: true };
+  return { stop: guessed.some(id => !types[id]) ? null : nextStop(time, now) };
+}
+
 function useSchedule(active, now) {
   const [route, setRoute] = useState(null);
   const [failed, setFailed] = useState(null);
@@ -48,15 +69,14 @@ function useSchedule(active, now) {
       });
     return () => { live = false; };
   }, [routeKey, attempt]);
+  const day = active?.day;
+  const stops = route?.places[day - 1] ?? [];
+  const info = route?.days?.[day - 1];
+  const start = route?.days?.[day - 2]?.lodging;
+  const { stop, waiting } = useNextStop(stops, { startTime: info?.startTime, start, end: info?.lodging }, now);
   if (failed) return { failed, retry: () => { setFailed(null); setAttempt(attempt + 1); } };
-  if (!route) return { loading: !!routeKey };
-  const day = active.day;
-  const stops = route.places[day - 1] ?? [];
-  const info = route.days?.[day - 1];
-  const time = dayTime({ places: stops, startTime: info?.startTime, start: route.days?.[day - 2]?.lodging, end: info?.lodging });
-  const next = nextStop(time, now);
-  const stop = next && !time.stops.some(item => item.isUsual && item.arrive < next.arrive) ? next : null;
-  return { stops, stop };
+  if (!route || waiting) return { loading: !!routeKey };
+  return { stops, stop, from: start && stop?.leg?.from === start ? '숙소에서' : '이전 장소에서' };
 }
 
 function useStopDetails(id, photos) {
@@ -144,7 +164,7 @@ export function HomeMenu({ loggedIn, close }) {
 }
 
 function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
-  const { stops, stop, loading: detailLoading, failed, retry: retrySchedule } = useSchedule(active, now);
+  const { stops, stop, from, loading: detailLoading, failed, retry: retrySchedule } = useSchedule(active, now);
   const photos = readShowPhotos();
   const nextId = stop?.place.googlePlaceId;
   const details = useStopDetails(nextId, photos);
@@ -191,7 +211,7 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
         <Link to={active.to}>
           <span>다음 장소 · {clockText(stop.arrive)}</span>
           <strong>{name || '일정에서 장소 확인'}</strong>
-          {stop.leg?.min != null && <small>이전 장소에서 {MODE_NAMES[stop.leg.mode]} {durationText(stop.leg.min)}</small>}
+          {stop.leg?.min != null && <small>{from} {MODE_NAMES[stop.leg.mode]} {durationText(stop.leg.min)}</small>}
         </Link>
         {photo && !cover?.fromNext && <NextPhoto key={photo.name} photo={photo} />}
       </> : <><Link to={active.to}><span>여행 {active.day}일차</span>

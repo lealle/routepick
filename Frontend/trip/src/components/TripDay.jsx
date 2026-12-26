@@ -1,14 +1,15 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Map } from '@vis.gl/react-google-maps';
-import { FiChevronLeft, FiEdit2, FiList, FiMap, FiMaximize2, FiMinimize2, FiNavigation, FiMoreHorizontal } from 'react-icons/fi';
-import { dayTime, durationText, clockText, MODE_NAMES } from '../lib/dayTime';
+import { FiChevronLeft, FiEdit2, FiList, FiMap, FiHome, FiMaximize2, FiMinimize2, FiNavigation, FiMoreHorizontal } from 'react-icons/fi';
+import { dayTime, durationText, clockText, leftText, MODE_NAMES } from '../lib/dayTime';
 import { dayEnds } from '../lib/lodging';
 import { subscribe, timeBetween, timesVersion } from '../lib/routeTimes';
 import { tripRange } from '../lib/phoneLayout';
-import { nextStop } from '../lib/today';
+import { isDayOver, lastStop, nextStop } from '../lib/today';
 import { directionsLink } from '../lib/mapLinks';
 import { hasPosition } from '../lib/placeDetails';
+import { holdTop } from '../lib/holdTop';
 import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import MapLink from './MapLink';
 import MapRecenter from './MapRecenter';
@@ -97,21 +98,28 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   const stops = itinerary[key] ?? [];
   const { start, end } = dayEnds(dayInfo, day, calendar.length);
   useSyncExternalStore(subscribe, timesVersion, timesVersion);
-  const time = dayTime({ places: stops, start, end, startTime: dayInfo[key]?.startTime }, timeBetween);
+  const { startTime, endTime } = dayInfo[key] ?? {};
+  const time = dayTime({ places: stops, start, end, startTime, endTime }, timeBetween);
   const next = today === day ? nextStop(time, now) : null;
-  const selected = stops.includes(choice) ? choice : next?.place ?? stops[0];
-  const current = time.stops.find(s => s.place === selected) ?? next;
+  const chosen = choice && (choice === end || stops.includes(choice)) ? choice : null;
+  const over = today === day && !chosen && isDayOver(time, now);
+  const tomorrow = over && itinerary['day' + (day + 1)]?.[0];
+  // 다음에 갈 곳을 모르거나 하루가 끝났으면 첫 장소로 되돌아가지 않고 마지막으로 도착한 곳을 보인다.
+  const selected = chosen ?? (next ?? (today === day ? lastStop(time, now) : null))?.place ?? stops[0];
+  const current = time.stops.find(s => s.place === selected) ?? (time.back && { leg: time.back, arrive: time.finish });
+  // 모르는 구간이 있으면 남는 시간도 맞지 않는다
+  const left = time.leftMin !== null && !time.missing ? leftText(time.leftMin) : null;
   const index = stops.indexOf(selected);
   const pickDay = number => {
     setDay(number);
     choose(null);
   };
 
+  useEffect(() => { if (list.current) list.current.scrollTop = 0; }, [view, day]);
+  // 전체 일정에서는 누른 줄이 이미 보이므로 옮기지 않는다. 지도 아래 목록은 사진이 늦게 들어와 밀려도 고른 곳을 보인다.
   useEffect(() => {
-    const el = list.current;
-    if (!el) return;
-    const item = el.querySelector('[data-selected="true"]');
-    el.scrollTop = view === 'list' || !item ? 0 : item.offsetTop;
+    const item = view === 'list' ? null : list.current?.querySelector('[data-selected="true"]');
+    return item ? holdTop(list.current, item) : undefined;
   }, [selected, view, day]);
 
   const direction = !demo && selected && directionsLink({ to: selected, mode: current?.leg?.mode });
@@ -148,6 +156,10 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
     </div>
     {view === 'detail' && <div className={photos ? 'rt-details' : 'rt-details rp-compact'}>{children(key, photos)}</div>}
     <div className="rt-stops" ref={list} hidden={view === 'detail'}>
+      {start && stops.length > 0 && <div className="rt-row"><div>
+        <time>{startTime ?? '미정'}</time><i><FiHome aria-hidden="true" /></i>
+        <span><b>{nameOf(start)}</b><small>출발 숙소</small></span>
+      </div></div>}
       {time.stops.map(({place, arrive, stayMin, leg}, j) => <Fragment key={place.id}>
         {leg && <Leg leg={leg} demo={demo} />}
         <div className="rt-row" data-selected={selected === place || undefined}>
@@ -158,9 +170,22 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
           {photos && <div className="rt-photo"><PlacePhoto place={place} fallback="/noimage.svg" alt="" /></div>}
         </div>
       </Fragment>)}
+      {time.back && <>
+        <Leg leg={time.back} demo={demo} />
+        <div className="rt-row" data-selected={selected === end || undefined}>
+          <button aria-pressed={selected === end} onClick={() => choose(end)}>
+            <time>{clockText(time.finish) ?? '미정'}</time><i><FiHome aria-hidden="true" /></i>
+            <span><b>{nameOf(end)}</b><small>돌아갈 숙소{left && ' · ' + left}</small></span>
+          </button>
+        </div>
+      </>}
+      {!time.back && left && <p className="rt-left">돌아갈 시각 {endTime} · {left}</p>}
       {!stops.length && <p>이날은 담은 장소가 없어요.</p>}
     </div>
-    {selected && <div className="rt-foot">
+    {over ? <div className="rt-foot">
+      <div>{tomorrow && <small>내일 첫 장소 · {nameOf(tomorrow)}</small>}<b>오늘 일정이 끝났어요</b></div>
+      {tomorrow && <button onClick={() => pickDay(day + 1)}>내일 일정</button>}
+    </div> : selected && <div className="rt-foot">
       <div><small>{next?.place === selected ? '다음 장소' : index >= 0 ? (index+1)+'번째 장소' : '숙소'} · {nameOf(selected)}</small>
         <b>{current?.leg ? travel(current.leg) : clockText(current?.arrive ?? null) || '첫 장소'}</b></div>
       {direction && <MapLink href={direction} label={nameOf(selected)+'까지 길찾기'}><FiNavigation />길찾기</MapLink>}

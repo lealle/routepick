@@ -63,3 +63,91 @@ test('전철이나 버스로 가는 구간에는 두 곳 사이의 타는 법을
   const demo=await phone(t,{itinerary,demo:true});
   assert.equal(demo.find('rt-ride').length,0);
 });
+
+const childText=node=>[node].flat(9).map(child=>child?.props?childText(child.props.children):typeof child==='string'||typeof child==='number'?child:'').join('');
+const hotel={place_id:'hotel',name:'호텔',lat:35.01,lng:138};
+const typed=min=>({mode:'TRANSIT',min,source:'manual'});
+// 1일차 밤을 호텔에서 묵는다. 2일차는 08:30에 호텔을 나서 09:00~10:00 항구, 10:20~11:20 수족관, 12:00 호텔.
+async function second(t, now, overrides={}) {
+  return phone(t,{
+    today:2, now,
+    dayInfo:{day1:{lodging:hotel},day2:{startTime:'08:30',endTime:'11:30',lodging:hotel}},
+    calendar:[{number:27,weekday:'일'},{number:28,weekday:'월'},{number:29,weekday:'화'}],
+    itinerary:{day1:[{id:'a',lat:35,lng:138,name:'공항'}],
+      day2:[{id:'p1',lat:35,lng:138,name:'항구',stayMin:60,travel:typed(30)},{id:'p2',lat:35.02,lng:138,name:'수족관',stayMin:60,travel:typed(20),returnTravel:typed(40)}],
+      day3:[{id:'c',lat:35,lng:138,name:'전망대'}]},
+    ...overrides,
+  });
+}
+const rows=ui=>ui.find('rt-row').map(childText);
+const foot=ui=>childText(ui.find('rt-foot')[0]);
+const link=ui=>ui.find('rp-map-link')[0]?.props['aria-label'];
+
+test('하루 목록은 숙소를 나서는 시각에서 시작해 돌아가는 시각과 넘친 시간으로 끝난다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  assert.deepEqual(rows(ui),['08:30호텔출발 숙소','09:001항구1시간 머무름','10:202수족관1시간 머무름','12:00호텔돌아갈 숙소 · 30분 초과']);
+  assert.deepEqual(ui.find('rt-leg').map(childText),['전철 30분','전철 20분','전철 40분'].map(leg=>leg+'전철·버스 타는 법'));
+  assert.equal(ui.find('map-pin').filter(pin=>pin.props.kind==='stop').length,2,'숙소는 번호를 세지 않는다');
+});
+
+test('숙소로 돌아갈 차례이거나 숙소를 누르면 숙소까지 길찾기를 연다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,11,0));
+  assert.equal(link(ui),'호텔까지 길찾기');
+  assert.match(foot(ui),/다음 장소 · 호텔전철 40분/);
+  assert.match(childText(ui.find(n=>n.props['aria-pressed']===true)[0]),/호텔/);
+  await ui.press(ui.find(n=>n.type==='button'&&/항구/.test(childText(n)))[0]);
+  assert.equal(link(ui),'항구까지 길찾기');
+  await ui.press(ui.find(n=>n.type==='button'&&/돌아갈 숙소/.test(childText(n)))[0]);
+  assert.equal(link(ui),'호텔까지 길찾기');
+});
+
+test('지도 아래 목록은 고른 곳으로 옮기고, 전체 일정에서는 누른 줄을 그대로 둔다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,11,0));
+  const scrolled=()=>(ui.log.scrolls??[]).map(({node})=>childText(node));
+  assert.match(scrolled().at(-1),/돌아갈 숙소/);
+  await ui.press(ui.find(n=>n.type==='button'&&/전체 일정/.test(childText(n)))[0]);
+  const count=scrolled().length;
+  await ui.press(ui.find(n=>n.type==='button'&&/항구/.test(childText(n)))[0]);
+  assert.equal(scrolled().length,count);
+});
+
+test('숙소가 없거나 시각을 모르는 날은 아는 것만 보인다',async t=>{
+  const first=await second(t,new Date(2026,11,27,9,0),{today:1});
+  assert.deepEqual(rows(first),['미정1공항1시간 머무름','미정호텔돌아갈 숙소']);
+  const last=await second(t,new Date(2026,11,28,9,30),{dayInfo:{day2:{startTime:'08:30',endTime:'11:30'}}});
+  assert.deepEqual(rows(last),['08:301항구1시간 머무름','09:502수족관1시간 머무름']);
+  assert.match(last.text,/40분 남음/);
+});
+
+test('하루가 끝나면 첫 장소로 돌아가지 않고 끝났다고 알리며 내일 일정을 연다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,20,0));
+  assert.match(foot(ui),/내일 첫 장소 · 전망대오늘 일정이 끝났어요/);
+  assert.equal(link(ui),undefined);
+  assert.match(childText(ui.find(n=>n.props['aria-pressed']===true)[0]),/호텔/,'마지막으로 도착한 곳을 표시한다');
+  await ui.press(ui.find(n=>n.type==='button'&&/항구/.test(childText(n)))[0]);
+  assert.equal(link(ui),'항구까지 길찾기','직접 고른 곳은 끝난 뒤에도 갈 수 있다');
+  await ui.press(ui.find('rt-dates')[0].props.children[1]);
+  await ui.press(ui.find(n=>n.type==='button'&&childText(n)==='내일 일정')[0]);
+  assert.match(ui.text,/3 ?일차/);
+  assert.equal(link(ui),'전망대까지 길찾기');
+});
+
+test('여행 마지막 날이 끝나면 다음 날 없이 끝났다고만 알린다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,20,0),{calendar:[{number:27,weekday:'일'},{number:28,weekday:'월'}],itinerary:{day1:[],
+    day2:[{id:'p1',lat:35,lng:138,name:'항구',stayMin:60,travel:typed(30)},{id:'p2',lat:35.02,lng:138,name:'공항',stayMin:60,travel:typed(20)}]}});
+  assert.match(foot(ui),/오늘 일정이 끝났어요/);
+  assert.doesNotMatch(foot(ui),/내일/);
+  assert.equal(ui.find(n=>n.type==='button'&&childText(n)==='내일 일정').length,0);
+});
+
+test('도착 시각을 모르는 곳이 남아 있으면 끝났다고 하지 않고 마지막으로 도착한 곳에 머문다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,20,0),{itinerary:{day1:[],day3:[],
+    day2:[{id:'p1',lat:35,lng:138,name:'항구',stayMin:60,travel:typed(30)},{id:'p2',lat:35.02,lng:138,name:'수족관',travel:typed(20)},{id:'p3',lat:36,lng:138,name:'온천'}]}});
+  assert.doesNotMatch(foot(ui),/끝났어요/);
+  assert.equal(link(ui),'수족관까지 길찾기');
+});
+
+test('숙소로 돌아가는 구간에도 타는 법 링크가 있다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,7,0));
+  assert.equal(ui.find('rt-ride').at(-1).props['aria-label'],'수족관에서 호텔까지 타는 법');
+});
