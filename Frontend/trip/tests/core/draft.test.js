@@ -176,3 +176,137 @@ test('14일이 지났거나 읽을 수 없는 것은 지우고, 저장소를 쓸
   await add(ui, searched(1));
   assert.equal(findDraft(7, null), null);
 });
+
+// n은 담은 장소, at은 고친 때(지금부터 몇 ms 전). who가 null이면 로그인하기 전의 것이다
+const put = (who, n, ago) => keepDraft(who, undefined, { itinerary: { day1: [searched(n)] }, dayInfo: {}, count: 1, content: `c${n}` }, Date.now() - ago);
+const seen = (storage) => Object.fromEntries(drafts(storage).map((key) => {
+  const { places, unassigned } = JSON.parse(storage[key]);
+  return [key.slice('rp-draft:'.length), [...places.flat(), ...unassigned].map(({ googlePlaceId }) => googlePlaceId.at(-1)).join('')];
+}));
+const isAsking = (ui) => /저장하지 않은 일정이 있어요/.test(ui.text);
+const resume = (ui) => ui.press(button(ui, '이어서 하기'));
+const discard = (ui) => ui.press(button(ui, '지우기'));
+/** 이름이 key인 것을 쓸 때만 실패하는 저장소로 바꾼다. 돌려받은 함수를 부르면 다시 쓸 수 있다. */
+function failWrites(storage, key) {
+  const proto = Object.getPrototypeOf(storage);
+  const write = proto.setItem;
+  proto.setItem = function setItem(name, value) {
+    if (name === key) throw new Error('QuotaExceededError');
+    write.call(this, name, value);
+  };
+  return () => { proto.setItem = write; };
+}
+
+test('지우면 물어본 것만 지우고 남은 것을 이어서 묻는다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 1, 9000);
+  put(null, 2, 1000);
+  put(8, 3, 500);
+  const ui = await open();
+  await discard(ui);
+  assert.deepEqual(seen(storage), { '7:new': '1', '8:new': '3' });
+  assert.equal(isAsking(ui), true);
+  await resume(ui);
+  assert.deepEqual(cards(ui), ['장소 1']);
+});
+
+test('지우는 동안 다른 탭에서 더 고친 것은 지우지 않고 그것을 묻는다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 1, 9000);
+  const ui = await open({ confirm: () => { put(7, 4, 0); return true; } });
+  await discard(ui);
+  assert.deepEqual(seen(storage), { '7:new': '4' });
+  assert.equal(isAsking(ui), true);
+});
+
+test('로그인하기 전의 것을 이어서 하면 회원 것으로 보관하고 사본을 지워 다음 회원에게 보이지 않는다', async (t) => {
+  const storage = useStorage(t);
+  put(null, 2, 1000);
+  const ui = await open();
+  await resume(ui);
+  assert.deepEqual(seen(storage), { '7:new': '2' });
+  ui.close();
+  assert.equal(isAsking(await open({ user: { memberId: 8 } })), false);
+});
+
+test('회원 것으로 보관하지 못하면 두 초안을 모두 두고, 다음에 보관한 뒤 사본을 지운다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 1, 9000);
+  put(null, 2, 1000);
+  const recover = failWrites(storage, 'rp-draft:7:new');
+  const ui = await open();
+  await resume(ui);
+  assert.deepEqual(cards(ui), ['장소 2']);
+  assert.deepEqual(seen(storage), { '7:new': '1', 'guest:new': '2' });
+  recover();
+  await add(ui, searched(3));
+  assert.deepEqual(seen(storage), { '7:new': '23' });
+});
+
+for (const [name, from] of [['로그인하기 전의 것을', null], ['내 것을', 7]]) {
+  test(`${name} 이어서 하려는 사이 다른 탭에서 더 고쳤으면 덮지 않고 그것을 먼저 묻는다`, async (t) => {
+    const storage = useStorage(t);
+    put(from, 2, 1000);
+    const ui = await open({ api: { google: (id) => { if (id.endsWith('2')) put(7, 4, 0); return googlePlace(id); } } });
+    await resume(ui);
+    assert.equal(seen(storage)['7:new'], '4');
+    assert.equal(isAsking(ui), true);
+    assert.deepEqual(cards(ui), ['장소 2'], '열어 둔 내용은 화면에 그대로 있다');
+    await discard(ui); // 다른 탭의 것을 버리기로 하면 지금 내용을 보관한다
+    assert.deepEqual(seen(storage), { '7:new': '2' });
+    assert.equal(isAsking(ui), false);
+  });
+}
+
+test('새 탭에서 로그인해도 보관한 뒤에 사본을 지우고, 더 나중에 고친 회원 초안은 덮지 않는다', async (t) => {
+  const storage = useStorage(t);
+  const session = { user: null };
+  const modules = { AuthContext: { useAuth: () => ({ user: session.user, isLoggedIn: Boolean(session.user) }) } };
+  const login = async (ui) => { session.user = { memberId: 7 }; ui.refresh(); await ui.settle(); };
+  const first = await open({ modules });
+  await add(first, searched(2));
+  assert.deepEqual(seen(storage), { 'guest:new': '2' });
+  await login(first);
+  assert.deepEqual(seen(storage), { '7:new': '2' });
+  first.close();
+
+  storage.removeItem('rp-draft:7:new');
+  session.user = null;
+  const second = await open({ modules });
+  await add(second, searched(2));
+  put(7, 4, -1000);
+  await login(second);
+  assert.deepEqual(seen(storage), { 'guest:new': '2', '7:new': '4' });
+  assert.equal(isAsking(second), true);
+});
+
+test('고친 것이 없는 화면은 다른 탭에서 보관한 것을 지우지 않는다', async (t) => {
+  const storage = useStorage(t);
+  const ui = await open({ routeId: 'hash-55', api: { get: () => { keepDraft(7, 'hash-55', { itinerary: { day1: [searched(4)] }, dayInfo: {}, count: 1, content: 'c4' }); return savedRoute([[1]]); } } });
+  assert.deepEqual(cards(ui), ['장소 1']);
+  assert.deepEqual(seen(storage), { '7:hash-55': '4' });
+});
+
+test('묻는 것에 답하지 않고 새 일정을 저장해도 그 초안은 남는다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 1, 1000);
+  const ui = await open();
+  await ui.press(ui.find('rp-day')[0]);
+  await add(ui, searched(3));
+  await ui.press(ui.find('tab-button')[1]);
+  await ui.press(ui.find('rp-primary')[0]);
+  assert.equal(ui.log.post.length, 1);
+  assert.deepEqual(seen(storage), { '7:new': '1' });
+});
+
+test('저장한 일정을 고치는 사이 다른 탭에서 더 고친 것은 저장해도 남는다', async (t) => {
+  const storage = useStorage(t);
+  const ui = await open({ routeId: 'hash-55', api: { get: () => savedRoute([[1, 2]]) } });
+  ui.find('drag-context')[0].props.onDragEnd({ type: 'PLACE', source: { droppableId: 'day1', index: 0 }, destination: { droppableId: 'day1', index: 1 } });
+  ui.refresh();
+  await ui.settle();
+  keepDraft(7, 'hash-55', { itinerary: { day1: [searched(4)] }, dayInfo: {}, count: 1, content: 'c4' });
+  await ui.press(ui.find('rp-primary')[0]);
+  assert.equal(ui.log.put.length, 1);
+  assert.deepEqual(seen(storage), { '7:hash-55': '4' });
+});
