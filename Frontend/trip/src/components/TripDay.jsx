@@ -23,6 +23,15 @@ const styles = [{ featureType: 'poi', elementType: 'labels', stylers: [{ visibil
 const travel = leg => leg?.min == null ? '이동 시간 미정' : MODE_NAMES[leg.mode] + ' ' + durationText(leg.min);
 const nameOf = place => place?.name?.trim() || '이름 정보 없음';
 
+// 일본에서는 앱이 전철과 버스 노선을 받지 못한다(Google Routes가 일본 대중교통을 주지 않음). 노선과 시각은 Google 지도에서 본다.
+function Leg({ leg, demo }) {
+  const ride = !demo && ['TRANSIT', 'BUS'].includes(leg.mode) && directionsLink(leg);
+  return <div className="rt-leg">{travel(leg)}
+    {ride && <a className="rt-ride" href={ride} target="_blank" rel="noopener noreferrer"
+      aria-label={`${nameOf(leg.from)}에서 ${nameOf(leg.to)}까지 타는 법`}>전철·버스 타는 법</a>}
+  </div>;
+}
+
 // 선택 핀의 사진이 지도 안에 온전히 그려졌는지 본다. 이름표를 놓지 못하면 data-side가 없어 숨겨진다.
 function pinPhotoShown(map) {
   const photo = map?.querySelector('.rt-label[data-active] canvas');
@@ -140,7 +149,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
     {view === 'detail' && <div className={photos ? 'rt-details' : 'rt-details rp-compact'}>{children(key, photos)}</div>}
     <div className="rt-stops" ref={list} hidden={view === 'detail'}>
       {time.stops.map(({place, arrive, stayMin, leg}, j) => <Fragment key={place.id}>
-        {leg && <div className="rt-leg">{travel(leg)}</div>}
+        {leg && <Leg leg={leg} demo={demo} />}
         <div className="rt-row" data-selected={selected === place || undefined}>
           <button aria-pressed={selected === place} onClick={() => choose(place)}>
             <time>{clockText(arrive) ?? '미정'}</time><i>{j+1}</i>

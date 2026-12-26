@@ -46,3 +46,20 @@ test('예제 일정은 지도와 길찾기 요청 없이 열리고 작성자는 
   assert.equal(ui.find('rp-map-link').length,0);
   assert.equal(ui.find(n=>n.props.to==='/map/demo').length,1);
 });
+
+test('전철이나 버스로 가는 구간에는 두 곳 사이의 타는 법을 여는 링크가 있고, 걷는 구간에는 없다',async t=>{
+  const itinerary={day1:[
+    {id:'a',lat:35.6,lng:139.7,name:'도쿄역'},
+    {id:'b',lat:35.1,lng:138.86,name:'누마즈역'},
+    {id:'c',lat:35.08,lng:138.856,name:'누마즈항',travel:{mode:'BUS',min:22,source:'manual'}},
+    {id:'d',lat:35.0801,lng:138.856,name:'수족관',travel:{mode:'WALK',min:2,source:'manual'}},
+  ],day2:[]};
+  const ui=await phone(t,{itinerary});
+  const rides=ui.find('rt-ride');
+  assert.deepEqual(rides.map(a=>a.props['aria-label']),['도쿄역에서 누마즈역까지 타는 법','누마즈역에서 누마즈항까지 타는 법']);
+  const url=new URL(rides[0].props.href);
+  assert.deepEqual(['origin','destination','travelmode'].map(name=>url.searchParams.get(name)),['도쿄역','누마즈역','transit']);
+  assert.match(ui.text,/버스 22분/);
+  const demo=await phone(t,{itinerary,demo:true});
+  assert.equal(demo.find('rt-ride').length,0);
+});
