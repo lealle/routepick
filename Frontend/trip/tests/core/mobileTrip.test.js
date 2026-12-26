@@ -241,6 +241,7 @@ test('일정 메뉴는 다른 곳을 누르면 닫힌다',async t=>{
 });
 
 test('일정 상세에서 날짜를 바꾸면 새 날의 첫 장소부터 보인다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12) }); // 떠나기 전. 여행 중이면 오늘부터 보인다
   const route = savedRoute([[1], [2]], { startDate: '2026-12-27' });
   const ui = await openScreen('mapdetail.jsx', {
     params: { id: 'hash-55' }, api: { get: () => route },
