@@ -96,7 +96,10 @@ export default function SearchBox({ onFound }) {
         {choices.map((choice, i) => (
           <button key={choice.placeId} id={'place-choice-' + i} type="button" tabIndex={-1}
             role="option" aria-selected={index === i} onMouseDown={event => event.preventDefault()}
-            onClick={() => choose(choice)}>{choice.text.toString()}</button>
+            onClick={() => choose(choice)}>
+            <strong>{(choice.mainText ?? choice.text).toString()}</strong>
+            {choice.secondaryText && <span>{choice.secondaryText.toString()}</span>}
+          </button>
         ))}
       </div>
       {error && <p role="status">{error}</p>}
