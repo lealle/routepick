@@ -28,6 +28,8 @@
   .rt-home .rt-start { position:absolute; bottom:24px; left:20px; background:white; color:#133656; border-radius:24px; padding:0 17px; gap:14px; min-height:45px; font-size:14px; font-weight:700 }
   .rt-next,.rt-create { margin:0 20px; justify-content:space-between; border-bottom:1px solid #e3e9f2; gap:12px; }
   .rt-next { min-height:134px; padding:10px 0; }
+  .rt-next>p { margin:0; font-size:16px; font-weight:600; }
+  .rt-home .rt-next>.rt-again { flex:none; display:flex; align-items:center; min-height:44px; color:#104aa8; font-size:15px; font-weight:700; }
   .rt-next>a { display:grid; gap:6px; min-width:0; flex:1; }
   .rt-next>a span { color:#0d56c8; font-size:14px; font-weight:650; }
   .rt-next strong { font-size:19px; overflow-wrap:anywhere; }
