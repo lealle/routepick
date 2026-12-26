@@ -1,4 +1,5 @@
 import { calcDistance } from '../utils/calcDistance.js';
+import { boxOf, mercator, radiusZoom } from './mapView.js';
 
 const ZOOM_DISTANCE_METRES = 2000;
 // 정확히 2km인 좌표를 라디안으로 변환할 때 생기는 부동소수점 오차를 보정한다.
@@ -11,7 +12,6 @@ const TILE = 256;
 const RAD = Math.PI / 180;
 const CLOSEST_ZOOM = 17;
 const METRES_PER_PIXEL = 100 / (96 / 2.54);
-const mercator = lat => Math.asinh(Math.tan(Math.max(-85.051129, Math.min(85.051129, lat)) * RAD));
 const ease = t => (1 - Math.cos(Math.PI * t)) / 2;
 
 export function stopZoom(lat) {
@@ -34,7 +34,8 @@ function flightProgress(zoomAt) {
   };
 }
 
-export function cameraPath(start, zoom, place, width, height) {
+/** wanted는 도착했을 때의 배율. 없으면 가까운 곳은 지금 배율을 지키고 먼 곳은 알아볼 만큼 다가간다. */
+export function cameraPath(start, zoom, place, width, height, wanted) {
   const { lat, lng } = place;
   const deltaLng = ((lng - start.lng + 540) % 360) - 180;
   const y = mercator(start.lat);
@@ -45,11 +46,12 @@ export function cameraPath(start, zoom, place, width, height) {
   };
   // 가까운 곳은 현재 확대 수준을 유지한 채 중심만 이동한다.
   if (!needsZoom(start, place)) {
-    return { duration: 1000, at: t => ({ center: centerAt(ease(t)) }) };
+    if (wanted === undefined) return { duration: 1000, at: t => ({ center: centerAt(ease(t)) }) };
+    return { duration: 700, at: t => ({ center: centerAt(ease(t)), zoom: t >= 1 ? wanted : zoom + (wanted - zoom) * ease(t) }) };
   }
 
   const distance = Math.hypot(deltaLng / 360, deltaY / (2 * Math.PI)) * TILE;
-  const endZoom = stopZoom(lat);
+  const endZoom = wanted ?? stopZoom(lat);
   const span = Math.max(128, Math.min(width, height) * .7);
   const farZoom = Math.max(0, Math.min(zoom - .6, endZoom - .6, Math.log2(span / distance)));
   const zoomAt = t => farZoom + ((t < .5 ? zoom : endZoom) - farZoom) * Math.cos(Math.PI * t) ** 2;
@@ -100,16 +102,19 @@ export function flyToPlaces(map, places) {
   return undefined;
 }
 
-export function flyToPlace(map, { place }) {
+/** 장소로 옮긴다. radius(m)가 있으면 그 반경이 화면에 차는 배율로 끝난다. */
+export function flyToPlace(map, { place, radius }) {
   const start = map.getCenter()?.toJSON();
   const zoom = map.getZoom();
   const div = map.getDiv();
+  const wanted = radius && radiusZoom(place.lat, radius, boxOf(map));
   if (!start || !Number.isFinite(zoom) || calm()) {
     const center = { lat: place.lat, lng: place.lng };
-    map.moveCamera(start && needsZoom(start, place) ? { center, zoom: stopZoom(place.lat) } : { center });
+    const arrival = wanted ?? (start && needsZoom(start, place) ? stopZoom(place.lat) : undefined);
+    map.moveCamera(arrival === undefined ? { center } : { center, zoom: arrival });
     return;
   }
-  return play(map, cameraPath(start, zoom, place, div.clientWidth, div.clientHeight));
+  return play(map, cameraPath(start, zoom, place, div.clientWidth, div.clientHeight, wanted));
 }
 
 /** 길을 따라 지도를 옮긴다. 사용자가 지도를 만지면 멈춘다. 되돌려 주는 함수를 부르면 바로 멈춘다. */

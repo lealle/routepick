@@ -263,11 +263,16 @@ const MapPage = ({
     setOpenPlace(place);
     setPinSelection({ id: place.id });
   };
-  const changeFoodType = type => {
+  // 찾는 반경이 지도에 꼭 차게 맞춘다. 막대로 반경을 바꾸면 지도도 따라 커지거나 작아진다.
+  const changeFoodRadius = (radius, place = selectedPlace) => {
     setFoodSelection(null);
     setFoodResults(null);
+    setFoodRadius(radius);
+    setMapFocus({ place, radius });
+  };
+  const changeFoodType = type => {
     setFoodType(type);
-    setFoodRadius(NEARBY_KINDS[type].radius);
+    changeFoodRadius(NEARBY_KINDS[type].radius);
   };
   const handleSelectPlaceForFood = (place, type = foodType) => {
     if (demo) return;
@@ -279,9 +284,12 @@ const MapPage = ({
     setAround(null);
     setFoodSelection(null);
     if (place !== selectedPlace) setFoodResults(null);
-    if (type !== foodType) changeFoodType(type);
     setSelectedPlace(place);
-    setMapFocus({ place });
+    if (type === foodType) setMapFocus({ place, radius: foodRadius });
+    else {
+      setFoodType(type);
+      changeFoodRadius(NEARBY_KINDS[type].radius, place);
+    }
     setShowNearbyResult(false);
   };
   const findAround = (place, type) => {
@@ -1058,7 +1066,8 @@ const MapPage = ({
             {activeTab === "search" && (
               <div className="search-tab">
                 {demo ? <p className="search-tip">상단에서 예제 장소를 검색해 추가하세요.</p> :
-                  <NearbySearch results={searchResults} onSearchResults={setSearchResults} setShowButton={setShowButton} />}
+                  <NearbySearch results={searchResults} stops={mergedBeforeOptimize.filter(hasPosition)} onSearchResults={setSearchResults}
+                    setShowButton={setShowButton} onMove={setMapFocus} />}
                 {pickNight && (
                   <p className="rp-lodging-tip" role="status">
                     <span>{pickNight}일차 밤 숙소를 고르세요. 검색하거나 지도에서 누르면 돼요.</span>
@@ -1256,11 +1265,7 @@ const MapPage = ({
               busy={isBusy}
               onHighlight={restaurant => selectFood(restaurant, false)}
               onShowInfo={showFoodInfo}
-              onRadiusChange={radius => {
-                setFoodSelection(null);
-                setFoodResults(null);
-                setFoodRadius(radius);
-              }}
+              onRadiusChange={changeFoodRadius}
               onClose={closeFoodPanel}
               onAddRestaurant={addRestaurant}
             />
