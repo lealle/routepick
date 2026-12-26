@@ -99,3 +99,25 @@ test('필수와 선택은 값이 있을 때만 다른 모양과 이름으로 표
   assert.match(maybe.label, /선택/);
   assert.doesNotMatch(none.label, /필수|선택/);
 });
+
+test('고르지 않은 날의 핀은 번호 없는 점이지만 이름과 순서를 읽어 준다', async () => {
+  const dot = await pin({ kind: 'stop', day: 3, order: 2, optional: false, faint: true, color: '#123456' });
+  assert.equal(dot.text, '');
+  assert.equal(dot.button.props['data-faint'], true);
+  assert.equal(dot.ui.find('rp-need').length, 0);
+  assert.match(dot.label, /3일차 · 2번째/);
+  assert.equal(dot.styles['--pin-color'], '#123456');
+  assert.equal((await pin({ kind: 'stop', day: 3, order: 2 })).button.props['data-faint'], undefined);
+});
+
+test('묶음 단추는 든 날과 장소 수를 보이고 숙소는 장소로 세지 않는다', async () => {
+  const cluster = async (members) => {
+    const ui = await openScreen('components/PinCluster.jsx', { props: { members, onClick() {} } });
+    return [ui.text.replace(/\s/g, ''), ui.find('rp-pin-cluster')[0].props['aria-label'], ui.find('svg').length];
+  };
+  const stop = (day) => ({ kind: 'stop', day, color: '#123456' });
+  assert.deepEqual(await cluster([stop(4), stop(1), stop(3), stop(1), { kind: 'lodging' }]), ['1·3·4일차4곳', '1, 3, 4일차 장소 4곳 숙소 포함, 누르면 확대', 1]);
+  assert.deepEqual(await cluster([stop(2), stop(2)]), ['2일차2곳', '2일차 장소 2곳, 누르면 확대', 0]);
+  assert.deepEqual(await cluster([{ kind: 'unassigned' }, { kind: 'unassigned' }]), ['장소2곳', '장소 2곳, 누르면 확대', 0]);
+  assert.deepEqual(await cluster([{ kind: 'lodging' }, { kind: 'lodging' }]), ['숙소2곳', '숙소 2곳, 누르면 확대', 1]);
+});

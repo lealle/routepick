@@ -1,7 +1,7 @@
 // MapDetailPage.jsx
 import TripDay from '../components/TripDay';
 import { watchSize, phoneSize } from '../lib/phoneLayout';
-import React, { useSyncExternalStore, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useSyncExternalStore, useEffect, useMemo, useRef, useState } from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
 import LodgingLayer from '../components/LodgingLayer';
@@ -68,9 +68,18 @@ const MapDetailPage = ({
     const box = today && list?.querySelector(`[data-day="day${today}"]`);
     return box ? holdTop(list, box) : undefined;
   }, [today]);
-  const todayPlaces = today && itineraryByDay[`day${today}`];
-  // 지도는 오늘 갈 곳에 맞춘다. 다른 날의 안을 바꿔 봐도 옮기지 않는다.
-  const todayOnly = useMemo(() => (todayPlaces?.length ? { [`day${today}`]: todayPlaces } : null), [today, todayPlaces]);
+  // 지도에 보이는 날. 고르기 전에는 여행 중이면 오늘, 아니면 전체다. 날이 바뀌면 전체를 고른 때를 빼고 새 오늘을 보인다.
+  const [chosen, setChosen] = useState(null);
+  const showDay = useCallback((next) => setChosen({ ...next, on: today }), [today]);
+  const view = useMemo(() => (chosen && (chosen.day === null || chosen.on === today) ? chosen : { day: today && `day${today}` }), [chosen, today]);
+  const mapDay = itineraryByDay[view.day]?.length ? view.day : null; // 갈 곳이 없는 날에는 전체를 보인다
+  const shownPlaces = mapDay && itineraryByDay[mapDay];
+  // 지도는 보이는 날의 장소에 맞춘다. 다른 날의 안을 바꿔 봐도 옮기지 않는다.
+  const onlyDay = useMemo(() => (mapDay ? { [mapDay]: shownPlaces } : null), [mapDay, shownPlaces]);
+  const openStop = (dayKey, place) => {
+    if (mapDay) showDay({ day: dayKey, hold: true });
+    scrollToStop(itineraryList.current, place.id);
+  };
   // 예제 모드에서는 Google 지도 스크립트를 불러오지 않는다.
   const Provider = demo ? React.Fragment : APIProvider;
   const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
@@ -158,7 +167,7 @@ const MapDetailPage = ({
   </div>
 </div>
 
-          {dayKeys.length > 1 && <DayBar list={itineraryList} today={today && `day${today}`} days={dayKeys.map((key, i) => (
+          {dayKeys.length > 1 && <DayBar list={itineraryList} view={view} onView={showDay} today={today && `day${today}`} days={dayKeys.map((key, i) => (
             { key, name: `${i + 1}일차`, date: calendar[i], color: DAY_COLORS[i % DAY_COLORS.length] }))} />}
           {today && <TodayBar day={today} date={calendar[today - 1].label} now={now} itinerary={itineraryByDay}
             dayInfo={dayInfo} count={dayKeys.length} color={DAY_COLORS[(today - 1) % DAY_COLORS.length]} mapLinks={!demo} />}
@@ -185,17 +194,20 @@ const MapDetailPage = ({
           {demo ? <DemoMap /> : <Map
             defaultCenter={mapCenter} // 초기 중심값
             defaultZoom={13}
+            renderingType="VECTOR"
+            isFractionalZoomEnabled
             gestureHandling="greedy"
             disableDefaultUI={false}
           >
             {/* 지도 중심 강제 이동 컴포넌트 */}
-            <MapRecenter center={mapCenter} itinerary={todayOnly ?? itineraryByDay} lodgings={todayOnly ? [] : lodgingsOf(dayInfo, dayKeys.length)} />
-            <LodgingLayer days={dayKeys} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS} showRoutes />
+            <MapRecenter center={mapCenter} itinerary={onlyDay ?? itineraryByDay} lodgings={onlyDay ? [] : lodgingsOf(dayInfo, dayKeys.length)} />
+            <LodgingLayer days={dayKeys} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS} showRoutes only={mapDay} />
 
             {/* 일정 마커 및 경로 표시 */}
             {dayKeys.map((dayKey, dayIndex) => {
                 const dayPlaces = itineraryByDay[dayKey] || [];
                 if (dayPlaces.length === 0) return null;
+                const faint = Boolean(mapDay) && dayKey !== mapDay;
 
                 return (
                   <React.Fragment key={dayKey}>
@@ -204,7 +216,8 @@ const MapDetailPage = ({
                       <PlacePin
                         key={`marker-${place.id}-${dayIndex}-${idx}`}
                         place={place} kind="stop" day={dayIndex + 1} order={idx + 1}
-                        onClick={() => scrollToStop(itineraryList.current, place.id)} previewOnClick action="일정 목록에서 보기"
+                        faint={faint} joins={!mapDay}
+                        onClick={() => openStop(dayKey, place)} previewOnClick action="일정 목록에서 보기"
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} optional={showNeeds ? place.optional === true : undefined}
                       />
                     ))}
@@ -217,7 +230,7 @@ const MapDetailPage = ({
                           key={`route-${dayKey}-${idx}`}
                           origin={{ lat: dayPlaces[idx].lat, lng: dayPlaces[idx].lng }}
                           destination={{ lat: dayPlaces[idx + 1].lat, lng: dayPlaces[idx + 1].lng }}
-                          color={DAY_COLORS[dayIndex % DAY_COLORS.length]}
+                          color={DAY_COLORS[dayIndex % DAY_COLORS.length]} faint={faint}
                         />
                       );
                     })}
@@ -225,7 +238,7 @@ const MapDetailPage = ({
                 );
               })}
           </Map>}
-          {!demo && <RouteLegend days={todayOnly ? [`day${today}`] : dayKeys} itinerary={itineraryByDay} colors={DAY_COLORS} />}
+          {!demo && <RouteLegend days={mapDay ? [mapDay] : dayKeys} itinerary={itineraryByDay} colors={DAY_COLORS} />}
         </div>
       </div>
     </Provider>

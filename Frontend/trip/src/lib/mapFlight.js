@@ -9,6 +9,7 @@ const needsZoom = (start, end) =>
 // Web Mercator의 줌 0은 한 바퀴가 256 CSS px이다. 화면의 1 CSS cm에 지상 100 m를 맞춘다.
 const TILE = 256;
 const RAD = Math.PI / 180;
+const CLOSEST_ZOOM = 17;
 const METRES_PER_PIXEL = 100 / (96 / 2.54);
 const mercator = lat => Math.asinh(Math.tan(Math.max(-85.051129, Math.min(85.051129, lat)) * RAD));
 const ease = t => (1 - Math.cos(Math.PI * t)) / 2;
@@ -63,16 +64,57 @@ export function cameraPath(start, zoom, place, width, height) {
   };
 }
 
+/**
+ * 장소들이 화면에 차도록 확대하는 길. 화면에서 한 점이 고정된 채 커지므로 옆으로 휘지 않는다.
+ * 같은 자리의 장소도 나뉘도록 적어도 두 단계는 확대하고, 건물보다 가까이 가지 않는다.
+ */
+export function zoomPath(start, zoom, places, width, height) {
+  const xs = places.map(({ lng }) => start.lng + ((lng - start.lng + 540) % 360) - 180);
+  const ys = places.map(({ lat }) => mercator(lat));
+  const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const fit = Math.log2(Math.min(width * .6 / (TILE * (right - left) / 360), height * .5 / (TILE * (top - bottom) / (2 * Math.PI))));
+  const endZoom = Math.max(zoom, Math.min(CLOSEST_ZOOM, Math.max(zoom + 2, fit)));
+  const [toLng, toY, fromY] = [(left + right) / 2, (bottom + top) / 2, mercator(start.lat)];
+  const whole = 2 ** (endZoom - zoom) - 1;
+  return {
+    duration: Math.min(1100, 450 + 90 * (endZoom - zoom)),
+    at(t) {
+      const now = t >= 1 ? endZoom : zoom + (endZoom - zoom) * ease(t);
+      // 남은 거리는 배율이 커지는 만큼 줄어든다
+      const rest = whole ? (2 ** (endZoom - now) - 1) / whole : 1 - ease(t);
+      return { center: { lat: Math.atan(Math.sinh(toY + (fromY - toY) * rest)) / RAD, lng: toLng + (start.lng - toLng) * rest }, zoom: now };
+    },
+  };
+}
+
+const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export function flyToPlaces(map, places) {
+  const start = map.getCenter()?.toJSON();
+  const zoom = map.getZoom();
+  if (!start || !Number.isFinite(zoom)) return undefined;
+  const { clientWidth, clientHeight } = map.getDiv();
+  const path = zoomPath(start, zoom, places, clientWidth, clientHeight);
+  if (!calm()) return play(map, path);
+  map.moveCamera(path.at(1));
+  return undefined;
+}
+
 export function flyToPlace(map, { place }) {
   const start = map.getCenter()?.toJSON();
   const zoom = map.getZoom();
   const div = map.getDiv();
-  if (!start || !Number.isFinite(zoom) || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+  if (!start || !Number.isFinite(zoom) || calm()) {
     const center = { lat: place.lat, lng: place.lng };
     map.moveCamera(start && needsZoom(start, place) ? { center, zoom: stopZoom(place.lat) } : { center });
     return;
   }
-  const path = cameraPath(start, zoom, place, div.clientWidth, div.clientHeight);
+  return play(map, cameraPath(start, zoom, place, div.clientWidth, div.clientHeight));
+}
+
+/** 길을 따라 지도를 옮긴다. 사용자가 지도를 만지면 멈춘다. 되돌려 주는 함수를 부르면 바로 멈춘다. */
+function play(map, path) {
+  const div = map.getDiv();
   const begin = performance.now();
   let frame;
   const stop = () => {

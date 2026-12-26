@@ -8,7 +8,7 @@ import { displayPhoto, observePhoto, photoFor, requestPreview } from '../../src/
 const center = { lat: 35, lng: 135 };
 const end = { lat: 35.01, lng: 135.01 };
 
-async function openMap({ width = 1000 } = {}) {
+async function openMap({ width = 1000, zoom = 13 } = {}) {
   const calls = [];
   const div = { clientHeight: 920, clientWidth: width };
   const sized = new Set();
@@ -20,6 +20,8 @@ async function openMap({ width = 1000 } = {}) {
     getDiv: () => div,
     fitBounds: (bounds, padding) => calls.push(['fit', bounds.points, padding]),
     panTo: p => calls.push(['pan', p]),
+    getZoom: () => zoom,
+    moveCamera: camera => calls.push(['move', camera]),
   };
   class ResizeObserver {
     constructor(run) { this.run = run; }
@@ -56,6 +58,16 @@ test('경로를 열면 모든 날짜의 장소가 보이고 사진을 위한 위
 test('검색과 같은 위치의 두 장소는 과도하게 확대하지 않는다', async () => {
   assert.deepEqual(await draw(), [['pan', center]]);
   assert.deepEqual(await draw({ day1: [end, end] }), [['pan', end]]);
+});
+
+test('여행 전체를 멀리서 보다가 한 곳뿐인 날을 고르면 그곳을 알아볼 만큼 다가간다', async () => {
+  const { calls, show } = await openMap({ zoom: 8 });
+  show({ day1: [center], day2: [end] });
+  calls.length = 0;
+  show({ day2: [end] });
+  assert.deepEqual(calls, [['move', { center: end, zoom: 14 }]]);
+  show(null, { lat: 35.2, lng: 138.9 });
+  assert.equal(calls[1][0], 'pan', '검색한 위치로 갈 때는 배율을 바꾸지 않는다');
 });
 
 test('경로를 보다가 장소를 담거나 검색 탭을 열어도 처음 위치로 돌아가지 않는다', async () => {

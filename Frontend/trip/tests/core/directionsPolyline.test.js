@@ -242,3 +242,17 @@ test('선을 그리며 받은 이동 시간을 넘기고, 실패하거나 경로
   assert.deepEqual([timeBetween(B, C), timeBetween(C, A)], [null, null]);
   assert.equal(calls.length, 5, '시간을 보이려고 더 묻지 않는다');
 });
+
+test('고르지 않은 날의 경로는 테두리 없이 가늘고 옅게 그리고, 날을 바꿔도 다시 조회하지 않는다', async () => {
+  answer = () => found(A, BEND, B);
+  const screen = await show([{ origin: A, destination: B, faint: true }]);
+  assert.equal(drawn().length, 1);
+  const { path, strokeColor, strokeOpacity, strokeWeight, clickable } = drawn()[0].options;
+  assert.deepEqual([path, strokeColor, clickable], [[A, BEND, B], BLUE, false]);
+  assert.ok(strokeOpacity < .5 && strokeWeight < 5);
+  await screen.render([{ origin: A, destination: B, faint: false }]);
+  assert.equal(drawn().length, 2);
+  await screen.render([{ origin: A, destination: B, faint: true }]);
+  assert.equal(drawn().length, 1);
+  assert.deepEqual(modes(), ['TRANSIT']);
+});
