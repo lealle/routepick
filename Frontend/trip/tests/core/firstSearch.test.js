@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { googlePlace, savedRoute } from './editorHarness.js';
 import { openScreen } from './screenHarness.js';
+import { displayPhoto, photoFor } from '../../src/lib/displayedPhotos.js';
 
 const SEOUL = { lat: 37.5551, lng: 126.9707 };
 const nested = {
@@ -96,6 +97,26 @@ test('랭킹에서 고른 장소를 담으면 핀과 카드가 같은 장소라�
   const pin = ui.find('map-pin')[0].props.place;
   assert.equal(pin.id, 'ranked-1');
   assert.equal(ui.find('photo')[0].props.place, pin);
+});
+
+test('휴대폰에서 랭킹 장소를 담아도 핀이 카드 사진을 쓰고 사진을 더 부르지 않으며, 되돌렸다 다시 담을 수 있다', async (t) => {
+  const phoneLayout = { phoneSize: () => true, watchSize: () => () => {} };
+  const { ui } = await phone(t, { state: { placeToAdd: { ...ranked, formatted_address: '제주', vicinity: '제주' } },
+    modules: { phoneLayout, PhoneFinder: { default: 'phone-finder' }, 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'provider', ControlPosition: {}, useMap: () => null, useMapsLibrary: () => null } } });
+  const pin = (kind) => ui.find('map-pin').find(({ props }) => props.kind === kind)?.props.place;
+  const images = () => ui.find('photo').map(({ props }) => props.place);
+  const [card] = images();
+  const entry = { image: { complete: true, naturalWidth: 1, removeEventListener() {} } };
+  t.after(displayPhoto(card, entry));
+  for (let i = 0; i < 2; i++) {
+    await ui.press(button(ui, '추가'));
+    assert.equal(photoFor(pin('unassigned')), entry, '담은 핀도 카드가 이미 받은 사진을 찾는다');
+    assert.deepEqual([images().length, images()[0] === card], [1, true], '사진을 그리는 곳은 카드 하나 그대로다');
+    ui.find('phone-finder')[0].props.cardOf(card).onUndo();
+    ui.refresh();
+    await ui.settle();
+    assert.equal(pin('unassigned'), undefined);
+  }
 });
 
 test('일정 탭에서 날짜를 누르면 목록이 그 날짜로 옮겨 가고 지도나 장소를 다시 부르지 않는다', async (t) => {

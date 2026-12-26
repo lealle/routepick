@@ -561,7 +561,9 @@ const MapPage = ({
   const addFound = place => {
     if (!canEdit() || isBusy || hasPlace(itineraryByDay, place)) return false;
     const { day, index } = seatOf(place);
-    const added = { ...place, id: place.id ?? googlePlaceIdOf(place), formatted_address: place.formatted_address || place.vicinity };
+    const address = place.formatted_address || place.vicinity;
+    // 채울 값이 없으면 받은 객체를 그대로 담는다. 새 객체를 만들면 핀이 카드의 사진을 찾지 못한다
+    const added = place.id && place.formatted_address === address ? place : { ...place, id: place.id ?? googlePlaceIdOf(place), formatted_address: address };
     const places = [...(itineraryByDay[day] ?? [])];
     places.splice(index, 0, added);
     const next = dropStaleTravel(itineraryByDay, { ...itineraryByDay, [day]: places });
