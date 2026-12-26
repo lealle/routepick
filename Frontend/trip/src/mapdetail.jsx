@@ -10,6 +10,7 @@ import { daySpan, distinctDays, fromDays } from './lib/itinerary.js';
 import { hasPosition } from './lib/placeDetails.js';
 import { loginPath } from './lib/loginReturn.js';
 import { useAuth } from './pages/Login/AuthContext';
+import './mapdetail.css';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const DEMO = isDemoMode(import.meta.env);
@@ -87,15 +88,15 @@ const App = () => {
   }, [itineraryByDay]);
 
   if (detailId && status === 'failed') {
+    const needsLogin = detailError?.kind === 'login';
+    const canRetry = detailError?.canRetry !== false;
     return (
-      <div className="container py-5 text-center" role="alert">
-        <h2 className="h4">여행 일정을 불러오지 못했습니다.</h2>
+      <div className="trip-failed" role="alert">
+        <h2>여행 일정을 불러오지 못했습니다.</h2>
         <p>{detailError?.message}</p>
-        {detailError?.kind === 'login' && <Link to={loginPath(window.location)} className="btn btn-primary me-2">로그인</Link>}
-        {detailError?.canRetry !== false && (
-          <button type="button" className="btn btn-primary me-2" onClick={retry}>다시 시도</button>
-        )}
-        <Link to="/history" className="btn btn-outline-secondary">내 일정 목록</Link>
+        {needsLogin && <Link to={loginPath(window.location)} className="trip-failed-main">로그인</Link>}
+        {canRetry && <button type="button" className="trip-failed-main" onClick={retry}>다시 시도</button>}
+        <Link to="/history" className={needsLogin || canRetry ? 'trip-failed-sub' : 'trip-failed-main'}>내 일정 목록</Link>
       </div>
     );
   }

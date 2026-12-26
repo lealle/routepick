@@ -1,6 +1,7 @@
 // 상세 화면: 장소를 눌러도 오류가 나지 않고, 열지 못한 이유를 구분해 알려 줍니다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { openEditor, savedRoute, searched } from './editorHarness.js';
 import { httpError, lostConnection, openScreen } from './screenHarness.js';
 
@@ -76,6 +77,19 @@ for (const [name, error, message, retry, alerts] of FAILURES) {
     assert.equal(ui.find('place-item').length, 1);
   });
 }
+
+test('상세를 열지 못한 화면은 꾸밈이 정해진 이름만 쓴다', async () => {
+  const css = readFileSync(new URL('../../src/mapdetail.css', import.meta.url), 'utf8');
+  for (const error of [() => httpError(401, ''), () => httpError(404), () => lostConnection()]) {
+    const ui = await openDetail(() => { throw error(); });
+    await ui.settle();
+    const actions = ui.find((node) => ['a', 'button'].includes(node.type));
+    assert.equal(actions.filter((node) => node.props.className === 'trip-failed-main').length, 1, '먼저 누를 단추는 하나다');
+    for (const { props } of [...ui.find((node) => node.props.role === 'alert'), ...actions]) {
+      for (const name of props.className.split(' ')) assert.ok(css.includes(`.${name}`), `${name}의 꾸밈이 있다`);
+    }
+  }
+});
 
 test('완전하지 않은 상세 응답을 연결 문제로 안내하지 않는다', async () => {
   const ui = await openDetail(() => ({ title: '합성' }));

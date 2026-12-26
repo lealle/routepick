@@ -213,3 +213,37 @@ for (const status of [401, 403]) {
     assert.equal(button(ui, '다시 시도'), undefined);
   });
 }
+
+const at = (month, day, hour = 9) => mock.timers.setTime(new Date(2026, month - 1, day, hour).getTime());
+
+test('떠나기 전날에는 내일 떠나는 여행과 첫날 일정을 보인다', async (t) => {
+  at(12, 26, 21);
+  const place = { place_id: 'a', name: '누마즈항', googlePlaceId: 'a' };
+  const ui = await openHome(t, () => [listed(1, '누마즈')], { detail: { places: [[place, { ...place, place_id: 'b' }], []], days: [{ startTime: '23:00' }] } });
+  assert.equal(titleOf(ui), '누마즈');
+  assert.match(ui.text, /12\.27 - 12\.30 · 내일 출발/);
+  assert.match(ui.text, /첫날 일정 · 2곳/);
+  assert.match(ui.text, /일정 보기/);
+  assert.doesNotMatch(ui.text, /오늘 일정|다음 장소/, '아직 떠나지 않았으므로 지금 시각으로 다음 장소를 고르지 않는다');
+  assert.ok(ui.find((node) => /^\/mapdetail\//.test(node.props.to ?? '')).length > 0);
+});
+
+test('떠날 여행이 여럿이면 가장 먼저 떠나는 여행부터 보이고 바꿀 수 있다', async (t) => {
+  at(12, 24);
+  const ui = await openHome(t, () => [listed(2, '시즈오카', '2027-01-10', '2027-01-12'), listed(1, '누마즈'), listed(3, '지난 여행', '2026-12-01', '2026-12-03')]);
+  assert.equal(titleOf(ui), '누마즈');
+  assert.match(ui.text, /3일 뒤 출발/);
+  await ui.press(button(ui, '여행 전환'), touch);
+  assert.equal(button(ui, '지난 여행'), undefined);
+  assert.match(textOf(button(ui, '시즈오카')), /17일 뒤 출발/);
+  await ui.press(button(ui, '시즈오카'), touch);
+  assert.equal(titleOf(ui), '시즈오카');
+});
+
+test('여행 중이면 다음에 떠날 여행 대신 오늘 여행만 보인다', async (t) => {
+  const ui = await openHome(t, () => [listed(2, '시즈오카', '2027-01-10', '2027-01-12'), listed(1, '누마즈')]);
+  assert.equal(titleOf(ui), '누마즈');
+  assert.match(ui.text, /2일차/);
+  assert.match(ui.text, /오늘 일정 보기/);
+  assert.equal(button(ui, '여행 전환'), undefined);
+});

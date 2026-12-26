@@ -2,8 +2,9 @@ import React from 'react';
 import './SearchResultItem.css';
 import PlacePhoto from './PlacePhoto';
 
+// grip은 번호를 잡고 끌어 옮길 때 번호에 붙이는 속성이다. 카드 전체를 끄는 자리로 두면 손가락 스크롤이 순서를 바꾼다.
 // addedTo는 검색 결과를 이미 담은 자리('2일차', '미지정')다. 있으면 다시 담지 않는다.
-const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, addedTo, showPhoto = true, children }) => {
+const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, grip, addedTo, showPhoto = true, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -54,9 +55,10 @@ const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOpti
       {/* 🔥 1. 순서 번호 (일정 모드일 때만 표시) */}
       {index !== undefined && (
         <Index
-          className="result-index"
+          className={grip ? 'result-index rp-grip' : 'result-index'}
+          {...(grip && { ...grip, 'aria-label': `${place.name || '장소'} 옮기기`, title: '누른 채 끌어 옮기기' })}
           {...(onIndex && { type: 'button', 'aria-pressed': indexPressed, onClick: onIndex,
-            'aria-label': `${index}번째 ${place.name || '장소'}부터 남은 시간`, title: '여기부터 하루 끝까지 걸리는 시간' })}
+            'aria-label': `${index}번째 ${place.name || '장소'}부터 남은 시간`, title: grip ? '누르면 남은 시간, 누른 채 끌면 옮기기' : '여기부터 하루 끝까지 걸리는 시간' })}
           style={{
             fontWeight: 'bold',
             fontSize: 'var(--stop-size, 1.2rem)',
