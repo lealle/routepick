@@ -149,6 +149,20 @@ test('다른 회원의 것은 보이지 않고, 로그인 전에 짜던 것은 �
   assert.deepEqual(Object.keys(storage), ['access_token'], '로그아웃하면 보관한 일정만 모두 지운다');
 });
 
+test('로그인 전후의 것이 둘 다 있으면 나중에 고친 것을 연다', (t) => {
+  const storage = useStorage(t);
+  const stop = (n) => ({ itinerary: { day1: [searched(n)] }, dayInfo: {}, count: 1 });
+  const opened = (now) => findDraft(7, undefined, now)?.places.flat().map(({ googlePlaceId }) => googlePlaceId);
+  keepDraft(7, undefined, stop(1), DAY);
+  keepDraft(null, undefined, stop(2), 2 * DAY);
+  assert.deepEqual(opened(3 * DAY), ['test-place-02'], '로그인하기 전에 새로 짠 일정');
+  keepDraft(7, undefined, stop(3), 4 * DAY);
+  assert.deepEqual(opened(5 * DAY), ['test-place-03'], '로그인한 뒤 다시 고친 일정');
+  assert.equal(drafts(storage).length, 2, '찾기만 해서는 아무것도 지우지 않는다');
+  assert.deepEqual(opened(17 * DAY), ['test-place-03'], '오래된 쪽만 지운다');
+  assert.equal(drafts(storage).length, 1);
+});
+
 test('14일이 지났거나 읽을 수 없는 것은 지우고, 저장소를 쓸 수 없어도 멈추지 않는다', async (t) => {
   const storage = useStorage(t, { 'rp-draft:7:new': '{broken' });
   assert.equal(findDraft(7, null), null);
