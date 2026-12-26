@@ -3,11 +3,30 @@
 Text Search (New): https://developers.google.com/maps/documentation/places/web-service/text-search
 The API key travels only in the X-Goog-Api-Key header, never in a URL.
 """
+import contextlib
+import contextvars
 import json
 import logging
 import urllib.request
 
 logger = logging.getLogger("places")
+
+# 지금 처리하는 요청에 남은 호출 수 [n]. 상한이 없으면 None. 클라이언트는 여러 요청이 함께 쓰므로 self 에 두지 않는다.
+_calls_left = contextvars.ContextVar("places_calls_left", default=None)
+
+
+class PlacesCallLimitError(Exception):
+    """call_limit 으로 정한 횟수를 다 썼다. Google 은 부르지 않았다."""
+
+
+@contextlib.contextmanager
+def call_limit(limit):
+    """블록 안에서 Places 를 limit 번까지만 부른다. 그 뒤의 호출은 실패한 검색과 같게 처리된다."""
+    token = _calls_left.set([limit])
+    try:
+        yield
+    finally:
+        _calls_left.reset(token)
 
 
 class PlacesSearchError(Exception):
@@ -39,6 +58,11 @@ class PlacesClient:
         self._key = key
 
     def _request(self, suffix, mask, payload=None):
+        left = _calls_left.get()
+        if left is not None:
+            if left[0] <= 0:
+                raise PlacesCallLimitError()
+            left[0] -= 1
         request = urllib.request.Request(
             self.BASE + suffix,
             data=json.dumps(payload).encode() if payload is not None else None,

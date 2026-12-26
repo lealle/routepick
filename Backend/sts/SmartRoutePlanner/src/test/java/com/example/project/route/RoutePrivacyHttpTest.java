@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -144,6 +145,24 @@ class RoutePrivacyHttpTest {
         assertThat(send(get(url), author, null).getStatus()).isEqualTo(400);
         assertThat(contents(routeId, other)).isEmpty();
         assertLikedTitles(other);
+    }
+
+    // ---------------------------------------------------------------- 리뷰 길이
+
+    @Test
+    void 리뷰는_5000자까지_쓰고_고치며_넘으면_400과_이유를_알리고_저장하지_않는다() throws Exception {
+        long routeId = createRoute(author, "long-review");
+        String longest = "가".repeat(5000);
+        long reviewId = ok(send(writeReview(), author, review(routeId, longest))).asLong();
+        MockHttpServletRequestBuilder edit = put("/api/review/" + hashids.encode(reviewId));
+
+        for (MockHttpServletRequestBuilder tooLong : List.of(writeReview(), edit)) {
+            MockHttpServletResponse response = send(tooLong, author, review(routeId, longest + "나"));
+
+            assertThat(response.getStatus()).isEqualTo(400);
+            assertThat(strictJson.readTree(response.getContentAsByteArray()).path("message").asText()).contains("5,000자");
+        }
+        assertThat(contents(routeId, author)).containsExactly(longest);
     }
 
     // ---------------------------------------------------------------- 내가 만든 일정 목록

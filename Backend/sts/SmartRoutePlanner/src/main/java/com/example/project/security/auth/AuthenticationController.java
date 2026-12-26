@@ -41,7 +41,7 @@ public class AuthenticationController {
   }
   @PostMapping("/authenticate")
   public ResponseEntity<AuthenticationResponse> authenticate(
-      @RequestBody AuthenticationRequest request
+      @Valid @RequestBody AuthenticationRequest request
   ) {
     attempts.beforeCheck(request.getEmail());
     AuthenticationResponse login = service.authenticate(request);
@@ -52,7 +52,7 @@ public class AuthenticationController {
   /** 탈퇴한 뒤 3일 안에 이메일과 비밀번호로 계정을 되살리고 로그인한다. 틀린 횟수는 로그인과 함께 센다. */
   @PostMapping("/restore")
   public ResponseEntity<AuthenticationResponse> restore(
-      @RequestBody AuthenticationRequest request
+      @Valid @RequestBody AuthenticationRequest request
   ) {
     attempts.beforeCheck(request.getEmail());
     AuthenticationResponse login = service.restore(request);

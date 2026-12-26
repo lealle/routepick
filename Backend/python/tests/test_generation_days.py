@@ -41,6 +41,14 @@ class GenerationDaysTest(unittest.TestCase):
     def test_repeated_region_fills_every_day(self):
         self.assertEqual(self.regions_by_day(["서울", "서울"], 2), [["서울"], ["서울"]])
 
+    def test_days_outside_the_range_are_rejected_before_searching(self):
+        """The same range as Spring (AiGenerationRequest) and /optimize."""
+        with server() as (app, places, _):
+            for days in (0, 11):
+                with self.subTest(days=days):
+                    self.assertEqual(generate(app, ["서울"], days)[0], 422)
+        self.assertEqual(places.requests, [])
+
     def test_nothing_found_anywhere_is_still_a_normal_empty_result(self):
         with server(lambda body: {}) as (app, _, _):
             self.assertEqual(generate(app, ["서울", "부산"], 3), (200, {"optimized_places": []}))

@@ -5,6 +5,7 @@ import com.example.project.review.dto.ReviewCreateRequestDto;
 import com.example.project.review.dto.ReviewResponseDto;
 import com.example.project.review.service.ReviewService;
 import com.example.project.route.exception.RouteAccessDeniedException;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,7 +41,7 @@ public class ReviewController {
      * 로그인 정보는 Principal에서 가져온다.
      */
     @PostMapping
-    public Long createReview(@RequestBody ReviewCreateRequestDto dto,
+    public Long createReview(@Valid @RequestBody ReviewCreateRequestDto dto,
                              Principal principal) {
         return reviewService.createReview(dto, principal);
     }
@@ -65,7 +66,7 @@ public class ReviewController {
      */
     @PutMapping("/{reviewId}")
     public void updateReview(@PathVariable Long reviewId,
-                             @RequestBody ReviewCreateRequestDto dto,
+                             @Valid @RequestBody ReviewCreateRequestDto dto,
                              Principal principal) {
         reviewService.updateReview(reviewId, dto, principal);
     }

@@ -72,7 +72,7 @@ class FakeGemini:
     def __init__(self, *_args, **_kwargs):
         pass
 
-    def generate_content(self, _prompt):
+    def generate_content(self, _prompt, **_options):
         type(self).calls += 1
         return mock.Mock(text=json.dumps(
             {name: {"duration": 45, "best_time": "Night"} for name in EXPECTED}))

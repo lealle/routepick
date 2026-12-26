@@ -30,6 +30,11 @@ record RouteContent(List<Day> days) {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
     private static final int DAY_MINUTES = 24 * 60;
     private static final int MAX_NAME = 100;
+    private static final int MAX_PLACE_ID = 255; // place.google_place_id 열의 길이
+    /** 화면은 5일까지 고릅니다. */
+    private static final int MAX_DAYS = 30;
+    /** 다른 안과 남은 장소까지 합친 수. 5일 내내 세 안과 남은 장소를 12곳씩 채우면 240곳입니다. */
+    private static final int MAX_STOPS = 500;
 
     /** Google 장소 ID와 직접 찍은 장소 중 하나만 있습니다. */
     record Spot(String placeId, CustomPlace custom) {
@@ -65,6 +70,7 @@ record RouteContent(List<Day> days) {
 
     /**
      * 요청의 내용. days가 없으면 장소 말고는 기본값입니다. 장소 목록이 없는 요청은 빈 내용입니다.
+     * 날짜와 장소 수의 상한은 요청에만 있습니다. 더 크게 저장된 일정도 열 수 있습니다.
      *
      * @throws CustomException 저장할 수 없는 값이 있을 때
      */
@@ -73,6 +79,7 @@ record RouteContent(List<Day> days) {
         if (places == null) {
             return new RouteContent(List.of());
         }
+        require(places.size() <= MAX_DAYS, "일정은 " + MAX_DAYS + "일까지 저장할 수 있습니다.");
         var sent = dto.getDays();
         require(sent == null || sent.size() == places.size(), "날짜별 정보의 개수가 일정의 날 수와 다릅니다.");
         List<Day> days = new ArrayList<>();
@@ -80,6 +87,8 @@ record RouteContent(List<Day> days) {
             List<Stop> chosen = stops(places.get(i));
             days.add(sent == null ? Day.empty().withChosen(chosen, false) : day(sent.get(i), chosen, i == places.size() - 1));
         }
+        int stops = days.stream().flatMap(day -> day.stops().values().stream()).mapToInt(List::size).sum();
+        require(stops <= MAX_STOPS, "일정 하나에는 다른 안까지 합쳐 " + MAX_STOPS + "곳까지 담을 수 있습니다.");
         return new RouteContent(days);
     }
 
@@ -182,6 +191,7 @@ record RouteContent(List<Day> days) {
         boolean google = placeId != null && !placeId.isBlank();
         require(google != (custom != null), "장소마다 Google 장소 ID와 직접 찍은 장소 중 하나만 있어야 합니다.");
         if (google) {
+            require(placeId.length() <= MAX_PLACE_ID, "장소 ID가 너무 깁니다.");
             return new Spot(placeId, null);
         }
         require(custom.name() != null && !custom.name().isBlank() && custom.name().length() <= MAX_NAME,
