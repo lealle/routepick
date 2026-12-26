@@ -1,190 +1,27 @@
-/* 헤더 때문에 상단 여백 필요 */
-.page-with-header {
-  padding-top: 120px;
+.page-with-header, .survey4-wrapper { padding-top:112px; }
+.rp-frame :is(.k2,.survey-center,.survey4-content) {
+  width:min(540px,calc(100% - 40px)); margin:0 auto; min-height:70svh;
+  display:flex; flex-direction:column; align-items:stretch; text-align:left; padding:0;
 }
-
-.survey-content {
-  max-width: 900px;
-  margin: 0 auto;
-  text-align: center;
-  font-family: 'Noto Sans KR', sans-serif;
-}
-
-.survey-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
-}
-
-/* 설문조사 폼 */
-.k1 {
-  display: flex;
-  justify-content: space-around;
-}
-
-.k2 {
-  display: flex;
-  width: 80%;
-  flex-direction: column;
-  justify-content: space-around;
-  align-content: stretch;
-  flex-wrap: wrap;
-  margin: 0 auto;
-}
-
-/* third servey */
-.k3 {
-  margin-bottom: 50px;
-  display: flex;
-  justify-content: space-around;
-}
-
-
-/* CTA 버튼 */
-.survey-button {
-  display: block;
-  width: 200px;
-  padding: 18px 0;
-  margin: 20px auto 0;
-  font-size: 22px;
-  font-weight: 900;
-  background-color: #BBBBBB !important;
-  color: Black;
-  border-radius: 10px;
-  text-align: center;
-}
-
-.survey-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 50px 30px;
-  gap: 40px;
-  align-items: center;
-}
-
-
-.survey-grid2 {
-  display: grid;
-  width: 100%;
-  max-width: 680px;
-  grid-template-columns: repeat(2, 1fr);
-  margin: 0 auto 50px auto;
-  gap: 20px;
-  align-items: center;
-  justify-content: space-around;
-}
-
-.survey-grid3 {
-  display: grid;
-  width: 100%;
-  max-width: 680px;
-  grid-template-columns: repeat(2, 1fr);
-  margin: 50px auto 50px auto;
-  gap: 20px;
-  align-items: center;
-  justify-content: space-around;
-}
-
-/* 뒤로가기 버튼 */
-.back-button {
-  display: block;
-  width: 100%;
-  max-width: 330px;
-  padding: 15px 0;
-  margin: 20px auto 0;
-  font-size: 22px;
-  font-weight: 900;
-  background-color: #B1A79D !important;
-  color: white;
-  border-radius: 10px;
-  text-align: center;
-}
-
-/* 다음으로 버튼 */
-.next-button2 {
-  display: block;
-  width: 100%;
-  max-width: 330px;
-  padding: 15px 0;
-  margin: 20px auto 0;
-  font-size: 22px;
-  font-weight: 900;
-  background-color: #FF8000 !important;
-  color: white;
-  border-radius: 10px;
-  text-align: center;
-}
-
-/* rsuite의 링크 색과 밑줄이 버튼 글자에 적용되지 않게 한다 */
-.back-button:is(:hover, :focus),
-.next-button2:is(:hover, :focus) {
-  color: white;
-  text-decoration: none;
-}
-
-/* 지역 선택: 국내와 해외를 나눠 보여 준다 */
-.survey-regions h4 {
-  margin: 30px 30px 0;
-}
-
-.survey-regions .survey-grid {
-  margin: 16px 30px;
-  gap: 16px 24px;
-}
-
-.survey-center > img {
-  max-width: 100%;
-}
-
-/* 휴대폰: 제목 아래로 그림을 내리고 지역을 두 칸으로 */
-@media (max-width: 700px) {
-  .survey-center {
-    padding: 0 16px;
-    word-break: keep-all;
+.rp-frame .survey-center > img { height:clamp(165px,32svh,300px); width:100%; object-fit:cover; object-position:50% 58%; border-radius:16px; margin-bottom:24px; }
+.survey-center > br { display:none; }
+.rp-frame .survey-center h3 { font-size:16px; font-weight:400; line-height:1.65; color:var(--rp-muted); margin:12px 0 22px; }
+.rp-frame .survey-center p { font-size:14px; }
+.rp-step { color:var(--rp-blue); font-weight:700; font-size:14px; }
+.rp-frame :is(.k1,.k3,.survey4-title-box) h3 { margin:9px 0; font-size:25px; font-weight:750; letter-spacing:-.055em; }
+.rp-frame :is(.k1,.k3,.survey4-title-box) h4 { font-size:15px; line-height:1.5; font-weight:400; margin:0 0 8px; color:var(--rp-muted); }
+.rp-frame :is(.survey-regions h4,.survey4-tag-title) { margin:20px 0 10px; font-size:16px; font-weight:700; }
+.survey-grid { display:flex; gap:8px; flex-wrap:wrap; }
+.rp-frame .survey4-tag { background:white; color:#263f60; border:1px solid #c4d2e1; padding:8px 15px; min-height:44px; font-size:15px; border-radius:24px; }
+.rp-frame .survey4-tag:hover { background:#f5f8ff; }
+.rp-frame .survey4-tag.active { background:#ebf3ff; color:#0c51c0; border-color:var(--rp-blue); box-shadow:inset 0 0 0 1px var(--rp-blue); }
+.survey-grid2, .survey-grid3, .survey4-btn-box { display:grid; grid-template-columns:1fr 1.8fr; gap:10px; padding:20px 0; background:white; }
+@media (max-width:600px) {
+  .page-with-header, .survey4-wrapper { padding-top:20px; }
+  .rp-frame :is(.k2,.survey-center,.survey4-content) { min-height:calc(100svh - 110px); }
+  .survey-grid2, .survey-grid3, .survey4-btn-box {
+    position:sticky; bottom:0; z-index:2; border-top:1px solid var(--rp-edge); margin-top:16px;
+    padding:12px 0 calc(12px + env(safe-area-inset-bottom));
   }
-
-  .survey-center h1 {
-    font-size: 32px;
-  }
-
-  .survey-center h3 {
-    font-size: 18px;
-    line-height: 1.6;
-  }
-
-  .k2 {
-    word-break: keep-all;
-    width: calc(100% - 32px);
-  }
-
-  .k1,
-  .k3 {
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 24px;
-    text-align: center;
-  }
-
-  .k1 img,
-  .k3 img {
-    width: 160px;
-  }
-
-  .survey-regions h4 {
-    margin: 24px 0 0;
-  }
-
-  .survey-regions .survey-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 12px 0;
-    gap: 12px;
-  }
-
-  .back-button,
-  .next-button2 {
-    font-size: 18px;
-  }
+  .rp-frame .survey4-tag { font-size:14px; padding-inline:13px; }
 }

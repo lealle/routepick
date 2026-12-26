@@ -17,22 +17,39 @@ import './TripHome.css';
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
-// 고른 여행은 이 탭에서만 기억한다. 저장소를 막아 둔 브라우저에서는 홈을 떠날 때까지만 유지한다.
+// 같은 탭에서 고른 여행. 저장소를 못 쓰는 브라우저에서는 화면 안에서만 유지한다.
 const SELECTED = 'rt-home-trip';
-const attempt = run => { try { return run(globalThis.sessionStorage); } catch { return null; } };
+function readSelected() {
+  try { return JSON.parse(sessionStorage.getItem(SELECTED)); } catch { return null; }
+}
+function writeSelected(value) {
+  try {
+    if (value) sessionStorage.setItem(SELECTED, JSON.stringify(value));
+    else sessionStorage.removeItem(SELECTED);
+  } catch { /* 저장하지 못해도 화면은 그대로 쓴다 */ }
+}
 
 function useSchedule(active, now) {
   const [route, setRoute] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const routeKey = active?.routeKey;
   useEffect(() => {
     if (!routeKey) return;
     let live = true;
     api.get('/sts/api/route/' + routeKey, { _skipLoginRedirect: true })
-      .then(({ data }) => { if (live && Array.isArray(data?.places)) setRoute(data); })
-      .catch(() => {});
+      .then(({ data }) => {
+        if (!live) return;
+        if (Array.isArray(data?.places)) setRoute(data);
+        else setFailed('error');
+      })
+      .catch(error => {
+        if (live) setFailed([401, 403].includes(error.response?.status) ? 'auth' : 'error');
+      });
     return () => { live = false; };
-  }, [routeKey]);
-  if (!route) return {};
+  }, [routeKey, attempt]);
+  if (failed) return { failed, retry: () => { setFailed(null); setAttempt(attempt + 1); } };
+  if (!route) return { loading: !!routeKey };
   const day = active.day;
   const stops = route.places[day - 1] ?? [];
   const info = route.days?.[day - 1];
@@ -109,7 +126,7 @@ function HomeSheet({ title, close, children }) {
   </dialog>;
 }
 
-function HomeMenu({ loggedIn, close }) {
+export function HomeMenu({ loggedIn, close }) {
   const { logout } = useAuth();
   return <HomeSheet title="전체 메뉴" close={close}>
     <div className="rt-options">
@@ -127,7 +144,7 @@ function HomeMenu({ loggedIn, close }) {
 }
 
 function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
-  const { stops, stop } = useSchedule(active, now);
+  const { stops, stop, loading: detailLoading, failed, retry: retrySchedule } = useSchedule(active, now);
   const photos = readShowPhotos();
   const nextId = stop?.place.googlePlaceId;
   const details = useStopDetails(nextId, photos);
@@ -160,6 +177,15 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
         {failure.kind === 'login' && <Link className="rt-again" to="/login">다시 로그인</Link>}
         {failure.canRetry && <button className="rt-again" onClick={retry}>다시 시도</button>}
       </>
+      : failed === 'auth' ? <>
+        <p role="alert">계정 확인이 필요해요</p>
+        <Link className="rt-again" to="/login">다시 로그인</Link>
+      </>
+      : failed ? <>
+        <p role="alert">오늘 일정을 불러오지 못했어요</p>
+        <button className="rt-again" onClick={retrySchedule}>다시 시도</button>
+      </>
+      : detailLoading ? <p role="status">오늘 일정을 불러오는 중</p>
       : !active ? <><Link to="/map"><span>장소 찾기</span><strong>가고 싶은 곳부터 담아 보세요</strong></Link><FiSearch /></>
       : stop ? <>
         <Link to={active.to}>
@@ -175,8 +201,8 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
   </>;
 }
 
-export default function TripHome({ active, now, loggedIn, loading, failure, retry }) {
-  const [selected, select] = useState(() => attempt(storage => storage.getItem(SELECTED)));
+export default function TripHome({ active, now, loggedIn, memberId, loading, failure, retry }) {
+  const [selected, select] = useState(readSelected);
   const [sheet, setSheet] = useState(null);
   const open = (event, name) => {
     // 터치로 열어도 브라우저가 닫은 뒤 원래 단추로 초점을 돌릴 수 있게 한다.
@@ -185,21 +211,24 @@ export default function TripHome({ active, now, loggedIn, loading, failure, retr
   };
   const close = () => setSheet(null);
   const navigate = useNavigate();
-  const current = active.find(item => item.routeKey === selected) ?? active[0];
+  const chosen = selected && selected.memberId === memberId
+    ? active.find(item => item.routeKey === selected.routeKey) : null;
+  const current = chosen ?? active[0];
+  // 목록을 받은 뒤에도 쓸 수 없는 선택(다른 계정, 끝난 여행)은 지운다.
+  const stale = !loading && !failure && !!selected && !chosen;
+  useEffect(() => { if (stale) writeSelected(null); }, [stale]);
   return <section className="rt-home">
     <HomeContent key={current?.routeKey} active={current} now={now} open={open} multiple={active.length > 1}
       loading={loading} failure={failure} retry={retry} />
     <div className="rt-create"><strong>새 여행</strong><Link to="/history"><FiPlus />직접 만들기</Link><Link to="/survey/SurveyFirstPage"><FiMap />AI로 짜기</Link></div>
-    <nav aria-label="여행 메뉴">
-      <Link to="/" aria-current="page"><FiHome />홈</Link><Link to="/history"><FiBriefcase />내 여행</Link>
-      <Link to="/map"><FiSearch />장소 찾기</Link><Link to={loggedIn ? '/mytravel' : '/login'}><FiUser />{loggedIn ? '마이' : '로그인'}</Link>
-    </nav>
+    <TravelNav page="home" loggedIn={loggedIn} />
     {sheet === 'menu' && <HomeMenu loggedIn={loggedIn} close={close} />}
     {sheet === 'trips' && <HomeSheet title="여행 전환" close={close}>
       <div className="rt-options">{active.map(({ trip, routeKey, day }) => <button key={routeKey}
         aria-pressed={routeKey === current?.routeKey} onClick={() => {
-          select(routeKey);
-          attempt(storage => storage.setItem(SELECTED, routeKey));
+          const value = { memberId, routeKey };
+          select(value);
+          writeSelected(value);
           close();
         }}>
         <span>{trip.title || '나의 여행'}<small>{tripRange(trip)} · {day}일차</small></span>
@@ -217,4 +246,14 @@ export default function TripHome({ active, now, loggedIn, loading, failure, retr
       </form>
     </HomeSheet>}
   </section>;
+}
+
+export function TravelNav({ page, loggedIn }) {
+  const current = name => page === name ? 'page' : undefined;
+  return <nav className="rt-dock" aria-label="여행 메뉴">
+    <Link to="/" aria-current={current('home')}><FiHome />홈</Link>
+    <Link to="/history" aria-current={current('history')}><FiBriefcase />내 여행</Link>
+    <Link to="/map"><FiSearch />장소 찾기</Link>
+    <Link to={loggedIn ? '/mytravel' : '/login'} aria-current={current('mytravel')}><FiUser />{loggedIn ? '마이' : '로그인'}</Link>
+  </nav>;
 }

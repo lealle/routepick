@@ -9,9 +9,9 @@ const History = () => {
   return (
     <div className="history-page">
       <Header />
-      <div className="history-title">
-        “언제든 다시 꺼내보는 나의 여행 히스토리”
-      </div>
+      <h1 className="history-title">
+        내 여행
+      </h1>
 
       <HistoryComponent />
 

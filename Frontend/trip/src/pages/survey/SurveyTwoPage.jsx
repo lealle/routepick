@@ -3,7 +3,7 @@ import "../../resources/css/SurveyPage.css";
 import React, { useState } from 'react'; // useEffect는 안 써서 제거함
 import 'rsuite/dist/rsuite.min.css';
 import Footer from '../../components/common/Footer.jsx'
-import survey1 from './../../resources/img/survey1.png';
+
 import { Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
 import { notify } from '../../lib/notify';
@@ -68,18 +68,11 @@ function SurveyTwoPage() {
             <section className='k2'>
                 <div className='k1'>
                     <div>
-                        <h3>
-                            이번 여행, 어디로 떠나볼까요?
-                        </h3>
-                        <br />
-                        <h4>
-                            <b>여행을 떠나고 싶은 지역을</b> <br />
-                            선택해주세요. (최대 {MAX_SELECTION}개)
-                        </h4>
+                        <span className="rp-step">AI 여행 일정 · 1 / 3</span>
+                        <h3>어디로 떠날까요?</h3>
+                        <h4>여행지를 최대 {MAX_SELECTION}곳 선택하세요.</h4>
                     </div>
-                    <div>
-                        <img src={survey1} width={250} alt="설문 이미지" />
-                    </div>
+
                 </div>
                 {REGIONS.map(([title, names]) => (
                     <div key={title} role="group" aria-label={title} className="survey-regions">

@@ -127,13 +127,15 @@ function MyTravelPage() {
       <div className="main-content-wrapper mytravel-page">
         <div className="page-centered-container" style={{ padding: '20px 0' }}>
           <div className="mytravel-content-area">
+            <h1 className="rp-page-title">마이페이지</h1>
             <div className="profile-section">
               {me && (
                 <>
+                  <span className="rp-avatar" aria-hidden="true">{Array.from(me.nickname || "R")[0]}</span>
                   <p className="nickname">{me.nickname}</p>
                   <p className="profile-email">{me.email}</p>
                   <p className="profile-routes">
-                    저장한 일정 <strong>{routeCount}개</strong> · <Link to="/history">나의 여행지에서 보기</Link>
+                    저장한 일정 <strong>{routeCount}개</strong> · <Link to="/history">내 여행 보기</Link>
                   </p>
                 </>
               )}

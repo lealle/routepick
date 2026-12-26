@@ -23,6 +23,41 @@ const styles = [{ featureType: 'poi', elementType: 'labels', stylers: [{ visibil
 const travel = leg => leg?.min == null ? '이동 시간 미정' : MODE_NAMES[leg.mode] + ' ' + durationText(leg.min);
 const nameOf = place => place?.name?.trim() || '이름 정보 없음';
 
+// 선택 핀의 사진이 지도 안에 온전히 그려졌는지 본다. 이름표를 놓지 못하면 data-side가 없어 숨겨진다.
+function pinPhotoShown(map) {
+  const photo = map?.querySelector('.rt-label[data-active] canvas');
+  if (!photo?.closest('[data-side]')) return false;
+  const a = photo.getBoundingClientRect(), b = map.getBoundingClientRect();
+  return a.width > 0 && a.height > 0 && a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+}
+
+// 지도를 옮기거나 핀 배치가 바뀔 때마다 다시 확인한다.
+function usePinPhoto(ref, active) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const map = ref.current;
+    if (!active || !map || typeof MutationObserver === 'undefined') return undefined;
+    let frame = null;
+    const check = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = null;
+        setShown(pinPhotoShown(map));
+      });
+    };
+    const changes = new MutationObserver(check);
+    changes.observe(map, { subtree: true, childList: true, attributes: true });
+    const size = new ResizeObserver(check);
+    size.observe(map);
+    check();
+    return () => {
+      changes.disconnect();
+      size.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [ref, active]);
+  return active && shown;
+}
+
 function DayMap({ center, stops, start, end, selected, choose, day, expanded, photos }) {
   // 크기나 날짜가 바뀔 때만 범위를 다시 맞춘다. 사진 선택은 경로를 다시 요청하지 않는다.
   const bounds = useMemo(() => ({ [day]: [start, ...stops, end].filter(Boolean) }), [start, stops, end, day]);
@@ -47,6 +82,8 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   const [photos, setPhotos] = useState(readShowPhotos);
   const list = useRef(null);
   const expanded = view === 'large';
+  const map = useRef(null);
+  const pinPhoto = usePinPhoto(map, expanded && photos && !demo);
   const key = 'day' + day;
   const stops = itinerary[key] ?? [];
   const { start, end } = dayEnds(dayInfo, day, calendar.length);
@@ -69,7 +106,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   }, [selected, view, day]);
 
   const direction = !demo && selected && directionsLink({ to: selected, mode: current?.leg?.mode });
-  return <div className="rt-day" data-view={view}>
+  return <div className="rt-day" data-view={view} data-pin-photo={pinPhoto || undefined}>
     <div className="rt-top">
       <Link to="/" aria-label="홈으로"><FiChevronLeft /></Link>
       <div><b>{schedule?.title || '여행 일정'}</b><small>{tripRange(schedule)}</small></div>
@@ -82,7 +119,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
         ref={el => { if (el && day === j+1 && el.parentElement.scrollWidth > el.parentElement.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
         <b>{date?.number ?? j+1}</b>{date?.weekday ?? '일차'}</button>)}
     </nav>
-    <div className="rt-map">
+    <div className="rt-map" ref={map}>
       {demo ? <DemoMap /> : <DayMap center={center} stops={stops} start={start} end={end}
         selected={selected} choose={choose} day={day} expanded={expanded} photos={photos} />}
       <button className="rt-zoom" aria-label={expanded ? '지도 축소' : '지도 확대'} onClick={() => setView(expanded ? 'map' : 'large')}>
@@ -121,4 +158,5 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
     </div>}
   </div>;
 }
+TripDay.pinPhotoShown = pinPhotoShown; // 테스트용. 화면 검사 도구는 default export만 읽는다
 export default TripDay;

@@ -1,0 +1,101 @@
+/* 홈, 계정, 여행 관리와 생성 화면에서 공유하는 색상과 조작 규격 */
+:root {
+  --rp-ink:#132441;
+  --rp-muted:#526780;
+  --rp-blue:#145bd5;
+  --rp-edge:#e1e8f1;
+}
+.rp-frame {
+  color:var(--rp-ink); background:white; min-height:100dvh; text-align:left;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Arial,sans-serif;
+  letter-spacing:-.03em; overflow-wrap:anywhere;
+}
+.rp-frame :is(a,button,input):focus-visible, .rp-trip-modal button:focus-visible {
+  outline:3px solid #2559af; outline-offset:2px;
+}
+.rp-phone-bar { display:flex; align-items:center; justify-content:space-between; padding:8px 10px 6px 20px; }
+.rp-phone-bar > a, .rp-phone-bar > button { display:flex; align-items:center; height:44px; text-decoration:none; }
+.rp-phone-bar > a { color:var(--rp-blue); font:bold 22px Arial; gap:4px; letter-spacing:-1px; }
+.rp-phone-bar > button { width:44px; padding:0; justify-content:center; color:var(--rp-ink); background:transparent; border:none; font-size:22px; }
+.rp-frame[data-dock] { padding-bottom:calc(70px + env(safe-area-inset-bottom)); }
+.rp-frame .rt-dock { position:fixed; bottom:0; left:0; right:0; z-index:50; }
+.rp-frame .rt-dock a { text-decoration:none; }
+.rp-frame .footer-section { margin:30px auto 0; background:#f7f9fc; color:var(--rp-muted); padding:24px 20px; }
+@media (max-width:600px) {
+  .rp-frame .main-header, .rp-frame .footer-logo { display:none; }
+  .rp-frame .footer-section { display:block; width:100%; text-align:center; font-size:12px; line-height:1.6; }
+  .rp-frame .footer-links { display:flex; gap:14px; justify-content:center; margin:0; padding:0; }
+  .rp-frame .footer-links a { font-size:13px; margin:0; color:var(--rp-ink); }
+  .rp-frame .footer-section p { margin:6px auto; font-size:12px; }
+}
+
+/* 인증 */
+.rp-frame :is(.login-container,.center-style) {
+  width:min(404px,calc(100% - 40px)); margin:0 auto; padding:120px 0 36px; display:block;
+  height:auto; min-height:calc(100svh - 134px); text-align:left; box-shadow:none; background:none;
+}
+.rp-frame :is(.login-message,.signup-title,.rp-page-title,.ranking-title,.survey-center h1) {
+  margin:0; padding:0; color:var(--rp-ink); font-size:26px; line-height:1.35; letter-spacing:-.055em; font-weight:750; text-align:left;
+}
+.rp-frame .rp-account-hint { margin:8px 0 24px; color:var(--rp-muted); }
+.rp-frame :is(.login-form,.form-style) { display:grid; gap:16px; width:100%; margin:20px 0 0; padding:0; box-shadow:none; border:0; }
+.rp-frame .input-group { display:block; position:relative; width:100%; margin:0; text-align:left; }
+.rp-frame .input-group label { display:block; margin:0 0 6px; font-size:14px; font-weight:650; color:#263d5b; }
+.rp-frame .input-container { position:relative; width:100%; }
+.rp-frame .input-group .login-input, .rp-frame .account-panel input[type=password] {
+  box-sizing:border-box; display:block; width:100%; height:48px; padding:0 44px 0 14px;
+  border:1px solid #bdcbe0; background:white; border-radius:11px; margin:0; font-size:16px; color:var(--rp-ink);
+}
+.rp-frame .input-group .login-input:focus { border-color:var(--rp-blue); outline:2px solid #d2e3ff; }
+.rp-frame .input-group .input-error { border-color:#b93135; }
+.rp-frame .input-group .password-toggle { position:absolute; right:2px; top:0; height:48px; width:44px; padding:0; color:#546985; transform:none; display:grid; place-items:center; border:0; background:none; }
+.rp-frame .signup-agree { margin:0; text-align:left; }
+.rp-frame .signup-agree label { display:flex; align-items:center; gap:9px; min-height:36px; color:#293f59; font-size:14px; margin:0; }
+.rp-frame .signup-agree input { width:19px; height:19px; margin:0; accent-color:var(--rp-blue); }
+.rp-frame .signup-agree p { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; margin:6px 0 2px 28px; }
+.rp-frame :is(.signup-agree,.link-group) a { color:var(--rp-blue); }
+.rp-frame .link-group { margin-top:20px; display:flex; justify-content:center; gap:8px; }
+.rp-frame :is(.login-button,.cta-button,.next-button2,.survey4-next-btn,.back-button,.survey4-back-btn) {
+  width:100%; display:flex; align-items:center; justify-content:center; margin:0; border:0; min-height:50px; height:auto;
+  border-radius:12px; font-size:16px; font-weight:700; text-decoration:none; padding:10px; background:var(--rp-blue); color:white;
+}
+.rp-frame :is(.login-button,.cta-button,.next-button2,.survey4-next-btn):hover { background:#0d4ab6; }
+.rp-frame :is(.login-button,.next-button2,.survey4-next-btn):is(:disabled,[aria-disabled=true]) { background:#e6edf7 !important; color:#526681; opacity:1; }
+.rp-frame .error-message { position:static; margin:4px 0; font-size:13px; color:#ae3038; }
+@media (max-width:600px) {
+  .rp-frame :is(.login-container,.center-style) { padding:20px 0 8px; min-height:calc(100svh - 88px); }
+  .rp-frame .form-style { gap:11px; margin-top:16px; }
+}
+
+/* 계정 관리 */
+.rp-frame .mytravel-page { display:block; margin:0; min-height:72svh; padding:96px 0 0; }
+.rp-frame .mytravel-page .page-centered-container { width:min(560px,calc(100% - 40px)); margin:auto; display:block; min-height:0; }
+.rp-frame .mytravel-content-area { width:100%; margin:0; padding:0; box-shadow:none; }
+.rp-frame .profile-section { border:0; background:none; text-align:left; padding:28px 0; margin:0; display:block; }
+.rp-frame .rp-avatar {
+  float:left; display:grid; place-items:center; width:56px; height:56px; margin:4px 14px 8px 0;
+  font-size:23px; font-weight:700; color:var(--rp-blue); background:#e8f1ff; border-radius:50%;
+}
+.rp-frame .profile-section p { overflow-wrap:anywhere; margin:4px 0; font-size:15px; color:var(--rp-muted); }
+.rp-frame .profile-section .nickname { font-size:22px; color:var(--rp-ink); font-weight:700; }
+.rp-frame .profile-section .profile-routes { clear:both; padding-top:14px; font-size:14px; }
+.rp-frame .profile-routes a { font-weight:650; color:var(--rp-blue); }
+.rp-frame .account-section { padding:22px 0; border:0; border-radius:0; border-top:1px solid var(--rp-edge); margin:0; }
+.rp-frame .account-section .section-title { text-align:left; padding:0; border:none; color:var(--rp-muted); font-size:14px; margin:0 0 8px; }
+.rp-frame .account-list { margin:0; padding:0; }
+.rp-frame .account-list > li { padding:0; margin:0; border-bottom:1px solid #edf0f5; }
+.rp-frame .account-list > li > button { background:none; color:var(--rp-ink); display:flex; justify-content:space-between; align-items:center; width:100%; padding:12px 0; font-size:16px; min-height:56px; }
+.rp-frame .account-list button[aria-expanded]::after { content:""; width:9px; height:9px; margin-right:6px; border:solid #6a7e96; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.rp-frame .account-list button[aria-expanded=true]::after { transform:rotate(225deg); }
+.rp-frame .account-panel button:not(.danger) { background:var(--rp-blue); }
+@media (max-width:600px) {
+  .rp-frame .mytravel-page { padding-top:0; min-height:calc(100svh - 118px); }
+}
+
+.rp-frame .survey-center .cta-button { background:var(--rp-blue) !important; }
+.rp-frame :is(.back-button,.survey4-back-btn) { background:#eef3f9; color:#2c4363; }
+.rp-frame .ranking-container { padding-top:112px; min-height:74svh; width:min(760px,calc(100% - 40px)); padding-inline:0; }
+.rp-frame .ranking-title { margin-bottom:18px; }
+@media (max-width:600px) {
+  .rp-frame .ranking-container { padding-top:20px; min-height:calc(100svh - 118px); }
+}

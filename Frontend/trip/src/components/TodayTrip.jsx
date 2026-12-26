@@ -46,7 +46,7 @@ const TodayTrip = ({ phone = false } = {}) => {
       const routeKey = encodeId(trip.routeId);
       return { trip, day: tripDayOn(trip.startDate, trip.endDate, now), routeKey, to: '/mapdetail/' + routeKey };
     }).filter(({ day }) => day);
-    return <TripHome active={active} loggedIn={!!memberId} now={now} loading={!!memberId && !load}
+    return <TripHome active={active} memberId={memberId} loggedIn={!!memberId} now={now} loading={!!memberId && !load}
       failure={load?.failure} retry={() => { setAnswer(null); setAttempt(attempt + 1); }} />;
   }
   return trips.map(({ routeId, title, startDate, endDate }) => {

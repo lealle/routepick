@@ -114,7 +114,7 @@ const RankingComponent = () => {
     <div className="ranking-container">
       {/* 헤더 디자인 변경 */}
       <h2 className="ranking-title">
-        지금 가장 HOT 🔥 한 {seasonName} 여행지 TOP 10
+        {seasonName} 인기 여행지
       </h2> 
 
       {/* 지도가 없는 화면이라 목록 전체가 Google Maps 정보임을 따로 표시한다 */}
@@ -179,7 +179,7 @@ const RankingComponent = () => {
                       <GoogleCredit {...photoCreditOf(p)} overlay />
                     </>
                   ) : (
-                    <div className="no-img">No Image</div>
+                    <div className="no-img">사진 없음</div>
                   )}
                 </div>
               </div>

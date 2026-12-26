@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   StyledCalendarWrapper,
   StyledCalendar,
-  StyledDate,
   StyledDot,
 } from "./CalendarStyle";
 import moment from 'moment';
@@ -54,7 +53,7 @@ const OwnCalendar = ({onDateSelectComplete}) => {
   };
 
   return (
-    <StyledCalendarWrapper>
+    <StyledCalendarWrapper className="rp-calendar">
       <StyledCalendar
         // 3. value 속성을 dateRange 상태로 연결
         value={dateRange} 
@@ -68,12 +67,14 @@ const OwnCalendar = ({onDateSelectComplete}) => {
         formatDay={(locale, date) => moment(date).format("D")}
         formatYear={(locale, date) => moment(date).format("YYYY")}
         formatMonthYear={(locale, date) => moment(date).format("YYYY. MM")}
-        formatShortWeekday={(locale, date) => moment(date).format("ddd")}
+        formatShortWeekday={(locale, date) => '일월화수목금토'[date.getDay()]}
         calendarType="gregory"
         showNeighboringMonth={true}
         next2Label={null}
         prev2Label={null}
-        minDetail="year"
+        minDetail="month"
+        prevAriaLabel="이전 달"
+        nextAriaLabel="다음 달"
         activeStartDate={activeStartDate === null ? undefined : activeStartDate}
         onActiveStartDateChange={({ activeStartDate }) =>
           setActiveStartDate(activeStartDate)

@@ -15,7 +15,7 @@
   .rt-cover .google-credit { position:absolute; bottom:7px; right:12px; font-size:11px; justify-content:flex-end; color:white; background:#071d35b5; padding:2px 6px; border-radius:4px; max-width:calc(100% - 24px); max-height:42px; overflow:auto; }
   .rt-cover .google-maps-text {color:white;}
   .rt-cover:has(.google-credit) .rt-start { bottom:52px; }
-  .rt-brand,.rt-brand a,.rt-start,.rt-create,.rt-create a,.rt-next,.rt-home nav,.rt-home nav a { display:flex; align-items:center; }
+  .rt-brand,.rt-brand a,.rt-start,.rt-create,.rt-create a,.rt-next,.rt-dock,.rt-dock a { display:flex; align-items:center; }
   .rt-brand { padding:9px 10px 0 20px; gap:1px }
   .rt-brand :is(a,button) { min-width:44px; height:44px; justify-content:center; }
   .rt-brand a:first-child { margin-right:auto; gap:4px; font:bold 22px Arial; letter-spacing:-1px; }
@@ -39,10 +39,10 @@
   .rt-next>svg { color:#125adb; }
   .rt-create { min-height:78px; border:0; flex-wrap:wrap; gap:5px; }
   .rt-create a { color:#104aa8; min-height:44px; gap:4px; font-size:14px; font-weight:600; }
-  .rt-home nav { position:sticky; bottom:0; z-index:2; background:white; box-sizing:content-box; min-height:67px; justify-content:space-around; border-block:1px solid #e4eaf3; padding-bottom:env(safe-area-inset-bottom); }
-  .rt-home nav a { flex-direction:column; justify-content:center; gap:4px; font-size:12px; color:#546a84; min-height:54px; flex:1 }
-  .rt-home nav [aria-current] { color:#115adb; font-weight:700; }
-  .rt-home nav [aria-current] svg { fill:currentColor; }
+  .rt-dock { position:sticky; bottom:0; z-index:2; background:white; box-sizing:content-box; min-height:67px; justify-content:space-around; border-block:1px solid #e4eaf3; padding-bottom:env(safe-area-inset-bottom); }
+  .rt-dock a { flex-direction:column; justify-content:center; gap:4px; font-size:12px; color:#546a84; min-height:54px; flex:1 }
+  .rt-dock [aria-current] { color:#115adb; font-weight:700; }
+  .rt-dock [aria-current] svg { fill:currentColor; }
 
   .rt-sheet { position:fixed; inset:auto 0 0; width:100%; max-width:100%; margin:0; padding:0; border:0; color:#132441; background:#fff; border-radius:24px 24px 0 0; max-height:85dvh; overscroll-behavior:contain; }
   .rt-sheet::backdrop { background:#07192c80; }

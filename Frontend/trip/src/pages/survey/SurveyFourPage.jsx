@@ -3,7 +3,7 @@ import Header from '../../components/common/Header';
 import Footer from '../../components/common/Footer.jsx';
 import "../../resources/css/SurveyFourPage.css";
 import '../../resources/css/LoadingModal.css';
-import survey3 from './../../resources/img/survey3.png';
+
 import { useNavigate, Link } from 'react-router-dom';
 import useSurveyGuard from './useSurveyGuard.jsx';
 import { aiClient, aiErrorMessage, createSingleFlight } from '../../lib/aiClient.js';
@@ -30,13 +30,15 @@ function SurveyFourPage() {
     );
   };
 
-  const renderTag = (label) => (
+  // 저장과 추천 요청에는 기존 태그를 그대로 보낸다.
+  const renderTag = (label, caption) => (
     <button
       type="button"
       className={`survey4-tag ${selectedTags.includes(label) ? 'active' : ''}`}
+      aria-pressed={selectedTags.includes(label)}
       onClick={() => toggleTag(label)}
     >
-      {label}
+      {caption}
     </button>
   );
 
@@ -115,7 +117,7 @@ function SurveyFourPage() {
       {isLoading && (
         <div className="loading-overlay">
           <div className="loading-modal">
-            <h3>AI가 여행 일정을 만들고 있어요 🤖</h3>
+            <h3>AI가 여행 일정을 만들고 있어요</h3>
             <p>잠시만 기다려 주세요...</p>
             <div className="spinner" />
           </div>
@@ -125,61 +127,56 @@ function SurveyFourPage() {
       <section className="survey4-content">
         <div className="survey4-title-box">
           <div>
-            <h3>
-              마지막으로<br />
-              이번 여행의 테마를 정해볼까요?
-            </h3>
-            <h4>
-              <br />
-              여행의 <b>태그</b>를 선택해주세요.
-            </h4>
+            <span className="rp-step">AI 여행 일정 · 3 / 3</span>
+            <h3>어떤 여행을 즐기세요?</h3>
+            <h4>함께 가는 사람과 원하는 여행 방식을 골라 보세요.</h4>
           </div>
-          <img src={survey3} width={250} alt="Survey 4" />
+
         </div>
 
         {/* 동행 타입 */}
         <div className="survey4-tag-section">
-          <h4 className="survey4-tag-title">👨‍👩‍👧‍👦 동행 타입</h4>
+          <h4 className="survey4-tag-title">동행</h4>
           <div className="survey4-tag-grid">
-            {renderTag("👨‍👩‍👧 부모님과 가기 좋아요")}
-            {renderTag("🧍 혼자 여행하기 좋아요")}
-            {renderTag("👩 친구와 가기 좋아요")}
-            {renderTag("👩‍👧 아이와 함께 가기 좋아요")}
+            {renderTag("👨‍👩‍👧 부모님과 가기 좋아요", "부모님과")}
+            {renderTag("🧍 혼자 여행하기 좋아요", "혼자")}
+            {renderTag("👩 친구와 가기 좋아요", "친구와")}
+            {renderTag("👩‍👧 아이와 함께 가기 좋아요", "아이와")}
           </div>
         </div>
 
         {/* 분위기 타입 */}
         <div className="survey4-tag-section">
-          <h4 className="survey4-tag-title">🌇 분위기 타입</h4>
+          <h4 className="survey4-tag-title">분위기</h4>
           <div className="survey4-tag-grid">
-            {renderTag("💏 데이트하기 좋은")}
-            {renderTag("😊 감성적인 / 잔잔한")}
-            {renderTag("😄 힐링하기 좋은")}
-            {renderTag("🤫 조용한 / 한적한")}
-            {renderTag("📷 인스타 감성 / 사진 맛집")}
-            {renderTag("🌃 야경이 예쁜")}
+            {renderTag("💏 데이트하기 좋은", "데이트")}
+            {renderTag("😊 감성적인 / 잔잔한", "잔잔한 감성")}
+            {renderTag("😄 힐링하기 좋은", "힐링")}
+            {renderTag("🤫 조용한 / 한적한", "한적한 곳")}
+            {renderTag("📷 인스타 감성 / 사진 맛집", "사진 명소")}
+            {renderTag("🌃 야경이 예쁜", "야경")}
           </div>
         </div>
 
         {/* 활동 타입 */}
         <div className="survey4-tag-section">
-          <h4 className="survey4-tag-title">🚗 활동 타입</h4>
+          <h4 className="survey4-tag-title">활동</h4>
           <div className="survey4-tag-grid">
-            {renderTag("🍽️ 맛집 탐방")}
-            {renderTag("🏕️ 캠핑 / 글램핑 가능")}
-            {renderTag("🚐 드라이브 코스 좋음")}
-            {renderTag("☕ 카페 투어")}
-            {renderTag("🖼️ 전시회 탐방")}
-            {renderTag("🤸 액티비티")}
-            {renderTag("🛍️ 쇼핑하기 좋은")}
-            {renderTag("🏙️ 도심 분위기 / 시티뷰")}
+            {renderTag("🍽️ 맛집 탐방", "맛집")}
+            {renderTag("🏕️ 캠핑 / 글램핑 가능", "캠핑·글램핑")}
+            {renderTag("🚐 드라이브 코스 좋음", "드라이브")}
+            {renderTag("☕ 카페 투어", "카페")}
+            {renderTag("🖼️ 전시회 탐방", "전시")}
+            {renderTag("🤸 액티비티", "액티비티")}
+            {renderTag("🛍️ 쇼핑하기 좋은", "쇼핑")}
+            {renderTag("🏙️ 도심 분위기 / 시티뷰", "도시 풍경")}
           </div>
         </div>
 
         {/* 버튼 영역 */}
         <div className="survey4-btn-box">
           <Link to="/survey/SurveyThreePage" className="survey4-back-btn">
-            이전으로
+            뒤로가기
           </Link>
 
           <button

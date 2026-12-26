@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import '../../resources/css/Login.css';
 
-import LoginImg from '../../resources/img/login.webp';
+
 
 const LoginComponent = ({ onLogin, error, withdrawn, onRestore, isSending, signupPath = '/signup' }) => {
   const [showPassword, setShowPassword] = useState(false);
@@ -18,17 +18,8 @@ const LoginComponent = ({ onLogin, error, withdrawn, onRestore, isSending, signu
 
   return (
     <div className="login-container">
-      {/* 이미지 영역 */}
-      <div className="login-image-container">
-        <img src={LoginImg} alt="여행 친구들과 함께하는 모습" className="login-image" />
-      </div>
-
-      {/* 문구 */}
-      <p className="login-message">
-        지금 떠나볼까?<br />
-        <strong>맛있는 추억과 재미</strong>를 한 번에!
-      </p>
-
+      <h1 className="login-message">로그인</h1>
+      <p className="rp-account-hint">저장해 둔 여행을 이어서 계획하세요.</p>
       {/* 로그인 폼 */}
       <form onSubmit={handleSubmit} className="login-form">
         <div className="input-group">
