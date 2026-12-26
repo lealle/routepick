@@ -403,6 +403,32 @@
   line-height: 1.5;
 }
 
+.rp-planner .rp-login-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.rp-planner .rp-login-tip a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 44px;
+  color: var(--rp-blue);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rp-planner .rp-login-tip a:focus-visible {
+  outline: 2px solid var(--rp-blue);
+  outline-offset: 1px;
+}
+
 .rp-planner .rp-trip-edit {
   padding: 4px 0;
   border: 0;

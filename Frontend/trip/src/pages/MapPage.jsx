@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
 import { Map, Marker, APIProvider, ControlPosition, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { FiHome } from 'react-icons/fi';
+import { FiArrowUpRight, FiHome } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
@@ -1370,7 +1370,8 @@ const MapPage = ({
                     {undo && <UndoRemove {...undo} busy={isBusy} />}
                     {!isLoggedIn && (
                       <p className="rp-login-tip">
-                        이 탭을 열어 둔 채 <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>한 뒤 돌아와 저장하세요.
+                        <span>저장 전까지 이 탭은 열어 두세요.</span>
+                        <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인<FiArrowUpRight aria-hidden="true" /></a>
                       </p>
                     )}
                     {saveFailed && !isSaving && !editConflict && !saveKeyReused && (
