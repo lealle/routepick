@@ -1,0 +1,33 @@
+@media (max-width:600px) {
+  #intro-menu .main-header { position:relative; }
+  #intro-menu + .page-container { padding-top:0; }
+  .rt-home { color:#132441; background:white; font:15px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Arial,sans-serif; letter-spacing:-.04em; text-align:left; }
+  .rt-home a { color:inherit; text-decoration:none; }
+  .rt-home svg { flex:none; font-size:21px; }
+  .rt-cover { position:relative; height:clamp(320px,calc(100svh - 281px),520px); color:white;
+    background:linear-gradient(#0024545c,#00245444 40%,transparent 63%,#082d5230),url('../resources/img/trip-coast.webp') center/cover; }
+  .rt-brand,.rt-brand a,.rt-start,.rt-create,.rt-create a,.rt-other,.rt-next,.rt-home nav,.rt-home nav a { display:flex; align-items:center; }
+  .rt-brand { padding:9px 10px 0 20px; gap:1px }
+  .rt-brand a { min-width:44px; height:44px; justify-content:center; }
+  .rt-brand a:first-child { margin-right:auto; gap:4px; font:bold 22px Arial; letter-spacing:-1px; }
+  .rt-heading { position:absolute; top:23%; left:21px; right:20px; text-shadow:0 1px 5px #00274340; }
+  .rt-heading span { font-size:14px; font-weight:600; letter-spacing:.1px }
+  .rt-heading h1 { margin:7px 0; color:white; font:700 clamp(29px,9vw,38px)/1.28 "AppleMyungjo","Noto Serif KR","Batang",serif; letter-spacing:-.05em; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .rt-home .rt-start { position:absolute; bottom:24px; left:20px; background:white; color:#133656; border-radius:24px; padding:0 17px; gap:14px; min-height:45px; font-size:14px; font-weight:700 }
+  .rt-next,.rt-other,.rt-create { margin:0 20px; justify-content:space-between; border-bottom:1px solid #e3e9f2; gap:12px; }
+  .rt-next { min-height:134px; padding:10px 0; }
+  .rt-next>a { display:grid; gap:6px; min-width:0; flex:1; }
+  .rt-next>a span { color:#0d56c8; font-size:14px; font-weight:650; }
+  .rt-next strong { font-size:19px; overflow-wrap:anywhere; }
+  .rt-next small { font-size:14px; color:#596b85; }
+  .rt-next>div { width:86px; }
+  .rt-next img { width:100%; height:72px; border-radius:11px; object-fit:cover; }
+  .rt-next>svg { color:#125adb; }
+  .rt-other { min-height:48px; }
+  .rt-create { min-height:78px; border:0; flex-wrap:wrap; gap:5px; }
+  .rt-create a { color:#104aa8; min-height:44px; gap:4px; font-size:14px; font-weight:600; }
+  .rt-home nav { justify-content:space-around; min-height:69px; border-block:1px solid #e4eaf3; padding-bottom:env(safe-area-inset-bottom); }
+  .rt-home nav a { flex-direction:column; justify-content:center; gap:4px; font-size:12px; color:#546a84; min-height:54px; flex:1 }
+  .rt-home nav [aria-current] { color:#115adb; font-weight:700; }
+  .rt-home nav [aria-current] svg { fill:currentColor; }
+}

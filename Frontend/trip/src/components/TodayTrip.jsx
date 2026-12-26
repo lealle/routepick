@@ -5,10 +5,11 @@ import { tripDayOn } from '../lib/today';
 import api from '../pages/Login/axiosConfig';
 import { useAuth } from '../pages/Login/AuthContext';
 import useRouteLogic from '../pages/Route/useRouteLogic';
+import TripHome from './TripHome';
 import './TodayTrip.css';
 
 /** 첫 화면 맨 위에서 오늘이 들어 있는 내 일정을 바로 여는 줄. 그런 일정이 없거나 목록을 받지 못하면 그리지 않는다. */
-const TodayTrip = () => {
+const TodayTrip = ({ phone = false } = {}) => {
   const { user } = useAuth();
   const { encodeId } = useRouteLogic();
   const [trips, setTrips] = useState([]);
@@ -25,7 +26,21 @@ const TodayTrip = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberId]);
 
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!phone) return;
+    const tick = () => setNow(new Date());
+    const timer = setInterval(tick, 30000);
+    window.addEventListener('pageshow', tick);
+    return () => { clearInterval(timer); window.removeEventListener('pageshow', tick); };
+  }, [phone]);
+  if (phone) {
+    const active = trips.map(trip => {
+      const routeKey = encodeId(trip.routeId);
+      return { trip, day: tripDayOn(trip.startDate, trip.endDate, now), routeKey, to: '/mapdetail/' + routeKey };
+    }).filter(({ day }) => day);
+    return <TripHome active={active} loggedIn={!!memberId} now={now} />;
+  }
   return trips.map(({ routeId, title, startDate, endDate }) => {
     const day = tripDayOn(startDate, endDate, now);
     return day && (

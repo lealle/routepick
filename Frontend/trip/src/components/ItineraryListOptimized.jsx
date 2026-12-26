@@ -19,6 +19,8 @@ import "./DayTimeline.css";
 
 const ItineraryListOptimized = ({
   dayColors,
+  onlyDay,
+  showPhoto = true,
   calendar,
   addDay,
   itineraryByDay,
@@ -101,7 +103,7 @@ const ItineraryListOptimized = ({
                   )}
                   <div className="rp-stop-card">
                     {time && time.stops[index].arrive !== null && <p className="rp-clock">{clockText(time.stops[index].arrive)}<span> 도착</span></p>}
-                    <SearchResultItem
+                    <SearchResultItem showPhoto={showPhoto}
                       place={place}
                       onIndex={time && (event => { event.stopPropagation(); setRestFrom(restFrom === place.id ? null : place.id); })}
                       indexPressed={restFrom === place.id}
@@ -168,6 +170,7 @@ const ItineraryListOptimized = ({
             {...provided.droppableProps}
           >
             {dayKeys.map((dayKey, dayIndex) => {
+              if (onlyDay && onlyDay !== dayKey) return null;
               const dayPlaces = itineraryByDay[dayKey] || [];
               const date = calendar?.[Number(dayKey.slice(3)) - 1];
               const night = dayIndex + 1;
