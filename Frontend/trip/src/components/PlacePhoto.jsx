@@ -5,8 +5,8 @@ import GoogleCredit from './GoogleCredit';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
-/** 장소 사진과 출처를 함께 그린다. DB를 거친 장소는 장소 ID로 사진을 새로 받고, 그 전이나 실패하면 fallback을 그린다. */
-const PlacePhoto = ({ place, alt, fallback, className, overlay }) => {
+/** 장소 사진과 출처를 함께 그린다. DB를 거친 장소는 장소 ID로 사진을 새로 받고, 그 전이나 실패하면 fallback을 그린다. onError는 그림을 열지 못했을 때 부른다. */
+const PlacePhoto = ({ place, alt, fallback, className, overlay, onError }) => {
   const live = useMemo(() => livePhotoOf(place, API_KEY), [place]);
   const placeId = live ? null : photoPlaceIdOf(place);
   const [loaded, setLoaded] = useState(null);
@@ -29,7 +29,7 @@ const PlacePhoto = ({ place, alt, fallback, className, overlay }) => {
   }, [place, photo]);
   return (
     <>
-      <img ref={image} className={className} src={photo?.url ?? fallback} alt={alt} />
+      <img ref={image} className={className} src={photo?.url ?? fallback} alt={alt} onError={onError} />
       {photo && <GoogleCredit credits={photo.credits} source={photo.source} overlay={overlay} />}
     </>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { calendarDay } from '../lib/itinerary';
+import { listFailure } from '../lib/routeError';
 import { tripDayOn } from '../lib/today';
 import api from '../pages/Login/axiosConfig';
 import { useAuth } from '../pages/Login/AuthContext';
@@ -8,23 +9,29 @@ import useRouteLogic from '../pages/Route/useRouteLogic';
 import TripHome from './TripHome';
 import './TodayTrip.css';
 
-/** 첫 화면 맨 위에서 오늘이 들어 있는 내 일정을 바로 여는 줄. 그런 일정이 없거나 목록을 받지 못하면 그리지 않는다. */
+/** 첫 화면 맨 위에서 오늘이 들어 있는 내 일정을 바로 여는 줄. 그런 일정이 없거나 목록을 받지 못하면 그리지 않는다. 휴대폰 홈은 받는 중과 실패를 따로 보인다. */
 const TodayTrip = ({ phone = false } = {}) => {
   const { user } = useAuth();
   const { encodeId } = useRouteLogic();
-  const [trips, setTrips] = useState([]);
   const memberId = user?.memberId;
+  const [answer, setAnswer] = useState(null); // { memberId, trips } 또는 { memberId, failure }
+  const [attempt, setAttempt] = useState(0);
+  const load = answer?.memberId === memberId ? answer : null; // 계정이 바뀌면 이전 계정의 답은 쓰지 않는다
+  const trips = load?.trips ?? [];
 
   useEffect(() => {
     if (!memberId) return undefined;
     let active = true;
     // 첫 화면은 로그인 없이도 보는 곳이라 로그인이 끝났어도 로그인 화면으로 보내지 않는다.
     api.get(`/sts/api/route/member/${encodeId(memberId)}`, { _skipLoginRedirect: true })
-      .then(({ data }) => { if (active && Array.isArray(data)) setTrips(data); })
-      .catch(() => {}); // 목록은 '나의 여행지'에서 다시 볼 수 있다
-    return () => { active = false; setTrips([]); };
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw new Error('일정 목록 응답이 올바르지 않습니다.');
+        if (active) setAnswer({ memberId, trips: data });
+      })
+      .catch((error) => { if (active) setAnswer({ memberId, failure: listFailure(error) }); });
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memberId]);
+  }, [memberId, attempt]);
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -39,7 +46,8 @@ const TodayTrip = ({ phone = false } = {}) => {
       const routeKey = encodeId(trip.routeId);
       return { trip, day: tripDayOn(trip.startDate, trip.endDate, now), routeKey, to: '/mapdetail/' + routeKey };
     }).filter(({ day }) => day);
-    return <TripHome active={active} loggedIn={!!memberId} now={now} />;
+    return <TripHome active={active} loggedIn={!!memberId} now={now} loading={!!memberId && !load}
+      failure={load?.failure} retry={() => { setAnswer(null); setAttempt(attempt + 1); }} />;
   }
   return trips.map(({ routeId, title, startDate, endDate }) => {
     const day = tripDayOn(startDate, endDate, now);

@@ -1,0 +1,131 @@
+// 휴대폰 첫 화면(여행 홈): 고른 여행 유지, 목록을 받는 동안과 실패, 깨진 다음 장소 사진.
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { httpError, lostConnection, openScreen } from './screenHarness.js';
+
+const listed = (routeId, title, startDate = '2026-12-27', endDate = '2026-12-30') => ({ routeId, title, startDate, endDate });
+const TRIPS = [listed(1, '누마즈'), listed(2, '시즈오카')];
+const EMPTY = '어디로 떠날까요?';
+const realStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+const useStorage = (value) => Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, ...value });
+
+beforeEach(() => {
+  mock.timers.reset(); // 하위 테스트마다 다시 부른다
+  mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 28, 9, 30) }); // 여행 둘째 날 아침
+  const kept = new Map();
+  useStorage({ value: { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)), removeItem: (key) => kept.delete(key) } });
+});
+afterEach(() => {
+  mock.reset();
+  mock.timers.reset();
+  if (realStorage) useStorage(realStorage);
+  else delete globalThis.sessionStorage;
+});
+
+/** 휴대폰 홈을 엽니다. list는 일정 목록의, detail은 일정 하나의 답입니다. */
+async function openHome(t, list = () => TRIPS, { nested, detail = { places: [[], []], days: [] }, ...options } = {}) {
+  const ui = await openScreen('components/TodayTrip.jsx', {
+    props: { phone: true }, nested: { ...nested, TripHome: 'components/TripHome.jsx' },
+    api: { get: (url) => (url.includes('/member/') ? list(url) : detail) }, ...options,
+  });
+  t.after(ui.close);
+  await ui.settle();
+  return ui;
+}
+const titleOf = (ui) => [ui.find('h1')[0].props.children].flat().join('');
+const textOf = (node) => [node].flat(9).map((child) => (child?.props ? textOf(child.props.children) : typeof child === 'string' ? child : '')).join('');
+const button = (ui, label) => ui.find((node) => node.type === 'button' && textOf(node).includes(label))[0];
+const touch = { currentTarget: { focus() {} } };
+async function choose(ui, title) {
+  await ui.press(button(ui, '여행 전환'), touch);
+  await ui.press(button(ui, title), touch);
+}
+
+test('고른 여행은 다른 화면에 다녀와도 그대로 보인다', async (t) => {
+  const first = await openHome(t);
+  assert.equal(titleOf(first), '누마즈');
+  await choose(first, '시즈오카');
+  assert.equal(titleOf(first), '시즈오카');
+  first.close();
+  assert.equal(titleOf(await openHome(t)), '시즈오카');
+});
+
+test('고른 여행이 목록에 없으면 첫 여행을 보인다', async (t) => {
+  const first = await openHome(t);
+  await choose(first, '시즈오카');
+  first.close();
+  const next = await openHome(t, () => [listed(8, '강릉'), listed(9, '속초')], { user: { memberId: 8 } });
+  assert.equal(titleOf(next), '강릉');
+});
+
+test('저장소를 막아 둔 브라우저에서도 여행을 바꿀 수 있다', async (t) => {
+  useStorage({ get() { throw new Error('SecurityError'); } });
+  const ui = await openHome(t);
+  await choose(ui, '시즈오카');
+  assert.equal(titleOf(ui), '시즈오카');
+});
+
+test('목록을 받는 동안에는 여행이 없다고 하지 않는다', async (t) => {
+  const ui = await openHome(t, () => new Promise(() => {}));
+  assert.doesNotMatch(ui.text, new RegExp(EMPTY.replace('?', '\\?')));
+  assert.equal(titleOf(ui), '여행을 불러오는 중');
+  assert.equal(button(ui, '다시 시도'), undefined);
+});
+
+test('목록을 받지 못하면 빈 일정과 구분하고 다시 시도할 수 있다', async (t) => {
+  for (const [name, fail] of [['서버 오류', () => { throw httpError(503); }], ['연결 끊김', () => { throw lostConnection(); }], ['배열이 아닌 응답', () => '<html>']]) {
+    await t.test(name, async (inner) => {
+      let answer = fail;
+      const ui = await openHome(inner, () => answer());
+      assert.equal(titleOf(ui), '여행을 불러오지 못했어요');
+      assert.equal(ui.find((node) => node.props.role === 'alert').length, 1);
+      answer = () => TRIPS;
+      await ui.press(button(ui, '다시 시도'), touch);
+      assert.equal(titleOf(ui), '누마즈');
+      assert.equal(ui.find((node) => node.props.role === 'alert').length, 0);
+    });
+  }
+});
+
+test('로그인이 끝났으면 다시 시도 대신 로그인으로 보낸다', async (t) => {
+  const ui = await openHome(t, () => { throw httpError(401, ''); });
+  assert.equal(titleOf(ui), '여행을 불러오지 못했어요');
+  assert.equal(button(ui, '다시 시도'), undefined);
+  assert.ok(ui.find((node) => node.type === 'a' && node.props.to === '/login' && textOf(node).includes('다시 로그인')).length);
+  assert.deepEqual([ui.log.alerts, ui.log.navigate], [[], []], '첫 화면에서는 저절로 옮기지 않는다');
+});
+
+test('여행이 정말 없거나 로그인하지 않았으면 계획하기를 보인다', async (t) => {
+  for (const [name, list, user] of [['빈 목록', () => [], { memberId: 7 }], ['지난 여행뿐', () => [listed(1, '지난 여행', '2026-12-01', '2026-12-03')], { memberId: 7 }], ['비로그인', () => { throw new Error('묻지 않아야 한다'); }, null]]) {
+    await t.test(name, async (inner) => {
+      const ui = await openHome(inner, list, { user });
+      assert.equal(titleOf(ui), EMPTY);
+      assert.equal(ui.find((node) => node.props.role === 'alert').length, 0);
+    });
+  }
+});
+
+test('다음 장소 사진을 받지 못하면 깨진 그림과 출처를 남기지 않는다', async (t) => {
+  // 첫 방문지(표지)와 다음 장소가 다른 날. Google의 답만 가짜다.
+  mock.method(globalThis, 'fetch', async (url) => {
+    const id = String(url).match(/places\/([\w-]+)/)[1];
+    return Response.json({ displayName: { text: '다음 카페' }, photos: [{ name: `places/${id}/photos/1`, authorAttributions: [{ displayName: '사진가' }] }] });
+  });
+  const detail = {
+    places: [[], [{ googlePlaceId: 'first-place', stayMin: 60 }, { googlePlaceId: 'next-place', travel: { mode: 'WALK', min: 10, source: 'manual' } }]],
+    days: [{}, { startTime: '09:00' }],
+  };
+  const ui = await openHome(t, () => TRIPS, {
+    detail, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, nested: { PlacePhoto: 'components/PlacePhoto.jsx' },
+    modules: { displayedPhotos: { displayPhoto: () => () => {} } },
+  });
+  const thumbnail = () => ui.find((node) => node.type === 'img' && !node.props.className);
+  assert.match(ui.text, /다음 카페/);
+  assert.equal(thumbnail().length, 1);
+  assert.equal(ui.find('google-credit').length, 2, '표지와 썸네일의 출처');
+  thumbnail()[0].props.onError?.();
+  ui.refresh();
+  assert.equal(thumbnail().length, 0);
+  assert.equal(ui.find('google-credit').length, 1, '표지의 출처만 남는다');
+  assert.match(ui.text, /다음 카페/, '장소 이름과 시각은 그대로 남는다');
+});
