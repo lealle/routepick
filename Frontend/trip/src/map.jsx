@@ -151,6 +151,7 @@ const App = () => {
     };
   };
 
+  // 목록에 넣은 장소들을 돌려준다. 지도에서 볼 자리를 정하는 데 쓴다.
   const handleManualSearch = (places) => {
     const found = places.map(toSearchResult).filter(Boolean);
     if (!found.length) {
@@ -161,6 +162,7 @@ const App = () => {
     setSearchResults(found);
     setActiveTab('search');
     setShowButton(false);
+    return found;
   };
 
 

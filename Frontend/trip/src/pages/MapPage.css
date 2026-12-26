@@ -697,8 +697,15 @@
   .mappage-container:has(> .sidebar-container > .rp-planner) { position: relative; }
   .mappage-container:has(> .sidebar-container > .rp-planner) > .map-container { position: absolute; inset: 0; }
   .mappage-container > .sidebar-container:has(> .rp-planner) { z-index: 90; }
+  /* 지도, 찾은 곳 순서로 쌓는다. 찾은 곳이 열리면 지도가 그만큼 줄어 핀이 가려지지 않는다. */
+  .mappage-container:has(.rp-planner) > .map-container { display: flex; flex-direction: column; }
+  .mappage-container:has(.rp-planner) > .map-container > :first-child { flex: 1 1 0; height: auto !important; min-height: 0; }
+  .mappage-container:has(.rp-planner) .rp-route-legend,
+  .mappage-container:has(.rp-planner) .rp-pin-label { display: none; }
+  .map-container:has(> .rp-info) > :is(.rp-map-tools, .rp-found),
+  .sidebar-container.closed ~ .rp-fold:has(~ .map-container > .rp-info) { display: none; }
   /* 목록 뒤로 비치지 않게 안내 글자를 숨긴다 */
-  .sidebar-container.open ~ .map-container :is(.rp-map-tip, .demo-map > *) {
+  .sidebar-container.open ~ .map-container :is(.rp-map-tip, .rp-map-tools, .demo-map > *) {
     visibility: hidden;
   }
 }
