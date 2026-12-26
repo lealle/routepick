@@ -60,7 +60,7 @@ public class DatabaseBackup {
 
     private void removeOld() throws IOException {
         Instant limit = Instant.now().minus(KEEP);
-        try (var files = Files.newDirectoryStream(folder, "auto-*.zip")) {
+        try (var files = Files.newDirectoryStream(folder, "auto-*.{zip,zip.part}")) {
             for (Path file : files) {
                 if (Files.getLastModifiedTime(file).toInstant().isBefore(limit)) {
                     Files.delete(file);

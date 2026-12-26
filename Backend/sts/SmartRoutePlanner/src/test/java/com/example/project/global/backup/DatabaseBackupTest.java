@@ -48,11 +48,14 @@ class DatabaseBackupTest {
     void backupsOlderThanAWeekAreRemovedAndOtherFilesStay() throws Exception {
         Path old = file("auto-20261201-000000.zip", Duration.ofDays(8));
         Path recent = file("auto-20261225-000000.zip", Duration.ofDays(6));
+        // 쓰는 도중 서버가 강제로 꺼지면 남는 파일. 여기에도 계정이 들어 있습니다.
+        Path halfWritten = file("auto-20261201-010000.zip.part", Duration.ofDays(8));
         Path manual = file("trip-20261201-000000.mv.db", Duration.ofDays(20));
 
         backup("live").run();
 
         assertThat(old).doesNotExist();
+        assertThat(halfWritten).doesNotExist();
         assertThat(recent).exists();
         assertThat(manual).exists();
         assertThat(files()).hasSize(3);
