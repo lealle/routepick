@@ -54,6 +54,12 @@ export function fromDays(days) {
   return Object.fromEntries(days.map((places, i) => [`day${i + 1}`, places]));
 }
 
+/** 날짜마다 같은 장소가 같은 순서로 있는지. 시간이나 표시가 달라도 순서만 본다. */
+export const sameOrder = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((day) => {
+  const [before = [], after = []] = [a[day], b[day]];
+  return before.length === after.length && before.every(({ id }, i) => id === after[i].id);
+});
+
 /** 한 장소를 { day, index }에서 { day, index }로 옮깁니다. 범위를 벗어나면 그대로 둡니다. */
 export function movePlace(itinerary, from, to) {
   const place = itinerary[from.day]?.[from.index];
