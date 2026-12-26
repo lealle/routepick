@@ -1,5 +1,7 @@
 // MapDetailPage.jsx
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import TripDay from '../components/TripDay';
+import { watchSize, phoneSize } from '../lib/phoneLayout';
+import React, { useSyncExternalStore, useEffect, useMemo, useRef, useState } from 'react';
 import { Map, APIProvider } from '@vis.gl/react-google-maps';
 import PlacePin from '../components/PlacePin';
 import LodgingLayer from '../components/LodgingLayer';
@@ -73,6 +75,32 @@ const MapDetailPage = ({
   const Provider = demo ? React.Fragment : APIProvider;
   const providerProps = demo ? {} : { apiKey: API_KEY, libraries: ["places"] };
 
+  const phone = useSyncExternalStore(watchSize, phoneSize, () => false);
+  const renderList = (onlyDay, showPhoto = true) => (
+    <ItineraryListOptimized onlyDay={onlyDay} showPhoto={showPhoto}
+      itineraryByDay={itineraryByDay}
+      dayInfo={dayInfo}
+      setItineraryByDay={() => {}} // 읽기 전용이라 빈 함수 전달
+      removeFromItinerary={() => {}} // 삭제 불가
+      dayColors={DAY_COLORS}
+      isToggleOptimized={true} // 항상 최적화(보기) 모드
+      calendar={calendar}
+      mapLinks={!demo} // 예제 장소는 Google 지도에 없다
+      renderPlans={(day) => <DayPlans day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length}
+        onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}
+      renderMissed={(day) => <MissedStops day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />}
+    />
+  );
+
+  if (phone) return (
+    <Provider {...providerProps}>
+      <TripDay key={id + '-' + today} schedule={scheduleData} calendar={calendar} itinerary={itineraryByDay}
+        dayInfo={dayInfo} now={now} today={today} center={mapCenter} demo={demo} editTo={isOwner ? '/map/' + id : null}>
+        {renderList}
+      </TripDay>
+    </Provider>
+  );
+
   return (
     <Provider {...providerProps}>
       <div className="mappage-container trip-detail">
@@ -135,19 +163,7 @@ const MapDetailPage = ({
           {today && <TodayBar day={today} date={calendar[today - 1].label} now={now} itinerary={itineraryByDay}
             dayInfo={dayInfo} count={dayKeys.length} color={DAY_COLORS[(today - 1) % DAY_COLORS.length]} mapLinks={!demo} />}
           <div className="itinerary-tab" ref={itineraryList}>
-            <ItineraryListOptimized
-              itineraryByDay={itineraryByDay}
-              dayInfo={dayInfo}
-              setItineraryByDay={() => {}} // 읽기 전용이라 빈 함수 전달
-              removeFromItinerary={() => {}} // 삭제 불가
-              dayColors={DAY_COLORS}
-              isToggleOptimized={true} // 항상 최적화(보기) 모드
-              calendar={calendar}
-              mapLinks={!demo} // 예제 장소는 Google 지도에 없다
-              renderPlans={(day) => <DayPlans day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length}
-                onSwitch={(key, plan) => setPicked((prev) => ({ ...prev, [key]: plan }))} />}
-              renderMissed={(day) => <MissedStops day={day} state={{ itinerary: itineraryByDay, dayInfo }} count={dayKeys.length} />}
-            />
+            {renderList()}
           </div>
           {isOwner && <Button className="btn-optimize" style={{ backgroundColor: CUSTOM_COLOR, borderColor: CUSTOM_COLOR, fontWeight: 'bold' }}
           onClick={() => {

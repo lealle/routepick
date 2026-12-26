@@ -3,7 +3,7 @@ import './SearchResultItem.css';
 import PlacePhoto from './PlacePhoto';
 
 // addedTo는 검색 결과를 이미 담은 자리('2일차', '미지정')다. 있으면 다시 담지 않는다.
-const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, addedTo, children }) => {
+const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, addedTo, showPhoto = true, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -69,9 +69,9 @@ const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOpti
       )}
 
       {/* 썸네일 이미지와 사진 작성자 */}
-      <div className="result-photo">
+      {showPhoto && <div className="result-photo">
         <PlacePhoto className="result-thumb" place={place} alt={place.name} fallback="/noimage.svg" />
-      </div>
+      </div>}
 
       <div className="result-info">
         
