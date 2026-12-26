@@ -1,4 +1,4 @@
-import { placePins } from './pinPlaces.js';
+import { isOnMap, placePins } from './pinPlaces.js';
 
 // 지도마다 핀 배치를 공유한다. 모든 값은 지도 왼쪽 위 기준 CSS 픽셀.
 const layouts = new WeakMap();
@@ -80,7 +80,7 @@ function apply(point, change) {
 const HOME = { x: 0, y: 0, dx: 0, dy: 0, group: null };
 const sameMembers = (a, b) => a?.length === b.length && a.every((about, i) => about === b[i]);
 
-/** 묶음은 첫 핀이 대신 그리고 나머지는 숨긴다. 화면 밖이라 놓지 않은 핀은 제자리에 둔다. */
+/** 묶음은 첫 핀이 대신 그리고 나머지는 숨긴다. 아직 자리를 모르는 핀은 그대로 둔다. */
 function move(points, nodes, ease) {
   const left = new Set(points);
   for (const node of nodes) {
@@ -102,7 +102,7 @@ function move(points, nodes, ease) {
 
 /** 핀 자리가 정해진 뒤 사진과 이름표를 놓는다. */
 function paint(points, nodes, zoom, width, height) {
-  const placed = nodes.map((node) => ({ ...node.source, ...node, x: node.x + node.dx, y: node.y + node.dy + (node.places ? 23 : 0) }));
+  const placed = nodes.filter((node) => isOnMap(node, width, height)).map((node) => ({ ...node.source, ...node, x: node.x + node.dx, y: node.y + node.dy + (node.places ? 23 : 0) }));
   const photos = thumbSlots(placed, zoom, width, height);
   const previews = [];
   // 선택한 장소 사진을 먼저 놓고, 빈 자리에만 주변 이름을 놓는다.
@@ -114,6 +114,9 @@ function paint(points, nodes, zoom, width, height) {
   }
   for (const p of placed) {
     if (p.source) apply(p.source, { peek: p.peek, covered: !p.peek && photos.has(p) && previews.some(rect => overlaps(rect, thumbnail(p))) });
+  }
+  for (const { source, ...node } of nodes) {
+    if (source && !isOnMap(node, width, height)) apply(source, { peek: undefined, covered: false });
   }
   const next = new Set(Array.from(photos, p => p.source));
   for (const p of points) {
@@ -128,32 +131,49 @@ function createLayout(map) {
   let frame = null;
   let zooming = false, stopping = false;
   let settling = false; // 줌하던 자리에서 마지막 자리로 옮기는 배치인지
+  let panning = false, moved = false, rested = false; // 마지막 배치 뒤에 지도를 밀었는지, 앞 프레임 뒤에도 밀었는지, 그 뒤 idle이 왔는지
   let nodes, stale = true, width, height;
 
   function schedule() {
     if (frame === null) frame = requestAnimationFrame(draw);
   }
 
-  function place(moving) {
-    nodes = placePins([...points], { zoom: map.getZoom() ?? 0, width, height, before: nodes, moving });
-    move(points, nodes, settling);
-    stale = false;
+  function place({ moving, keep }) {
+    const known = [...points].filter((point) => point.known);
+    nodes = placePins(known, { zoom: map.getZoom() ?? 0, width, height, before: nodes, moving, keep });
+    move(points, nodes, settling || keep);
+    known.forEach((point) => { point.from = { x: point.x, y: point.y }; });
+    stale = panning = rested = false;
+  }
+
+  /** 마지막 배치 뒤로 모든 핀이 똑같이 움직였는지. 화면을 돌리거나 핀 하나만 옮겼으면 아니다. */
+  function slid() {
+    const by = [...points].filter(({ from }) => from).map(({ x, y, from }) => ({ x: x - from.x, y: y - from.y }));
+    return by.every(({ x, y }) => Math.abs(x - by[0].x) < 1 && Math.abs(y - by[0].y) < 1);
   }
 
   function draw() {
     frame = null;
     if (zooming) {
       // 줌하는 동안에는 번호만 옮긴다. 사진과 이름표, 지도 크기는 멈춘 뒤에 한 번 계산한다.
-      if (stale && width) place(true);
+      if (stale && width) place({ moving: true });
       if (!stopping) return;
       [zooming, stopping, stale, settling] = [false, false, true, true];
       schedule(); // 연속 moveCamera 호출 사이에도 idle이 올 수 있어 다음 프레임까지 줌이 멈췄는지 확인한다
       return;
     }
     const { clientWidth, clientHeight } = map.getDiv();
-    if (stale || width !== clientWidth || height !== clientHeight) {
+    const resized = width !== clientWidth || height !== clientHeight;
+    const keep = panning && !stale && !resized && slid();
+    if (keep && (moved || !rested)) {
+      // 지도를 미는 동안에는 번호와 이름표를 지도에 붙여 둔다. 손을 떼면 겹치거나 가장자리에 걸린 것만 옮긴다.
+      moved = false;
+      if (rested) schedule(); // 연속 moveCamera 호출 사이에도 idle이 올 수 있다
+      return;
+    }
+    if (stale || resized || panning) {
       [width, height] = [clientWidth, clientHeight];
-      place(false);
+      place({ keep });
     }
     settling = false;
     paint(points, nodes, map.getZoom() ?? 0, width, height);
@@ -164,14 +184,20 @@ function createLayout(map) {
     schedule();
   });
   const idle = map.addListener('idle', () => {
-    if (!zooming) return;
-    stopping = true;
+    if (zooming) stopping = true;
+    else if (panning) rested = true;
+    else return;
     schedule();
   });
 
   return {
     points, schedule,
     reposition() { stale = true; schedule(); },
+    pan() {
+      if (zooming) stale = true;
+      panning = moved = true;
+      schedule();
+    },
     dispose() {
       if (frame !== null) cancelAnimationFrame(frame);
       frame = null;
@@ -190,15 +216,17 @@ function createLayout(map) {
 export function registerPin(map, show, position) {
   if (!layouts.has(map)) layouts.set(map, createLayout(map));
   const layout = layouts.get(map);
-  const point = { show, position, x: -1, y: -1, ready: false, height: 116 };
+  const point = { show, position, known: false, ready: false, height: 116 };
   layout.points.add(point);
   return {
     move(x, y) {
       const moved = point.x !== x || point.y !== y;
       point.x = x;
       point.y = y;
-      if (moved) layout.reposition();
+      if (!point.known) layout.reposition();
+      else if (moved) layout.pan();
       else layout.schedule();
+      point.known = true;
     },
     describe({ joins, faint, day, about }) {
       Object.assign(point, { joins, faint, day, about });
