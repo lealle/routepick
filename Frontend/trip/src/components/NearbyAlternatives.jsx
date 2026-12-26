@@ -1,5 +1,6 @@
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { findAround } from '../lib/alternatives';
+import { basisText } from '../lib/openingHours';
 import './NearbyAlternatives.css';
 
 const summaryOf = ({ place, distance }) => [
@@ -9,6 +10,10 @@ const summaryOf = ({ place, distance }) => [
   `${Math.round(distance / 10) * 10}m`,
 ].filter(Boolean).join(' · ');
 
+// 아래 안내와 다른 시간을 본 곳은 그 줄에 적는다.
+const hoursText = (hours, dated) => (hours
+  ? `${dated && !hours.dated ? '평소 ' : ''}${hours.text}${hours.changed ? ' · 평소와 달라요' : ''}` : '영업시간 정보 없음');
+
 /**
  * 정보 창의 '근처 다른 곳' 단추와 결과. 누를 때만 찾는다.
  * place는 일정의 장소, center는 그 위치이다. around는 찾은 결과 { place, center, status, found }이고 접으면 null이다.
@@ -16,6 +21,7 @@ const summaryOf = ({ place, distance }) => [
  */
 const NearbyAlternatives = ({ place, center, around, choices, day, onAround, onOpen, onSwap }) => {
   const lib = useMapsLibrary('places');
+  const dated = choices.some(({ hours }) => hours?.dated);
   const search = async () => {
     const request = { place, center, status: 'loading', found: [] };
     onAround(request);
@@ -45,14 +51,14 @@ const NearbyAlternatives = ({ place, center, around, choices, day, onAround, onO
                     onClick={() => onOpen(choice.place)}>
                     <strong>{choice.place.name}</strong>
                     <small>{summaryOf(choice)}</small>
-                    {day && <small>{choice.hours?.text ?? '영업시간 정보 없음'}</small>}
+                    {day && <small>{hoursText(choice.hours, dated)}</small>}
                   </button>
                   <button type="button" aria-label={`${choice.place.name} 바꿔 넣기`} onClick={() => onSwap(choice.place)}>바꾸기</button>
                 </li>
               ))}
             </ul>
           )}
-          {day && choices.length > 0 && <small>{day} · 평소 영업시간 기준</small>}
+          {day && choices.length > 0 && <small>{day} · {basisText({ dated })}</small>}
         </div>
       )}
     </>

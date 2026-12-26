@@ -474,7 +474,7 @@ const MapPage = ({
   const [lastSwap, setLastSwap] = useState(null); // 바로 전에 바꿔 넣은 것. 모양은 lib/alternatives.js의 undoSwap에 있다
   const swapTarget = around && openPlace && findPlace(itineraryByDay, around.place);
   const swapDate = swapTarget && calendar[Number(swapTarget.dayKey.slice(3)) - 1];
-  const choices = swapTarget ? pickAlternatives(around.found, { center: around.center, itinerary: itineraryByDay, weekday: swapDate?.weekday }) : [];
+  const choices = swapTarget ? pickAlternatives(around.found, { center: around.center, itinerary: itineraryByDay, weekday: swapDate?.weekday, date: swapDate?.iso }) : [];
   const choice = !opened && choices.find(({ place }) => place.id === openPlace.id)?.place;
   const isAroundOpen = Boolean(choice || (opened && opened.place === swapTarget?.place));
   const undone = lastSwap && opened?.place.id === lastSwap.to.id && undoSwap(itineraryByDay, lastSwap);

@@ -12,7 +12,7 @@ import { clockText, dayTime } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
 import { googlePlaceIdOf } from "../lib/itinerary";
 import { directionsLink, placeLink } from "../lib/mapLinks";
-import { knownHours, visitProblem } from "../lib/openingHours";
+import { isDated, knownHours, visitProblem } from "../lib/openingHours";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 import "./DayTimeline.css";
@@ -175,7 +175,9 @@ const ItineraryListOptimized = ({
               const { startTime, endTime } = dayInfo?.[dayKey] ?? {};
               const time = dayTime({ places: dayPlaces, start, end, startTime, endTime }, timeBetween);
               const weekday = date?.weekday;
-              const problems = time.stops.map(({ place, arrive, leave }) => visitProblem(knownHours(googlePlaceIdOf(place)), weekday, arrive, leave));
+              const hours = time.stops.map(({ place }) => knownHours(googlePlaceIdOf(place)));
+              const problems = time.stops.map(({ arrive, leave }, i) => visitProblem(hours[i]?.periods, weekday, arrive, leave, { current: hours[i]?.current, date: date?.iso }));
+              const usualProblems = problems.filter((problem, i) => problem && !isDated(hours[i].current, date?.iso)).length;
 
               return (
                 // Day 자체를 Draggable로 감싸기
@@ -238,7 +240,7 @@ const ItineraryListOptimized = ({
                       )}
                       <LodgingStop place={end} label="돌아갈 숙소" clock={clockText(time.finish)} link={mapLinks && end && placeLink(end)} busy={busy} removeLabel={`${night}일차 밤 숙소 빼기`}
                         onRemove={onRemoveLodging && (() => onRemoveLodging(night))} />
-                      <DayTotal time={time} day={night} problems={problems.filter(Boolean).length} startTime={startTime} endTime={endTime} busy={busy}
+                      <DayTotal time={time} day={night} problems={problems.filter(Boolean).length} usualProblems={usualProblems} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />
                       {renderMissed?.(dayKey)}
                     </div>
