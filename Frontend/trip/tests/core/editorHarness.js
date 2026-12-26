@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import { fakeWindow } from './fakeBrowser.js';
-import { hasPosition, loadPlaceDetails, PlaceDetailsError } from '../../src/lib/placeDetails.js';
+import { hasPosition, loadPlaceDetails, loadPlaceTypes, PlaceDetailsError } from '../../src/lib/placeDetails.js';
 
 const SRC = new URL('../../src/', import.meta.url);
 export const read = (path) => readFileSync(new URL(path, SRC), 'utf8').replace(/\r\n/g, '\n');
@@ -140,7 +140,7 @@ export async function createStage({ params, state = null, api = {}, user = { mem
     axiosConfig: { default: { get: send('get'), post: send('place', log.place), delete: send('delete') } }, // 예제 장소 등록, 마이페이지, 하트가 쓰는 인증된 공용 클라이언트
     hashids: { default: class { encode(id) { return `hash-${id}`; } } },
     // 저장된 일정의 장소 정보. 조회 규칙은 실제 코드를 쓰고 Google의 답만 가짜입니다. api.google로 바꿀 수 있습니다.
-    placeDetails: { PlaceDetailsError, hasPosition, loadPlaceDetails: (ids) => loadPlaceDetails(ids, 'test-only', async (url) => {
+    placeDetails: { PlaceDetailsError, hasPosition, loadPlaceTypes, loadPlaceDetails: (ids) => loadPlaceDetails(ids, 'test-only', async (url) => {
       const id = url.match(/places\/([^?]+)/)[1];
       log.google.push(id);
       return (api.google ?? googlePlace)(id);

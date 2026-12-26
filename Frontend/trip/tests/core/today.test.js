@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayTime } from '../../src/lib/dayTime.js';
 import { holdTop } from '../../src/lib/holdTop.js';
-import { nextStop, tripDayOn } from '../../src/lib/today.js';
+import { isDayOver, lastStop, nextStop, tripDayOn } from '../../src/lib/today.js';
 import { savedRoute } from './editorHarness.js';
 import { httpError, openScreen } from './screenHarness.js';
 
@@ -42,6 +42,24 @@ test('도착 시각을 모르는 곳부터는 다음을 짐작하지 않는다',
   assert.equal(next({}, 9), null, '장소 2까지 걸리는 시간을 모른다');
   assert.equal(nextStop(dayTime({ places: [spot(1)] }), at(28)), null, '하루 시작 시각이 없다');
   assert.equal(nextStop(dayTime({ places: [], startTime: '09:00', end: HOTEL }), at(28)), null, '장소가 없는 날');
+});
+
+test('하루가 끝난 것과 도착 시각을 모르는 것을 구분한다', () => {
+  const day = (values, end = HOTEL) => dayTime({ places: [spot(1), spot(2, values)], end, startTime: '09:00' });
+  const known = day({ travel: travel(10), returnTravel: travel(20) }); // 09:00~10:00, 10:10~11:10, 11:30 호텔
+  const seen = (time, hour, minute) => [lastStop(time, at(28, hour, minute))?.place.name ?? null, isDayOver(time, at(28, hour, minute))];
+  assert.deepEqual(seen(known, 8, 59), [null, false]);
+  assert.deepEqual(seen(known, 9, 0), ['장소 1', false]);
+  assert.deepEqual(seen(known, 11, 20), ['장소 2', false], '숙소로 돌아가는 길');
+  assert.deepEqual(seen(known, 11, 30), ['호텔', true]);
+
+  const flight = day({ travel: travel(10) }, null); // 돌아갈 숙소가 없는 마지막 날
+  assert.deepEqual(seen(flight, 11, 9), ['장소 2', false], '마지막 장소에 머무는 동안에는 끝나지 않았다');
+  assert.deepEqual(seen(flight, 11, 10), ['장소 2', true]);
+
+  assert.deepEqual(seen(day({}), 20, 0), ['장소 1', false], '장소 2의 도착 시각을 모르면 끝났다고 하지 않는다');
+  assert.deepEqual(seen(dayTime({ places: [spot(1)] }), 20, 0), [null, false], '시작 시각이 없다');
+  assert.deepEqual(seen(dayTime({ places: [], startTime: '09:00', end: HOTEL }), 20, 0), [null, false], '장소가 없다');
 });
 
 // 1일차 [1, 2], 2일차 [3, 4], 3일차 [5]. 2일차는 09:00에 시작하고 장소 4까지 도보 10분이다.

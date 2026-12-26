@@ -139,6 +139,13 @@ export function fromResponse(data, details) {
   };
 }
 
+/** before에서 직접 적은 이동 시간 중 after에서 비게 된 것의 수. after에 없는 장소는 세지 않는다. */
+export function clearedTravels(before, after) {
+  const now = new Map(Object.values(after).flat().map((place) => [place.id, place]));
+  return Object.values(before).flat().flatMap((place) => ['travel', 'returnTravel']
+    .filter((key) => place[key]?.source === 'manual' && now.has(place.id) && !now.get(place.id)[key])).length;
+}
+
 /**
  * 장소의 순서나 날짜가 바뀐 뒤, 앞 장소가 달라진 travel과 더는 마지막이 아닌 장소의 returnTravel을 버린다.
  * 이동 값 객체가 before에서 어느 구간의 것이었는지로 판단하므로, 새로 넣은 값과 되돌린 일정의 값은 남는다.

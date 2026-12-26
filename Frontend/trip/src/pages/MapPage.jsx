@@ -7,8 +7,8 @@ import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { scrollToStop } from '../lib/scrollToStop';
 import { searchText } from '../lib/mapsPlaces';
-import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockAssigned, lockDay, moveInMergedList, movePlace, toDays, unlockDay } from '../lib/itinerary';
-import { dayInfoPlaces, dropStaleTravel, savedValues } from '../lib/dayInfo';
+import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockAssigned, lockDay, moveInMergedList, movePlace, sameOrder, toDays, unlockDay } from '../lib/itinerary';
+import { clearedTravels, dayInfoPlaces, dropStaleTravel, savedValues } from '../lib/dayInfo';
 import { moveLock, pickAlternatives, swapPlace, undoSwap } from '../lib/alternatives';
 import { setDayTime, setPlaceTime } from '../lib/dayTime';
 import { changeLodging, clearNightTravel, findLodging, lodgingsOf, nightsText } from '../lib/lodging';
@@ -288,18 +288,31 @@ const MapPage = ({
     const id = place.id ?? googlePlaceIdOf(place);
     if (dayCount > 1) setLockedIds(prev => lockDay(prev, id, 'chosen'));
   };
-  const commitMove = next => {
+  // info는 날짜째 옮길 때만 바뀌는 날짜별 값, id는 날짜 고정이 바뀔 수 있는 장소다.
+  const commitMove = (next, { info = dayInfo, id } = {}) => {
     if (lockedIds.size && DAY_KEYS.some(day => itineraryByDay[day]?.some(
       p => lockedIds.get(p.id) === 'pinned' && !next[day]?.includes(p)))) {
       notify('날짜가 고정된 장소가 있어요. 날짜별 목록에서 핀을 해제한 뒤 옮겨주세요.', 'warning');
       return false;
     }
-    setItineraryByDay(next);
+    // 이어서 옮기다 전에 있던 순서로 돌아오면 그때의 이동 시간도 함께 돌아온다.
+    const moves = lastStep?.kind === 'move' ? steps : [];
+    const back = moves.findIndex(({ before: { itinerary } }) => sameOrder(itinerary, next));
+    if (back >= 0) {
+      setItineraryByDay(moves[back].before.itinerary);
+      setDayInfo(moves[back].before.dayInfo);
+      setSteps(moves.slice(0, back));
+      return true;
+    }
+    const moved = dropStaleTravel(itineraryByDay, next);
+    setItineraryByDay(moved);
+    setDayInfo(info);
+    setSteps([...moves, { kind: 'move', ids: id ? [id] : [], before: plansState, after: contentOf(moved, info, trip) }]);
     return true;
   };
   const moveToDay = (source, day, index) => {
     const place = itineraryByDay[source.day]?.[source.index];
-    if (place && commitMove(movePlace(itineraryByDay, source, { day, index })) && source.day !== day) keepDay(place);
+    if (place && commitMove(movePlace(itineraryByDay, source, { day, index }), { id: place.id }) && source.day !== day) keepDay(place);
   };
   const assignDay = (source, day) => {
     if (source.day === day || !DAY_KEYS.includes(day)) return;
@@ -322,7 +335,7 @@ const MapPage = ({
     if (type === 'DAY') {
       // 미지정 목록은 날짜 순서를 바꿀 때도 항상 맨 위에 남는다.
       const next = moveDay({ itinerary: itineraryByDay, dayInfo }, DAY_KEYS, source.index, destination.index);
-      if (commitMove(next.itinerary)) setDayInfo(next.dayInfo);
+      commitMove(next.itinerary, { info: next.dayInfo });
       return;
     }
 
@@ -552,7 +565,9 @@ const MapPage = ({
   // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소, 날짜별 값, 고친 제목과 날짜. 핀과 보기 방식은 저장하지 않으므로 뺀다.
   const contentOf = (itinerary, days, info) => JSON.stringify([info, (itinerary.day0 ?? []).map((place) => googlePlaceIdOf(place) ?? place.id),
     savedValues(itinerary, days, dayCount)]);
-  const [removed, setRemoved] = useState(null); // 바로 전에 지운 장소 { place, before, after }. before는 지우기 전의 plansState, after는 지운 직후의 내용(contentOf)이다
+  // 되돌릴 수 있는 일 [{ kind: 'remove' | 'move' | 'plan', before, after }]. before는 하기 전의 상태, after는 한 직후의 내용(contentOf)이다.
+  // remove에는 지운 장소 place, plan에는 새로 짠 day, remove와 move에는 날짜 고정이 바뀔 수 있는 장소의 ids가 있다. 이어서 옮긴 것만 여러 개 쌓는다.
+  const [steps, setSteps] = useState([]);
   const [savedContent, setSavedContent] = useState(null); // 이 화면에서 마지막으로 저장한 내용
   const submitRoute = async (send) => {
     if (saving.current || pending) return;
@@ -576,7 +591,7 @@ const MapPage = ({
       saved = await send();
       if (saved) {
         setSavedContent(contentOf(itineraryByDay, dayInfo, trip));
-        setRemoved(null);
+        setSteps([]);
         dropDraft(memberId, routeId); // 저장하면 곧 다른 화면으로 옮겨 아래 효과가 돌지 않는다
       }
       else storedPlaces.current.clear();
@@ -721,6 +736,10 @@ const MapPage = ({
   const changePlan = (change, day, plan) => {
     const next = change({ itinerary: itineraryByDay, dayInfo, locks: lockedIds }, day, plan);
     setDayInfo(next.dayInfo);
+    // 새로 짠 플랜끼리 비교해 본 뒤에도 짜기 전으로 되돌릴 수 있다.
+    if (change === switchPlan && lastStep?.kind === 'plan' && lastStep.day === day) {
+      setSteps([{ ...lastStep, after: contentOf(dropStaleTravel(itineraryByDay, next.itinerary), next.dayInfo, trip) }]);
+    }
     if (next.itinerary === itineraryByDay) return; // 복사했거나 보고 있지 않은 안을 지웠다
     setItineraryByDay(next.itinerary);
     setLockedIds(next.locks);
@@ -735,10 +754,13 @@ const MapPage = ({
     const { problem, question, plans, state } = buildPlans(plansState, day, dayCount, timeBetween);
     if (problem) { notify(problem, 'warning'); return; }
     if (question && !window.confirm(question)) return;
+    const made = dropStaleTravel(itineraryByDay, state.itinerary);
+    const after = contentOf(made, state.dayInfo, trip);
+    setSteps(after === content ? [] : [{ kind: 'plan', day, before: { ...plansState, review, isOptimized }, after }]);
     setDayInfo(state.dayInfo);
-    setItineraryByDay(state.itinerary);
+    setItineraryByDay(made);
     setLockedIds(state.locks);
-    setReview({ source: 'built', itinerary: state.itinerary });
+    setReview({ source: 'built', itinerary: made });
     setIsOptimized(false); // 경로는 '경로 보기'를 누를 때만 조회한다
     setLastSwap(null);
     closeFoodPanel();
@@ -762,18 +784,33 @@ const MapPage = ({
       itinerary: dropStaleTravel(itineraryByDay, { ...itineraryByDay, [day]: itineraryByDay[day].filter((item) => item !== place) }) };
     const after = day === 'day0' ? without : keepRemoved(plansState, without, day);
     if (after.dayInfo !== dayInfo) setDayInfo(after.dayInfo);
-    setRemoved({ place, before: plansState, after: contentOf(after.itinerary, after.dayInfo, trip) });
+    setSteps([{ kind: 'remove', place, ids: [id], before: plansState, after: contentOf(after.itinerary, after.dayInfo, trip) }]);
     removeFromItinerary(id);
   };
-  // 지운 뒤에 아무것도 고치지 않았을 때만 되돌린다. 그사이 바꾼 날짜 고정은 그대로 둔다.
-  const undoRemove = () => {
-    setItineraryByDay(removed.before.itinerary);
-    setDayInfo(removed.before.dayInfo);
-    const { place: { id }, before: { locks } } = removed;
-    if (locks.has(id)) setLockedIds(prev => lockDay(prev, id, locks.get(id)));
-    setRemoved(null);
+  // 그 뒤에 아무것도 고치지 않았을 때만 되돌린다. 그사이 바꾼 다른 장소의 날짜 고정은 그대로 둔다.
+  const lastStep = steps.length > 0 && steps.at(-1).after === content ? steps.at(-1) : null;
+  const undoStep = () => {
+    const { kind, day, before: { itinerary, dayInfo: info, locks, review: reviewed, isOptimized: routed } } = lastStep;
+    const ids = lastStep.ids ?? [...(itinerary[day] ?? []), ...(itineraryByDay[day] ?? [])].map(({ id }) => id);
+    setItineraryByDay(itinerary);
+    setDayInfo(info);
+    setLockedIds(prev => ids.reduce((kept, id) => (locks.has(id) ? lockDay(unlockDay(kept, id), id, locks.get(id)) : unlockDay(kept, id)), prev));
+    if (kind === 'plan') {
+      setReview(reviewed);
+      setIsOptimized(routed);
+    }
+    setSteps(kind === 'move' ? steps.slice(0, -1) : []);
   };
-  const canUndo = removed?.after === content;
+  const getUndo = () => {
+    if (lastStep?.kind === 'remove') return { place: lastStep.place, onUndo: undoStep };
+    const from = lastStep ? steps[0].before : before && before.after === itineraryByDay ? before : null;
+    if (!from) return null;
+    const cleared = clearedTravels(from.itinerary, itineraryByDay);
+    const lost = cleared > 0 && `이동 시간 ${cleared}개가 지워졌어요`;
+    if (lastStep?.kind === 'plan') return { text: [`${lastStep.day.slice(3)}일차를 새로 짰어요`, lost].filter(Boolean).join('. '), onUndo: undoStep };
+    return lost ? { text: lastStep ? `순서를 바꿔 ${lost}` : `최적화하면서 ${lost}`, onUndo: lastStep ? undoStep : restore } : null;
+  };
+  const undo = getUndo();
   const askRemovePlan = (day, plan) => {
     const places = itineraryByDay[day] ?? [];
     const kept = places.some((place) => place.optional) ? ' 선택 장소는 ‘들를 수 있는 곳’ 목록에 남아요.' : '';
@@ -1076,10 +1113,10 @@ const MapPage = ({
                   )}
                 </div>
 
-                {notice && canUndo && <UndoRemove place={removed.place} busy={isBusy} onUndo={undoRemove} />}
+                {notice && undo && <UndoRemove {...undo} busy={isBusy} />}
                 {!notice && (
                   <div className="rp-actions">
-                    {canUndo && <UndoRemove place={removed.place} busy={isBusy} onUndo={undoRemove} />}
+                    {undo && <UndoRemove {...undo} busy={isBusy} />}
                     {!isLoggedIn && (
                       <p className="rp-login-tip">
                         저장하려면 <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인</a>하고 돌아와주세요.
