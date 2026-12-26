@@ -108,6 +108,20 @@ export function dayTime({ places, start = null, end = null, startTime = null, en
   };
 }
 
+/**
+ * 직접 적은 값만으로 아는 하루의 끝(그날 0시부터 센 분). 모르면 null. 서버가 목록에 주는 lastDayEndMinute와 같은 규칙이다.
+ * 이동과 머무는 시간을 모두 적었으면 그 합이고, 하나라도 비었으면 적어 둔 돌아갈 시각이다. 받은 시간과 기본값은 쓰지 않는다.
+ */
+export function writtenEnd({ places, start = null, startTime = null, endTime = null }) {
+  const begin = minutesOf(startTime);
+  if (begin === null || !places.length) return null;
+  const isWritten = places.every(({ travel, stayMin }, i) => Number.isFinite(stayMin)
+    && ((i === 0 && !start) || (travel?.source === 'manual' && Number.isFinite(travel.min))));
+  if (isWritten) return dayTime({ places, start, startTime }).finish;
+  const until = minutesOf(endTime);
+  return until === null ? null : until + (until < begin ? DAY : 0);
+}
+
 /** 그 자리의 장소에 values(travel, returnTravel, stayMin)를 넣는다. 순서는 그대로이므로 확인한 일정은 확인한 상태로 둔다. */
 export function setPlaceTime({ itinerary, review }, day, index, values) {
   const next = { ...itinerary, [day]: itinerary[day].with(index, { ...itinerary[day][index], ...values }) };

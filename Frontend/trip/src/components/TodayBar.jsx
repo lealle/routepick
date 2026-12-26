@@ -15,13 +15,14 @@ const TodayBar = ({ day, date, now, itinerary, dayInfo, count, color, mapLinks }
   useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 도착 시각을 알게 된다
   const { startTime } = dayInfo?.[`day${day}`] ?? {};
   const next = nextStop(dayTime({ places: itinerary[`day${day}`] ?? [], ...dayEnds(dayInfo, day, count), startTime }, timeBetween), now);
+  const late = Number.isFinite(now) && now >= 1440;
   const name = next?.place.name?.trim() || '장소';
   return (
-    <section className="today-bar" aria-label="오늘 일정" style={{ '--day-color': color }}>
-      <p className="today-date">오늘 {date} · {day}일차</p>
+    <section className="today-bar" aria-label={late ? '진행 중인 일정' : '오늘 일정'} style={{ '--day-color': color }}>
+      <p className="today-date">{late ? '진행 중 ·' : '오늘'} {date} · {day}일차</p>
       {next && (
         <div className="today-next">
-          <p className="today-clock"><span>다음</span> {clockText(next.arrive)}</p>
+          <p className="today-clock"><span>다음</span> {clockText(late ? next.arrive - 1440 : next.arrive)}</p>
           <p className="today-place">
             <strong>{name}</strong>
             {next.leg && <span>{MODE_NAMES[next.leg.mode]} {durationText(next.leg.min)}</span>}

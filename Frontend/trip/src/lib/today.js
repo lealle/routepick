@@ -7,7 +7,19 @@ export function tripDayOn(startDate, endDate, now) {
   return (daySpan(startDate, endDate) && daySpan(today, endDate) && daySpan(startDate, today)) || null;
 }
 
-const minuteOf = (now) => now.getHours() * 60 + now.getMinutes();
+// 자정을 넘긴 마지막 날을 볼 때는 Date 대신 lateMinute의 값을 받는다.
+const minuteOf = (now) => (typeof now === 'number' ? now : now.getHours() * 60 + now.getMinutes());
+
+/**
+ * 어제가 마지막 날이었고 그 일정이 아직 끝나지 않았으면 마지막 날 0시부터 센 지금(분), 아니면 null. 홈과 상세가 함께 쓴다.
+ * end는 마지막 날 0시부터 센 끝이다. 홈은 목록의 lastDayEndMinute, 상세는 lib/dayTime.js의 writtenEnd를 넣는다. 모르면 이어진다고 하지 않는다.
+ */
+export function lateMinute(startDate, endDate, now, end) {
+  const yesterday = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  if (!Number.isInteger(end) || endDate !== yesterday || !daySpan(startDate, endDate)) return null;
+  const minute = 24 * 60 + minuteOf(now);
+  return minute < end ? minute : null;
+}
 
 /**
  * 다음에 갈 곳 { place, leg, arrive }. time은 lib/dayTime.js의 dayTime 결과이고 arrive는 그날 0시부터 센 분이다.
