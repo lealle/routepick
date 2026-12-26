@@ -1,11 +1,11 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uvicorn
 import os
 from dotenv import load_dotenv
 from modules.internal_auth import InternalKeyMiddleware, load_settings, parse_origins
-from modules.days import MISSING, parse_days, parse_fixed_days
+from modules.days import MAX_DAYS, MISSING, parse_days, parse_fixed_days
 
 # --- 모듈 import (기존 기능 유지를 위해 모두 필요) ---
 from modules.enricher import PlaceProcessor
@@ -72,7 +72,7 @@ generator = CourseGeneratorV2(GEMINI_API_KEY, GOOGLE_MAPS_API_KEY)
 # ---------------------------------------------------------
 class TripRequest(BaseModel):
     destination: list[str] | str
-    days: int
+    days: int = Field(ge=1, le=MAX_DAYS)
     tags: list[str] = []
 
 # =========================================================

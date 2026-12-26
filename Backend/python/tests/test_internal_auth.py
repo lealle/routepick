@@ -44,6 +44,21 @@ class InternalKeyMiddlewareTest(unittest.TestCase):
         self.assertEqual(call(mw, [(b"x-internal-api-key", b"s3cret-kex")])[0], 401)
         self.assertEqual(call(mw, [(b"x-internal-api-key", b"")])[0], 401)
 
+    def test_rejected_request_body_is_never_read(self):
+        """이 서버에는 본문 크기 제한이 없다. 키를 가진 Spring이 1MiB까지만 받아 넘긴다."""
+        async def receive():
+            raise AssertionError("read the body")
+
+        for key in ("s3cret-key", ""):
+            sent = []
+
+            async def send(message):
+                sent.append(message)
+
+            scope = {"type": "http", "method": "POST", "path": "/generate", "headers": [(b"content-length", b"31457280")]}
+            asyncio.run(InternalKeyMiddleware(_ok_app, api_key=key)(scope, receive, send))
+            self.assertIn(sent[0]["status"], (401, 503))
+
     def test_no_key_configured_fails_closed(self):
         mw = InternalKeyMiddleware(_ok_app, api_key="")
         status, body = call(mw, [(b"x-internal-api-key", b"anything")])
