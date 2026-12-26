@@ -7,9 +7,9 @@ import './SearchPlaceButton.css';
 
 /**
  * 지도에 보이는 곳에서 찾는다. stops는 일정에 담은 장소다. 지도가 너무 넓으면 그중 가까운 곳으로 다가가 찾고,
- * 그때 지도를 옮길 곳을 onMove에 넘긴다.
+ * 그때 지도를 옮길 곳을 onMove에 넘긴다. onPick이 있으면 여기서 찾지 않고 고른 종류만 넘긴다.
  */
-function NearbySearch({ results, stops = [], onSearchResults, setShowButton, onMove }) {
+function NearbySearch({ results, stops = [], onSearchResults, setShowButton, onMove, onPick }) {
   const map = useMap();
   const placesLib = useMapsLibrary('places');
   const [query, setQuery] = useState(null);
@@ -51,7 +51,7 @@ function NearbySearch({ results, stops = [], onSearchResults, setShowButton, onM
         {Object.entries(NEARBY_KINDS).map(([type, { name }]) => (
           <button key={type} type="button" disabled={!map || !placesLib || (current?.pending && current.type === type)}
             className={`searchplace-btn ${type === 'restaurant' ? 'restaurant' : 'tour'}`}
-            data-selected={current?.type === type && !current.failed} onClick={() => search(type)}>
+            data-selected={current?.type === type && !current.failed} onClick={() => (onPick ?? search)(type)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {type === 'restaurant'
                 ? <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 1-4 6-4 10h4m0 8V3" />

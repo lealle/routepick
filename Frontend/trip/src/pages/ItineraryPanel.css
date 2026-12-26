@@ -812,6 +812,16 @@
   }
 }
 
+/* 휴대폰에서는 목록과 지도 중 하나만 보인다. 손잡이에 누르면 볼 것을 적는다. */
+@media (max-width: 600px) {
+  .sidebar-toggle-btn.rp-fold { flex-direction: column; flex-basis: 36px; gap: 3px; height: 76px; font-size: 12px; }
+  .sidebar-toggle-btn.rp-fold span { font-weight: 700; letter-spacing: -.03em; }
+  /* 탭 글자가 두 줄로 꺾이지 않게 이름은 접고 집 그림만 둔다. 이름은 aria-label로 읽는다. */
+  .rp-planner .rp-brand { justify-content: center; min-width: 44px; margin-right: 4px; padding: 0 12px 0 var(--rp-pad); font-size: 0; }
+  .rp-planner .rp-brand svg { font-size: 21px; }
+  .rp-planner .sidebar-tabs button { white-space: nowrap; }
+}
+
 @media (max-width: 389px) {
   .rp-planner .sidebar-tabs { gap: 8px; }
   .rp-planner .sidebar-tabs button { flex: auto; font-size: 14px; white-space: nowrap; }

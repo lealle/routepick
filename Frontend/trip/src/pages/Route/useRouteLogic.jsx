@@ -241,7 +241,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
 
   // 5. [Update] 일정 수정. Promise<boolean>
   // overwrite: 다른 곳에서 먼저 고친 내용이 있어도 덮어씁니다. 사용자가 직접 고른 때만 씁니다.
-  const handleUpdateRoute = async (routeId, customData = null, overwrite = false) => {
+  // stay: 저장한 뒤 상세 화면으로 옮기지 않습니다. 서버의 버전은 보낸 버전보다 1 커집니다.
+  const handleUpdateRoute = async (routeId, customData = null, overwrite = false, stay = false) => {
     let payload;
 
     // (1) 데이터 포장 (createPayload 재사용)
@@ -270,7 +271,9 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
     if (!overwrite) payload.editVersion = customData?.editVersion ?? currentRoute?.editVersion;
     return save(() => api.updateRoute(routeId, payload), () => {
       setEditConflict(false);
-      notify("일정이 수정되었습니다!", 'success');
+      updateLost.current = false;
+      notify(stay ? "일정을 저장했어요." : "일정이 수정되었습니다!", 'success');
+      if (stay) return;
       // 수정 후 상세 페이지로 이동 (경로는 프로젝트 설정에 맞게 수정)
       const hashedId = isNaN(routeId) ? routeId : encodeId(routeId);
       navigate(`/mapdetail/${hashedId}`);

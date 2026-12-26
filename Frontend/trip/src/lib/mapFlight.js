@@ -1,5 +1,5 @@
 import { calcDistance } from '../utils/calcDistance.js';
-import { boxOf, mercator, radiusZoom } from './mapView.js';
+import { boxOf, mercator, radiusZoom, viewAt } from './mapView.js';
 
 const ZOOM_DISTANCE_METRES = 2000;
 // 정확히 2km인 좌표를 라디안으로 변환할 때 생기는 부동소수점 오차를 보정한다.
@@ -102,12 +102,20 @@ export function flyToPlaces(map, places) {
   return undefined;
 }
 
-/** 장소로 옮긴다. radius(m)가 있으면 그 반경이 화면에 차는 배율로 끝난다. */
-export function flyToPlace(map, { place, radius }) {
+/**
+ * 장소로 옮긴다. radius(m)가 있으면 그 반경이 화면에 차는 배율로 끝난다.
+ * lift는 지도 높이에서 장소를 가운데보다 얼마나 위에 둘지다. 휴대폰의 정보 창이 지도 아래쪽을 덮을 때 쓴다.
+ */
+export function flyToPlace(map, { place: goal, radius, lift = 0 }) {
+  let place = goal;
   const start = map.getCenter()?.toJSON();
   const zoom = map.getZoom();
   const div = map.getDiv();
   const wanted = radius && radiusZoom(place.lat, radius, boxOf(map));
+  if (lift) {
+    const arrival = wanted ?? (start && !needsZoom(start, place) && Number.isFinite(zoom) ? zoom : stopZoom(place.lat));
+    place = { lat: viewAt(goal, arrival, { width: div.clientWidth, height: 2 * lift * div.clientHeight }).south, lng: goal.lng };
+  }
   if (!start || !Number.isFinite(zoom) || calm()) {
     const center = { lat: place.lat, lng: place.lng };
     const arrival = wanted ?? (start && needsZoom(start, place) ? stopZoom(place.lat) : undefined);

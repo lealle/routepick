@@ -1,13 +1,13 @@
 // MapPage.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { Map, Marker, APIProvider, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { Map, Marker, APIProvider, ControlPosition, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { FiHome } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLocation } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
-import { scrollToStop } from '../lib/scrollToStop';
-import { searchText } from '../lib/mapsPlaces';
+import { scrollToDay, scrollToStop } from '../lib/scrollToStop';
+import { receivedPlace, searchText } from '../lib/mapsPlaces';
 import { calendarDay, dayCountOf, daySpan, findPlace, fromDays, googlePlaceIdOf, hasPlace, localDate, lockAssigned, lockDay, moveInMergedList, movePlace, sameOrder, toDays, unlockDay } from '../lib/itinerary';
 import { clearedTravels, dayInfoPlaces, dropStaleTravel, savedValues } from '../lib/dayInfo';
 import { ask, askYes } from '../lib/ask';
@@ -54,7 +54,13 @@ import DirectionsPolyline from '../components/DirectionsPolyline';
 
 import FoodSidebar from '../components/FoodSidebar';
 import NearbyFoodController from '../components/NearbyFoodController';
+import PhoneFinder from '../components/PhoneFinder';
+import { closeOnBack } from '../lib/backClose';
+import { areaOf } from '../lib/mapView';
 import { NEARBY_KINDS } from '../lib/nearbyKinds';
+import { hoursOn } from '../lib/openingHours';
+import { phoneSize, watchSize } from '../lib/phoneLayout';
+import { distanceText, seatFor } from '../lib/seat';
 
 import MapClickHandler from '../components/MapClickHandler';
 import './MapPage.css';
@@ -169,6 +175,7 @@ const draftTime = (at) => {
 };
 
 const MAX_TRIP_DAYS = 5; // 새 일정 달력(OwnCalendar)과 같은 한도
+const SEARCH_RADIUS = 900; // m. 검색한 곳이 한 곳이어도 둘레가 이만큼 보인다
 
 const MapPage = ({
   scheduleData,
@@ -244,6 +251,27 @@ const MapPage = ({
   const [foodSelection, setFoodSelection] = useState(null);
   const [showNearbyResult, setShowNearbyResult] = useState(false);
 
+  // 휴대폰에서는 목록이 지도를 다 덮으므로 한 번에 하나만 본다. 지도를 보는 동안의 찾기와 저장은 PhoneFinder가 맡는다.
+  const isPhone = useSyncExternalStore(watchSize, phoneSize, () => false);
+  const onPhoneMap = isPhone && !isSidebarOpen;
+  const [find, setFind] = useState(null); // 휴대폰 지도에서 찾는 것 { type, place, radius }. 모양은 PhoneFinder에 있다
+  const isFinding = onPhoneMap && (find !== null || (activeTab === 'search' && searchResults.length > 0));
+  const findOnMap = next => {
+    setOpenPlace(null);
+    setAround(null);
+    setFoodSelection(null);
+    setSearchResults([]);
+    setFind(next);
+    if (next) setIsSidebarOpen(false);
+  };
+  // focus는 { place, radius }. 장소를 열면 정보 창이 아래쪽을 덮으므로 핀을 가운데보다 위에 둔다.
+  const showOnMap = (focus, opened = null) => {
+    findOnMap(null);
+    setIsSidebarOpen(false);
+    setOpenPlace(opened);
+    setMapFocus(opened ? { ...focus, lift: .22 } : focus);
+  };
+
   // 검색 도중 일정을 정렬하거나 날짜를 옮겨도 클릭한 항목의 현재 자리를 기준으로 한다.
   const foodDay = selectedPlace && Object.keys(itineraryByDay).find(day =>
     itineraryByDay[day].some(item => item.id === selectedPlace.id));
@@ -257,6 +285,12 @@ const MapPage = ({
     if (pinSelection) scrollToStop(itineraryList.current, pinSelection.id);
   }, [pinSelection]);
   const selectStopPin = place => {
+    if (isPhone) { // 목록을 열면 지도가 가려진다. 정보 창에서 '일정에서 보기'로 간다
+      setAround(null);
+      setMapFocus(null);
+      setOpenPlace(place);
+      return;
+    }
     setActiveTab('itinerary');
     setIsSidebarOpen(true);
     if (window.matchMedia?.('(max-width: 1180px)').matches) closeFoodPanel();
@@ -280,6 +314,7 @@ const MapPage = ({
       notify('위치 정보가 없어 지도에 표시할 수 없습니다.', 'warning');
       return;
     }
+    if (isPhone) { showOnMap({ place }, place); return; }
     setOpenPlace(null);
     setAround(null);
     setFoodSelection(null);
@@ -293,11 +328,18 @@ const MapPage = ({
     setShowNearbyResult(false);
   };
   const findAround = (place, type) => {
+    if (isPhone) { findOnMap({ type, place }); return; }
     handleSelectPlaceForFood(place, type);
     setIsSidebarOpen(true); // 찾은 목록은 사이드바 안에 있다
   };
   const handleSelectDayForFood = day => {
     const first = itineraryByDay[day]?.[0];
+    const known = (itineraryByDay[day] ?? []).filter(hasPosition);
+    if (isPhone && !demo && known.length) {
+      setTargetDay(day); // 이날을 보다가 찾은 곳은 이날에 담는다
+      showOnMap(areaOf(known));
+      return;
+    }
     if (first) handleSelectPlaceForFood(first);
   };
 
@@ -387,19 +429,22 @@ const MapPage = ({
   useEffect(() => {
     // location.state에 placeToAdd가 있는지 확인
     if(location.state && location.state.placeToAdd) {
-      const receivedPlace = location.state.placeToAdd;
+      const { placeToAdd } = location.state;
+      // 담을 때 새 객체를 만들면 핀이 카드의 사진을 찾지 못하므로 id를 미리 채운다
+      const receivedPlace = { ...placeToAdd, id: placeToAdd.id ?? googlePlaceIdOf(placeToAdd) };
 
       // 탭을 '장소 찾기'로 변경
       if (setActiveTab) setActiveTab("search");
 
       if (setSearchResults) setSearchResults([receivedPlace]);
+      if (hasPosition(receivedPlace)) setMapCenter({ lat: receivedPlace.lat, lng: receivedPlace.lng });
 
       // 2. 중요: 이미 추가했으므로 상태를 비워줌 (새로고침 시 중복 추가 방지)
       // history.replaceState를 사용하여 현재 페이지의 state를 초기화
       // React Router의 순번(idx)은 남긴다. 뒤로 가기를 되물을 때 쓴다.
       window.history.replaceState({ ...window.history.state, usr: null }, document.title);
     }
-  }, [location, setActiveTab, setSearchResults]);
+  }, [location, setActiveTab, setSearchResults, setMapCenter]);
   
   // 12/16 저장 로직
   const { schedules, savedDayInfo, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, editConflict, title,
@@ -476,7 +521,11 @@ const MapPage = ({
   };
   const searchFromMap = places => {
     closeFoodPanel();
-    handleManualSearch(places);
+    setFind(null);
+    setOpenPlace(null);
+    if (isPhone && !demo) setIsSidebarOpen(false); // 찾은 곳은 지도 아래 카드로 보인다
+    const found = handleManualSearch(places);
+    if (found) setMapFocus(areaOf(found, SEARCH_RADIUS)); // 멀리서 보고 있었어도 찾은 곳이 어디인지 보이게 한다
   };
   const addRestaurant = restaurant => {
     if (!canEdit() || isBusy || !foodDay || !hasPosition(restaurant)) return false;
@@ -498,7 +547,7 @@ const MapPage = ({
   };
   // 주변 찾기 카드에서 연 정보 창은 카드의 + 단추처럼 기준 장소 바로 뒤에 담는다.
   const isFoodOpen = Boolean(openPlace) && restaurants.some(item => item.id === openPlace.id);
-  const addFromInfo = place => (isFoodOpen ? addRestaurant(place) : onAddPlace(place));
+  const addFromInfo = place => (isFoodOpen ? addRestaurant(place) : isPhone && !demo ? addFound(place) : onAddPlace(place));
   // 검색 결과를 담은 자리. 담지 않았으면 undefined
   const addedTo = place => {
     const found = findPlace(itineraryByDay, place);
@@ -507,12 +556,46 @@ const MapPage = ({
     return dayCount === 1 ? '일정' : `${found.dayKey.slice(3)}일차`;
   };
   const opened = openPlace && findPlace(itineraryByDay, openPlace);
+  // 휴대폰에서 찾거나 누른 곳은 가장 가까운 일정 장소 바로 뒤에 담고, 그 자리에서 되돌린다.
+  const seatOf = place => seatFor(place, { itinerary: itineraryByDay, days: DAY_KEYS, picked: targetDay, base: find?.place });
+  const addFound = place => {
+    if (!canEdit() || isBusy || hasPlace(itineraryByDay, place)) return false;
+    const { day, index } = seatOf(place);
+    const added = { ...place, id: place.id ?? googlePlaceIdOf(place), formatted_address: place.formatted_address || place.vicinity };
+    const places = [...(itineraryByDay[day] ?? [])];
+    places.splice(index, 0, added);
+    const next = dropStaleTravel(itineraryByDay, { ...itineraryByDay, [day]: places });
+    setItineraryByDay(next);
+    if (day !== 'day0') keepDay(added);
+    setSteps([{ kind: 'add', place: added, ids: [added.id], before: plansState, after: contentOf(next, dayInfo, trip) }]);
+    return true;
+  };
+  const undoAdd = place => (lastStep?.kind === 'add' && lastStep.place.id === place.id ? undoStep : null);
+  const dayOfSeat = day => (dayCount > 1 && day !== 'day0' ? [`${day.slice(3)}일차에`, '담기'] : ['담기']);
+  const cardOf = place => {
+    const found = findPlace(itineraryByDay, place);
+    if (found) {
+      const day = found.dayKey === 'day0' ? '날짜 미지정으로' : `${dayCount > 1 ? `${found.dayKey.slice(3)}일차 ` : ''}${found.index + 1}번째로`;
+      return { done: `${day} 담음`, onUndo: undoAdd(found.place) };
+    }
+    const { day, near } = seatOf(place);
+    const date = calendar[Number(day.slice(3)) - 1];
+    const info = receivedPlace(place.id);
+    const hours = date && hoursOn(info?.openingPeriods, date.weekday, { current: info?.currentHours, date: date.iso });
+    return {
+      where: near && near.metres < 50000 && `${near.stop.name?.trim() || '일정 장소'}에서 ${distanceText(near.metres)}`,
+      hours: hours && (hours.closed ? `${date.weekday}요일 휴무` : `${date.weekday} ${hours.text}`), closed: hours?.closed,
+      ...(pickNight ? { label: [`${pickNight}일차`, '숙소로'], onPick: () => { setLodging(pickNight, place); notify(`${pickNight}일차 숙소로 정했어요.`, 'success'); } }
+        : { label: dayOfSeat(day), onPick: () => addFound(place) }),
+    };
+  };
   // '근처 다른 곳'의 결과. 그 장소나 결과의 장소를 열어 둔 동안만 보인다. 결과의 장소는 바꿔 넣을 날을 기준으로 본다.
   const [lastSwap, setLastSwap] = useState(null); // 바로 전에 바꿔 넣은 것. 모양은 lib/alternatives.js의 undoSwap에 있다
   const swapTarget = around && openPlace && findPlace(itineraryByDay, around.place);
   const swapDate = swapTarget && calendar[Number(swapTarget.dayKey.slice(3)) - 1];
   const choices = swapTarget ? pickAlternatives(around.found, { center: around.center, itinerary: itineraryByDay, weekday: swapDate?.weekday, date: swapDate?.iso }) : [];
   const choice = !opened && choices.find(({ place }) => place.id === openPlace.id)?.place;
+  const openSeat = isPhone && !demo && openPlace && !opened && !choice && hasPosition(openPlace) ? seatOf(openPlace) : null; // 정보 창에서 담으면 들어갈 자리
   const isAroundOpen = Boolean(choice || (opened && opened.place === swapTarget?.place));
   const undone = lastSwap && opened?.place.id === lastSwap.to.id && undoSwap(itineraryByDay, lastSwap);
   const labelOf = (place) => `‘${place.name?.trim() || place.placeName || '이름 없는 장소'}’`;
@@ -568,7 +651,7 @@ const MapPage = ({
   };
   const showNeeds = hasOptional(itineraryByDay, dayInfo);
   const changeDayTime = (day, values) => { if (canEdit()) setDayInfo(prev => setDayTime(prev, day, values)); };
-  const visitDay = opened?.dayKey ?? (choice ? swapTarget.dayKey : isFoodOpen ? foodDay : addDay);
+  const visitDay = opened?.dayKey ?? (choice ? swapTarget.dayKey : isFoodOpen ? foodDay : openSeat?.day ?? addDay);
   const visitDate = calendar[Number(visitDay.slice(3)) - 1] ?? calendarDay(localDate(today));
   const unassigned = itineraryByDay.day0 ?? [];
   const pending = unassigned.length > 0;
@@ -589,8 +672,8 @@ const MapPage = ({
   // 사라지면 안 되는 내용: 날짜별 장소와 순서, 아직 날짜를 정하지 않은 장소, 날짜별 값, 고친 제목과 날짜. 핀과 보기 방식은 저장하지 않으므로 뺀다.
   const contentOf = (itinerary, days, info) => JSON.stringify([info, (itinerary.day0 ?? []).map((place) => googlePlaceIdOf(place) ?? place.id),
     savedValues(itinerary, days, dayCount)]);
-  // 되돌릴 수 있는 일 [{ kind: 'remove' | 'move' | 'plan', before, after }]. before는 하기 전의 상태, after는 한 직후의 내용(contentOf)이다.
-  // remove에는 지운 장소 place, plan에는 새로 짠 day, remove와 move에는 날짜 고정이 바뀔 수 있는 장소의 ids가 있다. 이어서 옮긴 것만 여러 개 쌓는다.
+  // 되돌릴 수 있는 일 [{ kind: 'remove' | 'add' | 'move' | 'plan', before, after }]. before는 하기 전의 상태, after는 한 직후의 내용(contentOf)이다.
+  // remove와 add에는 지우거나 담은 장소 place, plan에는 새로 짠 day, plan이 아닌 것에는 날짜 고정이 바뀔 수 있는 장소의 ids가 있다. 이어서 옮긴 것만 여러 개 쌓는다.
   const [steps, setSteps] = useState([]);
   const [savedContent, setSavedContent] = useState(null); // 이 화면에서 마지막으로 저장한 내용
   const submitRoute = async (send) => {
@@ -654,13 +737,23 @@ const MapPage = ({
   }, [routeId]);
 
   // 2. 수정 완료 버튼 클릭 시. 제목과 기간은 고치지 않았으면 조회한 값을 유지한다.
-  const onUpdateClick = (overwrite = false) => {
+  // stay면 저장하고 이 화면에 남는다. 이어서 저장할 때는 방금 저장한 버전을 바탕으로 한다.
+  const onUpdateClick = (overwrite = false, stay = false) => {
     if (!canEdit()) return;
-    submitRoute(() => handleUpdateRoute(routeId, {
-      title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount), dayInfo, editVersion }, overwrite));
+    submitRoute(async () => {
+      const saved = await handleUpdateRoute(routeId, {
+        title: tripTitle, startDate: schedule.startDate, endDate: schedule.endDate, schedule: toDays(itineraryByDay, dayCount), dayInfo, editVersion }, overwrite, stay);
+      if (saved && stay) {
+        setEditVersion(baseVersion + 1);
+        setDraft(null); // 이어서 할지 묻던 것은 방금 저장한 내용보다 오래됐다
+        setReview({ source: 'saved', itinerary: itineraryByDay });
+      }
+      return saved;
+    });
   };
 
   // 조회에 성공한 일정만 화면에 반영한다. 조회 전 초기값으로 편집 내용을 덮지 않는다.
+  const startCenter = useRef(mapCenter);
   useEffect(() => {
     if (!currentRoute) return;
     const saved = fromDays(schedules);
@@ -668,8 +761,11 @@ const MapPage = ({
     setDayInfo(savedDayInfo);
     setLockedIds(lockAssigned(saved));
     setReview({ source: 'saved', itinerary: saved });
+    // 기다리는 동안 장소 찾기를 열면 경로 맞춤이 없다. 그사이 찾은 곳이 없을 때만 그 여행지로 옮긴다.
+    const first = Object.values(saved).flat().find(hasPosition);
+    if (first) setMapCenter(prev => (prev === startCenter.current ? { lat: first.lat, lng: first.lng } : prev));
     setAppliedRoute(currentRoute);
-  }, [currentRoute, schedules, savedDayInfo, setItineraryByDay, setDayInfo, setLockedIds, setReview]);
+  }, [currentRoute, schedules, savedDayInfo, setItineraryByDay, setDayInfo, setLockedIds, setReview, setMapCenter]);
 
   // 메뉴 바깥을 누르거나 Esc를 누르면 닫는다. 지도가 이벤트를 막아도 받도록 capture로 듣는다.
   useEffect(() => {
@@ -831,6 +927,7 @@ const MapPage = ({
     if (!from) return null;
     const cleared = clearedTravels(from.itinerary, itineraryByDay);
     const lost = cleared > 0 && `이동 시간 ${cleared}개가 지워졌어요`;
+    if (lastStep?.kind === 'add') return { place: lastStep.place, did: '담았어요', more: lost, onUndo: undoStep };
     if (lastStep?.kind === 'plan') return { text: [`${lastStep.day.slice(3)}일차를 새로 짰어요`, lost].filter(Boolean).join('. '), onUndo: undoStep };
     return lost ? { text: lastStep ? `순서를 바꿔 ${lost}` : `최적화하면서 ${lost}`, onUndo: lastStep ? undoStep : restore } : null;
   };
@@ -857,9 +954,39 @@ const MapPage = ({
     if (reviewing) setReview({ source: review.source, itinerary: next });
   };
   const save = () => (routeId ? onUpdateClick() : onSaveClick());
+  const saveHere = () => { // 휴대폰 지도의 저장. 새 일정은 처음 저장할 때만 상세 화면으로 간다
+    if (!isLoggedIn) setIsSidebarOpen(true); // 로그인하는 길이 목록의 저장 단추 위에 있다
+    return routeId ? onUpdateClick(false, true) : onSaveClick();
+  };
+  const foundId = foodSelection?.id ?? searchResults[0]?.id;
+  const selectFound = (place, fromPin) => {
+    setOpenPlace(null);
+    setFoodSelection({ id: place.id, fromPin });
+  };
+  const showInList = place => {
+    setOpenPlace(null);
+    setAround(null);
+    setActiveTab('itinerary');
+    setIsSidebarOpen(true);
+    setPinSelection({ id: place.id });
+  };
+  // 뒤로 가기는 정보 창, 찾은 곳 순서로 닫고, 다 닫은 뒤에야 편집 화면을 나간다.
+  const closeTop = useRef(null);
+  useEffect(() => {
+    closeTop.current = () => {
+      if (!openPlace) { findOnMap(null); return false; }
+      setOpenPlace(null);
+      setAround(null);
+      return isFinding;
+    };
+  });
+  const isOver = onPhoneMap && !demo && (Boolean(openPlace) || isFinding);
+  useEffect(() => (isOver ? closeOnBack(window, () => closeTop.current()) : undefined), [isOver]);
+  // 저장이 충돌하면 고를 단추가 목록 아래에 있다.
+  useEffect(() => { if (isPhone && (editConflict || saveKeyReused)) setIsSidebarOpen(true); }, [isPhone, editConflict, saveKeyReused]);
   // 미지정 장소가 있으면 저장을 막는 대신 그 자리에서 날짜를 고르고 이어서 저장한다. 자동으로 나누면 결과를 본 뒤 직접 저장한다.
-  const saveNext = useRef(false);
-  const placeAndSave = async () => {
+  const saveNext = useRef(null); // { stay }
+  const placeAndSave = async (stay = false) => {
     if (!canEdit()) return;
     const day = await ask({
       title: `날짜를 정하지 않은 장소가 ${unassigned.length}곳 있어요`, text: "어느 날에 담고 저장할까요?",
@@ -871,12 +998,13 @@ const MapPage = ({
     const { day0, ...rest } = itineraryByDay;
     setItineraryByDay(dropStaleTravel(itineraryByDay, { ...rest, [day]: [...(rest[day] ?? []), ...day0] }));
     day0.forEach(keepDay);
-    saveNext.current = true;
+    saveNext.current = { stay };
   };
   useEffect(() => {
     if (!saveNext.current || pending) return;
-    saveNext.current = false;
-    save();
+    const { stay } = saveNext.current;
+    saveNext.current = null;
+    (stay ? saveHere : save)();
   });
   const onKeepOrder = () => setReview({ source: 'manual', itinerary: itineraryByDay });
   const canOpenMenu = !pending && totalItineraryCount > 0;
@@ -961,7 +1089,7 @@ const MapPage = ({
 
   return (
     <Provider {...providerProps}>
-      <div className="mappage-container" data-stop-info={Boolean(opened && openPlace.id === pinSelection?.id) || undefined}>
+      <div className="mappage-container" data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
@@ -1046,7 +1174,7 @@ const MapPage = ({
                               onMouseEnter={event => { if (event.buttons === 1) setDropDay(key); }}
                               onMouseLeave={() => setDropDay(null)}
                               aria-label={date ? `${day} ${date.label}` : day}
-                              onClick={() => setTargetDay(key)}>
+                              onClick={() => { setTargetDay(key); scrollToDay(itineraryList.current, key); }}>
                               <span className="rp-day-label">{day}</span>
                               <small>{date?.label}</small>
                               {date && <span className="rp-calendar-number">{date.number}</span>}
@@ -1067,7 +1195,7 @@ const MapPage = ({
               <div className="search-tab">
                 {demo ? <p className="search-tip">상단에서 예제 장소를 검색해 추가하세요.</p> :
                   <NearbySearch results={searchResults} stops={mergedBeforeOptimize.filter(hasPosition)} onSearchResults={setSearchResults}
-                    setShowButton={setShowButton} onMove={setMapFocus} />}
+                    setShowButton={setShowButton} onMove={setMapFocus} onPick={isPhone ? type => findOnMap({ type }) : undefined} />}
                 {pickNight && (
                   <p className="rp-lodging-tip" role="status">
                     <span>{pickNight}일차 밤 숙소를 고르세요. 검색하거나 지도에서 누르면 돼요.</span>
@@ -1080,7 +1208,7 @@ const MapPage = ({
                   ) : (
                     <ul className="search-results-list">
                       {searchResults.map((place) => (
-                        <SearchResultItem key={place.id} place={place} onAdd={pickNight ? undefined : onAddPlace} addedTo={pickNight ? undefined : addedTo(place)}>
+                        <SearchResultItem key={place.id} place={place} onAdd={pickNight ? undefined : isPhone && !demo ? addFound : onAddPlace} addedTo={pickNight ? undefined : addedTo(place)}>
                           {pickNight && <button type="button" className="result-add-btn" disabled={isBusy} onClick={() => setLodging(pickNight, place)}>숙소로 정하기</button>}
                         </SearchResultItem>
                       ))}
@@ -1273,11 +1401,11 @@ const MapPage = ({
         </div>
 
         <button type="button" className="sidebar-toggle-btn rp-fold" onClick={toggleSidebar} title={isSidebarOpen ? "지도 넓게 보기" : "사이드바 열기"}
-          aria-label={isSidebarOpen ? "사이드바 접기" : "사이드바 열기"} aria-expanded={isSidebarOpen}>
-          {isSidebarOpen ? '◀' : '▶'}
+          aria-label={isPhone ? (isSidebarOpen ? "지도 보기" : "일정 보기") : isSidebarOpen ? "사이드바 접기" : "사이드바 열기"} aria-expanded={isSidebarOpen}>
+          {isSidebarOpen ? '◀' : '▶'}{isPhone && <span>{isSidebarOpen ? '지도' : '일정'}</span>}
         </button>
 
-        <div className="map-container">
+        <div className="map-container" inert={isPhone && isSidebarOpen}>
           {demo ? <DemoMap /> : <Map
             defaultCenter={{ lat: 37.5551, lng: 126.9707 }}
             defaultZoom={13}
@@ -1289,6 +1417,8 @@ const MapPage = ({
             onClick={handleMapClick}
             mapTypeControl={false}
             streetViewControl={false}
+            fullscreenControl={!isPhone}
+            cameraControlOptions={isPhone ? { position: ControlPosition?.LEFT_BOTTOM } : undefined}
           >
             <MapClickHandler onPlaceSelect={selectMapPlace} />
             {initialSearchKeyword && (
@@ -1297,7 +1427,7 @@ const MapPage = ({
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} type={foodType} radius={foodRadius} onResults={setFoodResults} />
             )}
-            <MapRecenter pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
+            <MapRecenter hold={onPhoneMap} pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (
@@ -1305,8 +1435,9 @@ const MapPage = ({
             )}
 
             {/* 마커 렌더링 */}
-            {activeTab === "search" && searchResults.filter((place) => !hasPlace(itineraryByDay, place)).map((place) => (
-                <PlacePin key={place.id} place={place} kind={['restaurant', 'tourist_attraction'].includes(place.type) ? 'nearby' : 'search'} onClick={() => setOpenPlace(place)} action="정보 보기" />
+            {(activeTab === "search" || isFinding) && searchResults.filter((place) => !hasPlace(itineraryByDay, place)).map((place) => (
+                <PlacePin key={place.id} place={place} kind={place.type in NEARBY_KINDS ? 'nearby' : 'search'} showPhotos={!isPhone} selected={isFinding ? place.id === foundId : undefined}
+                  onClick={() => (isFinding ? selectFound(place, true) : setOpenPlace(place))} action={isFinding ? '목록에서 강조' : '정보 보기'} />
             ))}
 
             {/* 담은 곳은 어느 탭에서나 보인다. 경로 선은 일정 탭에서만 조회한다 */}
@@ -1343,8 +1474,15 @@ const MapPage = ({
                 <PlacePin key={place.id} place={place} kind="nearby" onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
           </Map>}
+          {!demo && isPhone && isReady && (
+            <PhoneFinder find={find} results={searchResults} stops={mergedBeforeOptimize.filter(hasPosition)} isShown={isFinding}
+              selected={foundId} fromPin={foodSelection?.fromPin} opened={onPhoneMap && openPlace !== mapFocus?.place ? openPlace : null} cardOf={cardOf} busy={isBusy}
+              save={totalItineraryCount > 0 ? { label: isSaving ? '저장 중' : unsaved ? '저장' : '저장됨', done: !unsaved, run: firstClick(() => (pending ? placeAndSave(true) : saveHere())) } : null}
+              onFind={findOnMap} onResults={setSearchResults} onMove={setMapFocus} onSelect={place => selectFound(place, false)} onOpen={setOpenPlace}
+              onList={() => { setActiveTab('search'); setIsSidebarOpen(true); }} />
+          )}
           {!demo && openPlace && (
-            <PlaceInfo onAdd={addFromInfo} onClose={() => { setOpenPlace(null); setAround(null); }}
+            <PlaceInfo onAdd={addFromInfo} addLabel={openSeat ? dayOfSeat(openSeat.day).join(' ') : undefined} onClose={() => { setOpenPlace(null); setAround(null); }}
               place={opened?.place ?? lodged?.place ?? openPlace} visitDate={visitDate} lodging={lodged && nightsText(lodged.nights)}
               position={opened && `${opened.dayKey === 'day0' ? '날짜 미지정 ·' : `${opened.dayKey.slice(3)}일차`} ${opened.index + 1}번째`}
               actions={(place) => (choice ? <>
@@ -1353,6 +1491,8 @@ const MapPage = ({
               </> : <>
                 {opened && <button type="button" onClick={() => findAround(opened.place, 'restaurant')}>주변 맛집</button>}
                 {opened && <button type="button" onClick={() => findAround(opened.place, 'tourist_attraction')}>주변 관광명소</button>}
+                {opened && isPhone && <button type="button" onClick={() => showInList(opened.place)}>일정에서 보기</button>}
+                {opened && isPhone && undoAdd(opened.place) && <button type="button" onClick={undoStep}>담기 되돌리기</button>}
                 {undone && <button type="button" title={`${labelOf(lastSwap.from)} 다시 넣기`} onClick={undoLastSwap}>되돌리기</button>}
                 <LodgingAction key={openPlace.id} place={place} dayInfo={dayInfo} calendar={calendar} night={pickNight} busy={isBusy} onChange={setLodging} />
                 {opened && place && <NearbyAlternatives place={opened.place} center={{ lat: place.lat, lng: place.lng }} around={isAroundOpen ? around : null} choices={choices}

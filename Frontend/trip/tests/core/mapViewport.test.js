@@ -36,7 +36,7 @@ async function openMap({ width = 1000, zoom = 13 } = {}) {
   const draw = instance();
   return {
     calls, close: unmount,
-    show: (itinerary, at = center, pinSelection) => flush(() => draw(Component, { center: at, itinerary, pinSelection })),
+    show: (itinerary, at = center, pinSelection, hold) => flush(() => draw(Component, { center: at, itinerary, pinSelection, hold })),
     resize: async (next) => { div.clientWidth = next; sized.forEach((run) => run()); await new Promise((done) => setTimeout(done, 250)); },
   };
 }
@@ -157,4 +157,15 @@ test('번호 핀으로 일정 탭을 열면 전체 경로 맞춤을 생략하고
   assert.deepEqual(calls, []);
   show({ day1: [end, center] }, center, selection);
   assert.equal(calls[0][0], 'fit');
+});
+
+test('휴대폰에서 지도를 보며 장소를 담으면 보던 자리를 지키고, 처음 받은 일정에는 맞춘다', async () => {
+  const { calls, show } = await openMap({ width: 390 });
+  show(null, center, null, true);
+  calls.length = 0;
+  show({ day1: [center, end] }, center, null, true);
+  assert.equal(calls.length, 1, '목록을 먼저 접었어도 일정이 오면 보인다');
+  show({ day1: [center, { lat: 35.005, lng: 135 }, end] }, center, null, true);
+  show({ day1: [center, { lat: 35.005, lng: 135 }, end] }, center, null, false);
+  assert.equal(calls.length, 2, '목록에서 일정을 고치면 예전처럼 맞춘다');
 });

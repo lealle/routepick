@@ -6,7 +6,8 @@ const MIN_WIDTH = 160; // 휴대폰에서 패널을 펼치면 지도 폭이 36px
 const [FAR_ZOOM, STOP_ZOOM] = [12, 14]; // 한 곳만 볼 때 이보다 멀리 있으면 어디인지 알 수 있을 만큼 다가간다
 const SETTLE_MS = 200; // 패널이 접히는 동안에는 폭이 계속 바뀐다
 
-const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) => {
+// hold면 일정이 바뀌어도 보던 자리를 둔다. 휴대폰에서 지도를 보며 담을 때 여행 전체로 물러나지 않게 한다.
+const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection, hold = false }) => {
   const map = useMap();
   const previous = useRef({});
   const waiting = useRef(null); // 지도가 좁아서 미룬 맞춤. 지도가 넓어지면 한 번 실행한다
@@ -39,7 +40,7 @@ const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) 
       return flyToPlace(map, focus);
     }
     const isNewCenter = last.center !== center;
-    if (!isNewCenter && last.itinerary === itinerary) return;
+    if (!isNewCenter && (last.itinerary === itinerary || (hold && last.itinerary && itinerary))) return;
     const stops = Object.values(itinerary ?? {}).flat().concat(itinerary ? lodgings.map(({ place }) => place) : [])
       .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     // 보여 주던 경로가 사라진 것만으로는 옮기지 않는다. 보던 자리에서 장소를 이어 담는다.
@@ -65,7 +66,7 @@ const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) 
     };
     if (map.getDiv().clientWidth < MIN_WIDTH) waiting.current = fit;
     else fit();
-    // 숙소만 바꾼 때는 지도를 옮기지 않는다
+    // 숙소만 바꾼 때나 목록을 접고 펼 때는 지도를 옮기지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, center, itinerary, focus, pinSelection]);
 

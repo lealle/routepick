@@ -1,0 +1,137 @@
+/* 휴대폰 지도의 단추와 찾은 곳. 찾은 곳은 지도 아래에 자리를 따로 잡아 핀과 Google 표시를 가리지 않는다. */
+.rp-map-tools {
+  position: relative;
+  z-index: 30;
+  flex: none;
+  height: 0;
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.03em;
+}
+.rp-map-tools button { font-family: inherit; letter-spacing: inherit; cursor: pointer; }
+.rp-map-buttons { position: absolute; right: 12px; bottom: 26px; display: grid; gap: 10px; }
+.rp-map-button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  color: #2b3d52;
+  box-shadow: 0 2px 8px #142c4640, 0 0 0 1px #1d40651a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rp-map-button svg { width: 22px; height: 22px; }
+:is(.rp-map-button, .rp-found-close) svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rp-map-button[aria-pressed="true"] { background: #2b3d52; color: white; }
+.rp-map-save { background: #1565c0; color: white; }
+.rp-map-save[data-done] { background: white; color: #566579; }
+.rp-map-button:disabled { cursor: default; }
+.rp-find-again {
+  position: absolute;
+  bottom: 34px;
+  left: calc(50% - 11px); /* 왼쪽 지도 단추와 오른쪽 단추 사이의 가운데 */
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: white;
+  color: #1556cf;
+  box-shadow: 0 2px 8px #142c4640, 0 0 0 1px #1d40651a;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+:is(.rp-map-tools, .rp-found) button:focus-visible { outline: 3px solid #103967; outline-offset: 2px; }
+
+.rp-found {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(172px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid #dfe6ef;
+  background: white;
+  color: #172a40;
+  font: 500 13px/1.4 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.025em;
+  text-align: left;
+  color-scheme: light;
+}
+.rp-found button { border: 0; background: none; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.rp-found-head { display: flex; align-items: center; height: 44px; padding-left: 16px; }
+.rp-found-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.rp-found-head h2 b { color: #1556cf; }
+.rp-found-head button { flex: none; height: 44px; padding: 0 12px; color: #1556cf; font-size: 14px; font-weight: 700; }
+.rp-found-head .rp-found-close { display: grid; place-items: center; width: 48px; padding: 0; color: #45576c; }
+.rp-found-close svg { width: 20px; height: 20px; }
+.rp-found-note { margin: 14px 16px; color: #566579; font-size: 15px; }
+.rp-found-note button { min-height: 44px; padding: 0 4px; color: #1556cf; font-weight: 700; }
+
+.rp-found-list {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 4px 16px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+  list-style: none;
+}
+.rp-found-list::-webkit-scrollbar { display: none; }
+/* 다음 카드가 조금 보여야 옆으로 넘길 수 있다는 것을 안다 */
+.rp-found-list li {
+  position: relative;
+  flex: 0 0 calc(100% - 44px);
+  box-sizing: border-box;
+  display: grid;
+  grid-template: "photo name add" 64px "where where where" 18px "credit credit credit" 18px / 64px minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  scroll-snap-align: start;
+}
+.rp-found-list li:only-child { flex-basis: 100%; }
+.rp-found-photo { grid-area: photo; width: 64px; height: 64px; border-radius: 10px; background: #edf1f6; object-fit: cover; }
+.rp-found-name { grid-area: name; align-self: center; min-width: 0; }
+.rp-found-name strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.rp-found-name span { color: #566579; }
+.rp-found-where { grid-area: where; margin: 0; overflow: hidden; color: #45576c; text-overflow: ellipsis; white-space: nowrap; }
+.rp-found-where b { font-weight: 600; }
+.rp-found-closed { color: #b3261e; }
+.rp-found-list .google-credit { grid-area: credit; z-index: 1; flex-wrap: nowrap; justify-self: start; max-width: 100%; }
+.rp-found-list .google-credit > span:first-child:not(:only-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 카드 어디를 눌러도 정보가 열리게 단추를 카드 전체에 깔고, 담기와 출처 링크는 그 위에 둔다 */
+.rp-found-open { position: absolute; inset: 0; border-radius: 10px; }
+.rp-found :is(.rp-found-add, .rp-found-undo) {
+  grid-area: add;
+  z-index: 1;
+  align-self: center;
+  min-width: 64px;
+  height: 52px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: #1565c0;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rp-found-add span { display: block; }
+.rp-found .rp-found-undo { background: #eff6ff; color: #1556cf; }
+.rp-found-done { color: #1b6b3a; font-weight: 700; }
+.rp-found button:disabled { opacity: .55; cursor: default; }
