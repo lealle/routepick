@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { savedRoute } from './editorHarness.js';
+import { tripRange } from '../../src/lib/phoneLayout.js';
 import { openScreen } from './screenHarness.js';
 
 async function phone(t, overrides = {}) {
@@ -236,4 +238,23 @@ test('일정 메뉴는 다른 곳을 누르면 닫힌다',async t=>{
   ui.find('details')[0].props.ref.current=menu;
   down('inside'); assert.equal(menu.open,true);
   down('outside'); assert.equal(menu.open,false);
+});
+
+test('일정 상세에서 날짜를 바꾸면 새 날의 첫 장소부터 보인다', async t => {
+  const route = savedRoute([[1], [2]], { startDate: '2026-12-27' });
+  const ui = await openScreen('mapdetail.jsx', {
+    params: { id: 'hash-55' }, api: { get: () => route },
+    nested: { MapLink: 'components/MapLink.jsx', TripDay: 'components/TripDay.jsx', MapDetailPage: 'pages/MapDetailPage.jsx' },
+    modules: { phoneLayout: { watchSize: () => () => {}, phoneSize: () => true, tripRange }, RouteLegend: { default: 'route-legend' } },
+    viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' },
+  });
+  t.after(ui.close);
+  await ui.settle();
+  await ui.press(ui.find(n => n.type === 'button' && /일정 상세/.test(childText(n)))[0]);
+  const details = () => ui.find('rt-details')[0].props.ref?.current;
+  if (details()) details().scrollTop = 300;
+  ui.find('rt-dates')[0].props.children[1].props.onClick();
+  ui.refresh();
+  assert.match(current(ui), /2일차/);
+  assert.equal(details()?.scrollTop, 0);
 });
