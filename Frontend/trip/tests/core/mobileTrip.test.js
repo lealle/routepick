@@ -93,7 +93,7 @@ test('하루 목록은 숙소를 나서는 시각에서 시작해 돌아가는 �
 test('숙소로 돌아갈 차례이거나 숙소를 누르면 숙소까지 길찾기를 연다',async t=>{
   const ui=await second(t,new Date(2026,11,28,11,0));
   assert.equal(link(ui),'호텔까지 길찾기');
-  assert.match(foot(ui),/다음 장소 · 호텔전철 40분/);
+  assert.match(foot(ui),/다음 장소 · 전철 40분호텔/);
   assert.match(childText(ui.find(n=>n.props['aria-pressed']===true)[0]),/호텔/);
   await ui.press(ui.find(n=>n.type==='button'&&/항구/.test(childText(n)))[0]);
   assert.equal(link(ui),'항구까지 길찾기');
@@ -101,11 +101,11 @@ test('숙소로 돌아갈 차례이거나 숙소를 누르면 숙소까지 길�
   assert.equal(link(ui),'호텔까지 길찾기');
 });
 
-test('지도 아래 목록은 고른 곳으로 옮기고, 전체 일정에서는 누른 줄을 그대로 둔다',async t=>{
+test('지도 아래 목록은 고른 곳으로 옮기고, 목록 보기에서는 누른 줄을 그대로 둔다',async t=>{
   const ui=await second(t,new Date(2026,11,28,11,0));
   const scrolled=()=>(ui.log.scrolls??[]).map(({node})=>childText(node));
   assert.match(scrolled().at(-1),/돌아갈 숙소/);
-  await ui.press(ui.find(n=>n.type==='button'&&/전체 일정/.test(childText(n)))[0]);
+  await ui.press(ui.find(n=>n.type==='button'&&/목록 보기/.test(childText(n)))[0]);
   const count=scrolled().length;
   await ui.press(ui.find(n=>n.type==='button'&&/항구/.test(childText(n)))[0]);
   assert.equal(scrolled().length,count);
@@ -150,4 +150,90 @@ test('도착 시각을 모르는 곳이 남아 있으면 끝났다고 하지 않
 test('숙소로 돌아가는 구간에도 타는 법 링크가 있다',async t=>{
   const ui=await second(t,new Date(2026,11,28,7,0));
   assert.equal(ui.find('rt-ride').at(-1).props['aria-label'],'수족관에서 호텔까지 타는 법');
+});
+
+// 손가락으로 dx만큼 민다. name은 손이 닿는 자리의 클래스다.
+const finger=(x,y,at,more)=>({isPrimary:true,pointerType:'touch',clientX:x,clientY:y,timeStamp:at,...more});
+async function swipe(ui,name,dx,{dy=0,end='onPointerUp',...more}={}){
+  const on=type=>ui.find(name)[0].props[type];
+  on('onPointerDown')(finger(200,500,0,more)); ui.refresh();
+  for(const part of [.3,.6,1]){ on('onPointerMove')(finger(200+dx*part,500+dy*part,600*part,more)); ui.refresh(); }
+  const peek=ui.find('rt-peek').map(childText);
+  on(end)(finger(200+dx,500+dy,620,more)); ui.refresh();
+  await ui.settle();
+  return peek;
+}
+const current=ui=>childText(ui.find(n=>n.props['aria-current']==='date')[0]);
+
+test('목록을 옆으로 밀면 다음 날과 전날로 바뀌고, 미는 동안 갈 날을 보인다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  assert.deepEqual(await swipe(ui,'rt-pane',-120),['3일차29 화']);
+  assert.match(current(ui),/3일차/);
+  assert.equal(link(ui),'전망대까지 길찾기');
+  assert.equal(ui.find('rt-peek').length,0);
+  await swipe(ui,'rt-pane',120); await swipe(ui,'rt-foot',120);
+  assert.match(current(ui),/1일차/);
+  assert.deepEqual(await swipe(ui,'rt-pane',120),[],'첫날 앞에는 날이 없다');
+  assert.match(current(ui),/1일차/);
+});
+
+test('날짜 줄과 날짜 이름을 밀어도 바뀌고, 날이 많아 날짜 줄이 넘치면 그 줄은 스크롤된다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  await swipe(ui,'rt-dates',-120);
+  assert.match(current(ui),/3일차/);
+  await swipe(ui,'rt-strip',120);
+  assert.match(current(ui),/2일차/);
+  const long=await second(t,new Date(2026,11,28,9,30),{calendar:Array.from({length:7},(_,i)=>({number:27+i,weekday:'일'}))});
+  assert.equal(long.find('rt-dates')[0].props.onPointerDown,undefined);
+});
+
+test('스크롤, 짧은 밀기, 두 손가락, 마우스, 끊긴 손짓은 날짜를 바꾸지 않는다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  await swipe(ui,'rt-pane',-60,{dy:-200});
+  await swipe(ui,'rt-pane',-30);
+  await swipe(ui,'rt-pane',-150,{pointerType:'mouse'});
+  await swipe(ui,'rt-pane',-150,{end:'onPointerCancel'});
+  assert.match(current(ui),/2일차/);
+  const on=type=>ui.find('rt-pane')[0].props[type];
+  on('onPointerDown')(finger(200,500,0)); on('onPointerMove')(finger(100,500,300)); ui.refresh();
+  on('onPointerDown')(finger(300,500,310,{isPrimary:false})); ui.refresh();
+  on('onPointerUp')(finger(60,500,600)); ui.refresh();
+  assert.match(current(ui),/2일차/);
+  assert.equal(ui.find('rt-peek').length,0);
+});
+
+test('지도를 밀면 지도만 움직인다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  assert.equal(ui.find('rt-map')[0].props.onPointerDown,undefined);
+});
+
+test('날짜 단추에 며칠째인지와 오늘이 보이고, 목록 위에는 끝나는 시각이 보인다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  assert.deepEqual(ui.find('rt-dates')[0].props.children.map(childText),['1일차27 일','2일차28 월 오늘','3일차29 화']);
+  assert.match(childText(ui.find('rt-strip')[0]),/2일차2곳 · 12:00 끝/);
+  await swipe(ui,'rt-pane',-120);
+  assert.doesNotMatch(childText(ui.find('rt-strip')[0]),/끝/,'모르는 시각은 쓰지 않는다');
+});
+
+test('목록 끝에서 다음 날로 이어 보고, 마지막 날에는 없다',async t=>{
+  const ui=await second(t,new Date(2026,11,28,9,30));
+  await ui.press(ui.find('rt-next')[0]);
+  assert.match(current(ui),/3일차/);
+  assert.equal(ui.find('rt-next').length,0);
+});
+
+test('빈 날에는 만든 사람에게만 장소를 담는 곳으로 가는 길이 있다',async t=>{
+  const empty={itinerary:{day1:[],day2:[]}};
+  const mine=await phone(t,{...empty,editTo:'/map/7'});
+  assert.equal(mine.find('rt-add')[0].props.to,'/map/7');
+  assert.equal((await phone(t,empty)).find('rt-add').length,0);
+});
+
+test('일정 메뉴는 다른 곳을 누르면 닫힌다',async t=>{
+  const ui=await phone(t);
+  const down=target=>ui.find('rt-day')[0].props.onPointerDownCapture({target});
+  const menu={open:true,contains:node=>node==='inside'};
+  ui.find('details')[0].props.ref.current=menu;
+  down('inside'); assert.equal(menu.open,true);
+  down('outside'); assert.equal(menu.open,false);
 });

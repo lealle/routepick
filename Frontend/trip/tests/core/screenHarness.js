@@ -54,7 +54,7 @@ export async function openScreen(path, { props = {}, params = {}, state, api, us
   const nodes = [];
   const text = [];
   const element = (node, inside) => ({
-    node,
+    node, style: {},
     select() {}, showModal() {}, close() {},
     scrollIntoView(options) { (log.scrolls ??= []).push({ node, options }); },
     contains(other) { return other === this || inside.includes(other?.node); },
