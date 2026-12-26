@@ -1018,10 +1018,10 @@
 }
 
 /* 저장하지 않은 일정을 이어서 할지 묻는 자리. 상자 대신 아래 선으로 나눈다. */
-.rp-planner .rp-draft { padding: 12px var(--rp-pad) 6px; border-bottom: 1px solid #d5dde7; font-size: 14px; line-height: 1.5; }
+.rp-planner .rp-draft { padding: 10px var(--rp-pad) 4px; border-bottom: 1px solid #d5dde7; font-size: 14px; line-height: 1.5; }
 .rp-planner .rp-draft p { margin: 0; color: #566579; }
 .rp-planner .rp-draft strong { display: block; color: #142138; font-size: 16px; }
-.rp-planner .rp-draft button { min-height: 40px; border: 0; background: transparent; margin-right: 20px; padding: 0; color: #1556cf; font-size: 15px; font-weight: 700; }
+.rp-planner .rp-draft button { min-height: 44px; min-width: 44px; border: 0; background: transparent; margin-right: 20px; padding: 0; color: #1556cf; font-size: 15px; font-weight: 700; }
 .rp-planner .rp-draft button[data-quiet] { color: #566579; font-weight: 500; }
 .rp-planner .rp-draft button:disabled { color: #8797aa; }
 
