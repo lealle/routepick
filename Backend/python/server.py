@@ -12,7 +12,7 @@ from modules.enricher import PlaceProcessor
 from modules.clustering import DaySegmenter
 from modules.recommender import PlaceRecommender
 from modules.generator_v2 import CourseGeneratorV2
-from modules.places_v1 import PlacesSearchError
+from modules.places_v1 import PlacesSearchError, call_limit
 from modules.optimizer_v2 import RouteOptimizer 
 
 # 1. 환경 변수 로드
@@ -75,6 +75,10 @@ class TripRequest(BaseModel):
     days: int = Field(ge=1, le=MAX_DAYS)
     tags: list[str] = []
 
+# 일정 하나를 만들 때 Places 를 부르는 횟수의 상한. 화면이 보내는 5일 일정은 많아도 35번이다.
+# (지역 5곳 x 검색 3쪽 + 5일 x 점심·저녁 x 태그로 찾고 없으면 한 번 더)
+MAX_PLACES_CALLS = 40
+
 # =========================================================
 #  1. Generate API (AI 일정 생성 - 메인)
 # =========================================================
@@ -90,7 +94,8 @@ def generate_course(request: TripRequest):
 
     try:
         # V2 생성기 호출
-        result = generator.generate_full_course(regions, request.days, request.tags)
+        with call_limit(MAX_PLACES_CALLS):
+            result = generator.generate_full_course(regions, request.days, request.tags)
 
         if not result or not result.get("optimized_places"):
             return {"optimized_places": []}
