@@ -322,6 +322,13 @@
 .rp-planner .rp-save-failed { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
 .rp-planner .rp-save-failed strong { color: #a3261b; }
 
+/* 누르는 순간 눌린 것이 보이게 한다 */
+.rp-planner .rp-primary:enabled:active {
+  background: #0b3a78;
+  transform: scale(.985);
+}
+.rp-planner .rp-secondary:enabled:active { background: #e3edfb; }
+
 .rp-planner .rp-primary:disabled {
   background: #edf1f6;
   color: #59697c;
@@ -373,6 +380,20 @@
   letter-spacing: -1px;
   color: var(--rp-blue);
   text-decoration: none;
+}
+.rp-planner .rp-brand svg { display: none; }
+
+/* 휴대폰 편집 화면에는 다른 메뉴가 없어 이 글자가 홈으로 가는 유일한 길이다. 손가락으로 누를 크기로 두고 집 그림을 붙인다. */
+@media (max-width: 840px) {
+  .rp-planner .rp-brand {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 48px;
+    margin-left: calc(-1 * var(--rp-pad));
+    padding: 0 4px 0 var(--rp-pad);
+  }
+  .rp-planner .rp-brand svg { display: block; flex: none; font-size: 17px; }
 }
 
 .rp-planner :is(.rp-save-reason, .rp-login-tip) {

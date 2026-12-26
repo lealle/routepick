@@ -6,6 +6,7 @@ import {
 
 import GoogleCredit from "../../components/GoogleCredit";
 import { creditOf, photoCreditOf } from "../../lib/placePhoto.js";
+import { askYes } from '../../lib/ask.js';
 import { notify } from '../../lib/notify.js';
 import "../../resources/css/RankingPage.css";
 import { useNavigate } from "react-router-dom";
@@ -23,7 +24,7 @@ const RankingComponent = () => {
   const [expandedIds, setExpandedIds] = useState(new Set());
 
   // "일정에 담기" 버튼 클릭 핸들러
-  const handleAddToItinerary = (e, place) => {
+  const handleAddToItinerary = async (e, place) => {
     e.stopPropagation(); // 부모 클릭 이벤트(리뷰 토글) 방지
 
     // 좌표 정보 확인
@@ -35,7 +36,7 @@ const RankingComponent = () => {
       return;
     }
 
-    if (window.confirm(`"${place.name}"을(를) 지도에 추가하시겠습니까?`)) {
+    if (await askYes(`‘${place.name}’ 장소를 지도에 추가할까요?`, '추가')) {
       
       // 🔥 [핵심 수정] MapPage가 사용하는 이름으로 데이터 매핑 (별명 달아주기)
       const placeData = {

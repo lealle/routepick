@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { dragInList, ids, savedRoute, searched, sentIds } from './editorHarness.js';
+import { fakeWindow } from './fakeBrowser.js';
 import { addFromMap, httpError, lostConnection, openScreen } from './screenHarness.js';
 
 const REAL = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
@@ -399,12 +400,58 @@ test('나누거나 순서를 확인하지 않아도 보이는 순서 그대로 �
   assert.deepEqual(ui.ai, []);
 });
 
-test('날짜를 정하지 않은 장소가 있으면 저장 버튼이 이유와 함께 막혀 있다', async (t) => {
-  const ui = await open(t, { state: FIVE_DAYS });
+test('날짜를 정하지 않은 장소가 있으면 저장을 누른 자리에서 날짜를 고르고 이어서 저장한다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS, api: { post: () => 55 } });
   await add(ui, searched(1));
   await showPlan(ui);
-  assert.equal(button(ui, '저장').props.disabled, true);
-  assert.match(ui.text, /날짜를 정하지 않은 장소 ?1 ?곳/);
+  assert.equal(button(ui, '저장').props.disabled, false);
+  assert.match(ui.text, /날짜를 정하지 않은 장소가 ?1 ?곳/);
+
+  const asked = [];
+  ui.log.choose = (question) => { asked.push(question); return null; };
+  await press(ui, '저장'); // 취소하면 그대로 둔다
+  assert.match(asked[0].title, /1곳/);
+  assert.deepEqual(asked[0].choices.map(({ value }) => value), ['day1', 'day2', 'day3', 'day4', 'day5', 'split']);
+  assert.deepEqual([ui.log.prompts, ui.log.post], [[], []]);
+  assert.match(ui.text, /날짜를 정하지 않은 장소가 ?1 ?곳/);
+
+  ui.log.choose = () => 'day2';
+  await press(ui, '저장');
+  assert.equal(ui.log.prompts.length, 1, '이어서 제목을 묻는다');
+  assert.deepEqual(sentIds(ui.log.post[0]), ids([[], [1], [], [], []]));
+  assert.deepEqual(ui.log.notices.map(({ text, tone }) => [text, tone]), [['일정이 저장되었습니다!', 'success']]);
+  assert.match(ui.log.navigate[0], /^\/mapdetail\//);
+});
+
+test('저장하다가 자동으로 나누기를 고르면 나누기만 하고, 결과를 본 뒤 직접 저장한다', async (t) => {
+  const ui = await open(t, { state: FIVE_DAYS, ai: { optimize: spread }, api: { post: () => 55 } });
+  for (const n of [1, 2]) await add(ui, searched(n));
+  await showPlan(ui);
+  ui.log.choose = () => 'split';
+  await press(ui, '저장');
+  assert.equal(ui.log.post.length, 0);
+  assert.doesNotMatch(ui.text, /날짜를 정하지 않은 장소가/);
+  await press(ui, '저장');
+  assert.equal(ui.log.post.length, 1);
+});
+
+test('저장하지 않은 내용이 있으면 홈으로 가기 전에 묻고, 나간다고 하면 옮긴다', async (t) => {
+  let leave = false;
+  const asked = [];
+  const ui = await open(t, { state: FIVE_DAYS, window: fakeWindow({ confirm: (text) => { asked.push(text); return leave; } }) });
+  const goHome = async () => {
+    let stopped = false;
+    ui.find('rp-brand')[0].props.onClick({ preventDefault() { stopped = true; } });
+    await ui.settle();
+    return stopped;
+  };
+  assert.equal(await goHome(), false, '바꾼 것이 없으면 링크 그대로 간다');
+  await add(ui, searched(1));
+  assert.equal(await goHome(), true);
+  assert.deepEqual([asked.length, ui.log.navigate], [1, []]);
+  leave = true;
+  await goHome();
+  assert.deepEqual(ui.log.navigate, ['/']);
 });
 
 test('저장된 일정을 고치면 확인하지 않아도 바로 수정할 수 있다', async (t) => {

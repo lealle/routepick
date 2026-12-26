@@ -199,10 +199,7 @@ const HistoryComponent = () => {
               aria-label={`${item.title} 삭제`}
               onClick={async (e) => {
                 e.stopPropagation();
-                if (window.confirm("정말 이 일정을 삭제하시겠습니까?")) {
-                  await handleDeleteRoute(item.routeId);
-                  await handleGetMyRoutes();
-                }
+                if (await handleDeleteRoute(item.routeId)) await handleGetMyRoutes();
               }}
             >
               <FaTrash size={20} />

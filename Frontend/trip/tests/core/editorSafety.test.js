@@ -93,11 +93,11 @@ test('더 보기 메뉴는 바깥을 누르거나 Esc를 누르면 닫히고, �
   assert.deepEqual(window.listeners.filter(({ type }) => type === 'pointerdown'), []);
 });
 
-test('날짜를 정하지 않은 장소가 있으면 저장은 막히고, 나누는 버튼이 메뉴 밖에 보인다', async (t) => {
+test('날짜를 정하지 않은 장소가 있으면 메뉴 대신 나누는 버튼이 보이고, 저장도 누를 수 있다', async (t) => {
   const ui = await open(t, { routeId: null, optimize: spread, state: { schedule: { startDate: '2026-12-01', endDate: '2026-12-02', diffDays: 1 } } });
   addFromMap(ui, searched(1));
   ui.refresh();
-  assert.deepEqual([labelOf(primary(ui)), primary(ui).props.disabled], ['저장', true]);
+  assert.deepEqual([labelOf(primary(ui)), primary(ui).props.disabled], ['저장', false]);
   assert.equal(menu(ui), undefined);
   await press(ui, '2일 코스로 최적화하기');
   assert.equal(primary(ui).props.disabled, false);

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../Login/AuthContext';
 import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
+import { askYes } from '../../lib/ask';
 import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
 import { fromResponse, placeIdsOf, toPayload, unsavablePlaces } from '../../lib/dayInfo';
 import { daySpan, fitDays, fromDays } from '../../lib/itinerary';
@@ -388,18 +389,18 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
 
   
 
-  // 4. [Delete] 일정 삭제
-  const handleDeleteRoute = (routeId) => {
+  // 4. [Delete] 일정 삭제. Promise<boolean> 삭제하기로 했는지
+  const handleDeleteRoute = async (routeId) => {
     const hashedMemberId = encodeId(routeId);
 
-    if(window.confirm("정말 삭제하시겠습니까? 이 일정에 달린 리뷰와 좋아요도 함께 지워지며 복구할 수 없습니다.")) {
-      api.deleteRoute(hashedMemberId)
-        .then(() => {
-          notify("삭제되었습니다.", 'success', { carry: true }); // 곧바로 새로고침하므로 이어서 보여 준다
-          window.location.reload(); // ✅ F5 느낌 (전체 새로고침)
-        })
-        .catch(err => notify(`삭제 실패${authMessage(err) ? `: ${authMessage(err)}` : ""}`, 'error', { carry: true })); // 로그인이 끝났으면 로그인 화면을 새로 연다
-    }
+    if (!await askYes("이 일정을 삭제할까요? 일정에 달린 리뷰와 좋아요도 함께 지워지며 복구할 수 없습니다.", "삭제")) return false;
+    api.deleteRoute(hashedMemberId)
+      .then(() => {
+        notify("삭제되었습니다.", 'success', { carry: true }); // 곧바로 새로고침하므로 이어서 보여 준다
+        window.location.reload(); // ✅ F5 느낌 (전체 새로고침)
+      })
+      .catch(err => notify(`삭제 실패${authMessage(err) ? `: ${authMessage(err)}` : ""}`, 'error', { carry: true })); // 로그인이 끝났으면 로그인 화면을 새로 연다
+    return true;
   };
 
   // -------------------------------------------------------------------
