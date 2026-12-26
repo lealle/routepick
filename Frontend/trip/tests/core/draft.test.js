@@ -153,7 +153,7 @@ test('다른 회원의 것은 보이지 않고, 로그인 전에 짜던 것은 �
   assert.equal(findDraft(7, null).places[0][0].googlePlaceId, 'test-place-01');
   storage.access_token = 'x';
   dropAllDrafts();
-  assert.deepEqual(Object.keys(storage), ['rp-logins', 'access_token'], '로그아웃하면 보관한 일정만 모두 지운다');
+  assert.deepEqual(Object.keys(storage).sort(), ['access_token', 'rp-draft-reset', 'rp-logins'], '로그아웃하면 보관한 일정만 모두 지운다');
 });
 
 test('로그인 전후의 것이 둘 다 있으면 나중에 고친 것을 연다', (t) => {
@@ -586,4 +586,66 @@ test('초안의 장소 정보를 기다리는 사이 다른 회원으로 바뀌�
   assert.deepEqual(cards(ui), []);
   assert.equal(isAsking(ui), false);
   assert.deepEqual(seen(storage), { 'guest:new': '2' });
+});
+
+test('다른 탭에서 로그아웃한 뒤 열린 화면을 고쳐도 지운 초안은 되살리지 않는다', async (t) => {
+  const storage = useStorage(t);
+  const ui = await open();
+  await add(ui, searched(2));
+  assert.equal(drafts(storage).length, 1);
+  dropAllDrafts();
+  // storage 알림이 늦더라도 이전 화면의 변경은 쓰지 않는다.
+  await add(ui, searched(3));
+  assert.deepEqual(drafts(storage), []);
+  assert.match(ui.text, /로그아웃.*자동 보관이 중단/);
+  const fresh = await open();
+  await add(fresh, searched(4));
+  assert.deepEqual(seen(storage), { '7:new': '4' });
+});
+
+test('로그아웃을 알리면 제안을 닫고 이미 눌렀던 이어쓰기도 차단한다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 2, 0);
+  const listeners = new Set();
+  const ui = await open({ window: { ...fakeWindow(),
+    addEventListener: (type, run) => type === 'storage' && listeners.add(run),
+    removeEventListener: (type, run) => listeners.delete(run),
+  } });
+  const stale = button(ui, '이어서 하기');
+  assert.ok(stale);
+  dropAllDrafts();
+  listeners.forEach((run) => run({ key: 'user', newValue: null }));
+  ui.refresh();
+  await ui.settle();
+  assert.equal(isAsking(ui), false);
+  await ui.press(stale);
+  assert.deepEqual(ui.log.google, []);
+  assert.deepEqual(drafts(storage), []);
+});
+
+test('초안의 장소를 받는 도중 로그아웃하면 복원을 취소한다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 2, 0);
+  const ui = await open({ api: { google: (id) => { dropAllDrafts(); return googlePlace(id); } } });
+  await resume(ui);
+  assert.equal(ui.log.google.length, 1);
+  assert.deepEqual(cards(ui), []);
+  assert.deepEqual(drafts(storage), []);
+});
+
+test('같은 밀리초에 쓴 서로 다른 로그인 전 초안은 작성 탭을 혼동하지 않는다', (t) => {
+  useStorage(t);
+  const now = Date.now();
+  const save = (n) => keepDraft(null, null, {
+    content: String(n), itinerary: { day1: [searched(n)] }, dayInfo: {}, count: 1,
+  }, now);
+  const first = globalThis.sessionStorage;
+  save(2);
+  const second = useTab();
+  save(4);
+  countLogin();
+  useTab(first);
+  assert.equal(findDraft(7, null, now)?.content, undefined);
+  useTab(second);
+  assert.equal(findDraft(7, null, now)?.content, '4');
 });

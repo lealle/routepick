@@ -1,6 +1,7 @@
 // 저장하지 않은 일정을 이 브라우저에 보관했다가 다시 열 때 돌려준다. 휴대폰은 묻지 않고 탭을 닫기도 한다.
 // 장소는 ID와 직접 적은 값만 둔다. 이름과 위치는 이어서 할 때 Google에서 새로 받는다(lib/placeDetails.js의 정책).
 // 저장소를 쓸 수 없는 브라우저에서는 조용히 아무것도 하지 않는다. 화면의 나가기 확인은 그대로 남는다.
+import { newSaveKey } from './saveKey.js';
 import { draftValues, fromResponse, placeIdsOf } from './dayInfo.js';
 
 const PREFIX = 'rp-draft:';
@@ -20,6 +21,9 @@ const attempt = (run) => { try { return run(globalThis.localStorage); } catch { 
 const attemptTab = (run) => { try { return run(globalThis.sessionStorage); } catch { return null; } };
 const setMark = (key, mark) => attemptTab((tab) => tab.setItem(key, JSON.stringify(mark)));
 
+const RESET = 'rp-draft-reset';
+export const draftReset = () => Number(attempt((storage) => storage.getItem(RESET))) || 0;
+
 export const loginCount = () => Number(attempt((storage) => storage.getItem(LOGINS)));
 
 /** 새로 로그인할 때 토큰보다 먼저 부른다. 쓰지 못하면 토큰을 쓰지 못한 때처럼 예외를 던진다. */
@@ -33,7 +37,7 @@ export function isFirstLogin(mark, memberId) {
 
 function isWrittenHere(draft, memberId) {
   const mark = attemptTab((tab) => JSON.parse(tab.getItem(draft.key)));
-  if (mark?.at !== draft.at || !isFirstLogin(mark, memberId)) return false;
+  if (mark?.at !== draft.at || mark.writeId !== draft.writeId || !isFirstLogin(mark, memberId)) return false;
   setMark(draft.key, mark);
   return true;
 }
@@ -50,8 +54,10 @@ function parseDraft(key, text, viewer, now) {
  * itinerary의 day0(날짜를 정하지 않은 장소)도 함께 보관한다.
  */
 function pack(memberId, routeId, { itinerary, dayInfo, count, ...info }, now) {
-  const text = JSON.stringify({ ...info, ...draftValues(itinerary, dayInfo, count), version: VERSION, at: now });
-  return { key: keyOf(memberId, routeId), text, at: now };
+  // 서로 다른 탭에서 같은 밀리초에 쓴 게스트 초안도 구분한다. 기존 초안은 양쪽에 writeId가 없다.
+  const writeId = memberId == null ? newSaveKey() : undefined;
+  const text = JSON.stringify({ ...info, ...draftValues(itinerary, dayInfo, count), version: VERSION, at: now, writeId });
+  return { key: keyOf(memberId, routeId), text, at: now, writeId };
 }
 
 /**
@@ -61,7 +67,7 @@ function pack(memberId, routeId, { itinerary, dayInfo, count, ...info }, now) {
 export function keepDraft(memberId, routeId, info, now = Date.now(), mark = { login: loginCount() }) {
   const draft = pack(memberId, routeId, info, now);
   const done = attempt((storage) => { storage.setItem(draft.key, draft.text); return draft; });
-  if (done && (memberId ?? null) === null) setMark(draft.key, { ...mark, at: now });
+  if (done && (memberId ?? null) === null) setMark(draft.key, { ...mark, at: now, writeId: draft.writeId });
   return done;
 }
 
@@ -101,8 +107,12 @@ export const dropFound = (draft) => attempt((storage) => {
 export const isGuestCopy = (draft, memberId, routeId) => (memberId ?? null) !== null && draft?.key === keyOf(null, routeId);
 
 /** 로그아웃하면 이 브라우저에 보관한 일정과 이 탭의 표시를 모두 지운다. */
-export const dropAllDrafts = () => [attempt, attemptTab].forEach((use) => use((storage) => Object.keys(storage ?? {})
-  .filter((key) => key.startsWith(PREFIX)).forEach((key) => storage.removeItem(key))));
+export function dropAllDrafts() {
+  [attempt, attemptTab].forEach((use) => use((storage) => Object.keys(storage ?? {})
+    .filter((key) => key.startsWith(PREFIX)).forEach((key) => storage.removeItem(key))));
+  // 다른 탭의 자동 보관을 중단한다. 로그인 만료는 명시적 로그아웃과 구분한다.
+  attempt((storage) => storage.setItem(RESET, draftReset() + 1));
+}
 
 /** 이어서 할 때 조회할 Google 장소 ID. */
 export const draftPlaceIds = (draft) => placeIdsOf({ places: [...draft.places, draft.unassigned], days: draft.days });

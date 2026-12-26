@@ -22,7 +22,7 @@ import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
 import { authMessage } from '../lib/authSession';
-import { draftPlaceIds, draftSize, dropFound, findDraft, findOther, isFirstLogin, isGuestCopy, keepDraft, loginCount, offerDraft, openDraft } from '../lib/draft';
+import { draftPlaceIds, draftReset, draftSize, dropFound, findDraft, findOther, isFirstLogin, isGuestCopy, keepDraft, loginCount, offerDraft, openDraft } from '../lib/draft';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
 import { hasPosition, loadPlaceDetails } from '../lib/placeDetails';
 import { notify } from '../lib/notify';
@@ -796,6 +796,15 @@ const MapPage = ({
   // 저장하지 않은 내용은 바뀔 때마다 이 브라우저에 보관하고, 다시 열면 이어서 할지 묻는다.
   // 고르기 전에는 보관한 것을 지금 내용으로 덮지 않는다.
   const [draft, setDraft] = useState(() => findDraft(memberId, routeId));
+  const [initialReset] = useState(draftReset);
+  const [draftStopped, setDraftStopped] = useState(false);
+  // storage 알림이 늦거나 장소를 기다리는 중에 로그아웃해도 이전 탭은 쓰지 않는다.
+  const stopIfLoggedOut = () => {
+    if (!draftStopped && draftReset() === initialReset) return false;
+    setDraftStopped(true);
+    setDraft(null);
+    return true;
+  };
   const kept = useRef(null); // 이 화면이 마지막으로 보관한 것
   const taken = useRef(null); // 이어서 하기로 했지만 아직 이 화면의 것으로 보관하지 못한 것
   // 로그인하지 않고 이 화면에서 짠 내용이 있으면 { login, member }(lib/draft.js의 표시). 로그인해도 이어서 하기를 고르거나 저장할 때까지 남는다.
@@ -803,13 +812,14 @@ const MapPage = ({
   const isGuestWork = () => memberId !== null && guestWork.current !== null;
   const dropMine = () => {
     // 처음 로그인한 회원이 아니면 다른 사람이 쓴 것일 수 있어 지우지 않는다
-    const canDrop = !isGuestWork() || isFirstLogin(guestWork.current, memberId);
+    const canDrop = draftReset() === initialReset && (!isGuestWork() || isFirstLogin(guestWork.current, memberId));
     [kept, taken].forEach((mine) => { if (canDrop) dropFound(mine.current); mine.current = null; });
     guestWork.current = null;
   };
   // 화면을 열어 둔 채 다른 탭에서 다른 회원으로 로그인하면 앞 회원에게 묻던 것을 거둔다.
   const [isOtherAccount, setIsOtherAccount] = useState(false);
   const hasOtherAccount = () => {
+    if (stopIfLoggedOut()) return true;
     let isOther = false;
     try { checkAccount(); } catch { isOther = true; }
     setIsOtherAccount(isOther);
@@ -829,7 +839,7 @@ const MapPage = ({
   const isPending = isReady && !isLoading && draft !== null && draft.viewer === memberId && (!isSame || isGuestCopy(draft, memberId, routeId));
   const asking = isPending && !isOtherAccount;
   useEffect(() => {
-    if (!isReady || isLoading) return;
+    if (!isReady || isLoading || stopIfLoggedOut()) return;
     if (draft && draft.viewer !== memberId) { setDraft(findDraft(memberId, routeId)); return; } // 로그인하기 전에 찾은 것이다
     if (memberId === null) guestWork.current = unsaved ? { login: loginCount() } : null;
     const isHeld = isGuestWork() && unsaved;
@@ -873,12 +883,12 @@ const MapPage = ({
     const login = loginCount();
     if (!canEdit()) return;
     if (unsaved && !await askYes('지금 담은 내용 대신 보관한 일정을 열까요? 지금 담은 내용은 사라져요.', '열기')) return;
-    if (memberId !== null && hasOtherAccount()) return;
+    if (hasOtherAccount()) return;
     setIsResuming(true);
     const details = await loadPlaceDetails(draftPlaceIds(draft), API_KEY);
     setIsResuming(false);
-    // 장소 응답이 오는 사이 다른 탭에서 계정이 바뀔 수 있다.
-    if (memberId !== null && hasOtherAccount()) return;
+    // 장소 응답을 기다리는 사이의 로그아웃과 계정 변경도 확인한다.
+    if (hasOtherAccount()) return;
     const count = (status) => [...details.values()].filter((place) => place.status === status).length;
     if (count('failed') > 0) {
       notify('장소 정보를 받지 못해 아직 열지 못했어요. 보관한 일정은 그대로 있으니 연결을 확인하고 다시 눌러주세요.', 'error');
@@ -1192,6 +1202,11 @@ const MapPage = ({
               </TabButton>
             </div>
 
+            {draftStopped && (
+              <div className="rp-draft" role="status">
+                <p>다른 탭에서 로그아웃해 자동 보관이 중단됐어요. 이 탭을 닫으면 수정 내용이 사라져요.</p>
+              </div>
+            )}
             {asking && (
               <div className="rp-draft" role="status">
                 <p><strong>저장하지 않은 일정이 있어요</strong>{draftTime(draft.at)} · 장소 {draftSize(draft)}곳</p>
