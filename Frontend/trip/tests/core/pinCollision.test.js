@@ -185,3 +185,61 @@ test('390px 누마즈항 지도에서 가까운 세 곳의 번호와 수족관 �
     assert.ok(rect.right < x+dx-14 || rect.left > x+dx+14 || rect.top > y+dy || rect.bottom < y+dy-35);
   }
 });
+
+const places = (labels) => labels.map(({ label: { x, y, dx, dy, group, hidden, peek } }) => ({ x, y, dx, dy, group, hidden, peek: peek && [peek.side, peek.left, peek.top] }));
+const slide = (labels, coords, by) => labels.forEach(({ slot }, i) => slot.move(coords[i][0] + by, coords[i][1]));
+
+test('지도를 옆으로 미는 동안 번호와 이름표는 지도와 함께만 움직이고, 손을 떼도 옆 번호와 겹치지 않으면 그대로 있다', t => {
+  const coords = [[180,120],[186,124],[210,130],[330,180]];
+  const { labels, flush, emit, frames } = scene(t, coords, 390, 259);
+  labels[1].slot.preview({ w: 104, h: 50, trip: true, selected: true });
+  flush();
+  const before = places(labels);
+  assert.ok(before.some(({ dx, dy }) => dx || dy), '겹친 번호는 밀려 있다');
+  for (let by = -6; by >= -90; by -= 6) {
+    slide(labels, coords, by);
+    flush();
+    assert.deepEqual(places(labels), before, `${by}px 민 프레임에 자리를 다시 잡지 않는다`);
+  }
+  emit('idle');
+  for (let i = 0; i < 3; i++) flush();
+  assert.deepEqual(places(labels).map(({ dx, dy }) => [dx, dy]), before.map(({ dx, dy }) => [dx, dy]));
+  assert.equal(frames.size, 0);
+});
+
+test('지도를 가장자리로 밀면 멈춘 뒤 한 번만, 지도 밖으로 나간 이름표를 안쪽에 다시 놓는다', t => {
+  const { labels, flush, emit } = scene(t, [[180,120]], 390, 259);
+  labels[0].slot.preview({ w: 104, h: 50, trip: true });
+  flush();
+  assert.equal(labels[0].label.peek.side, 'right');
+  for (let x = 190; x <= 360; x += 10) { labels[0].slot.move(x, 120); flush(); }
+  assert.equal(labels[0].label.peek.side, 'right', '미는 동안에는 이름표가 자리를 바꾸지 않는다');
+  emit('idle');
+  flush();
+  flush();
+  assert.equal(labels[0].label.peek.side, 'left');
+  assert.ok(labels[0].label.peek.rect.right <= 390);
+});
+
+test('화면 밖에서 들어오는 번호는 들어오기 전에 이미 서로 떨어져 있다', t => {
+  const coords = [[100,120],[450,120],[453,122]];
+  const { labels, flush } = scene(t, coords, 390, 259);
+  slide(labels, coords, -200);
+  flush();
+  const [, b, c] = labels.map(({ label }) => label);
+  assert.ok(Math.abs(3 + c.dx - b.dx) >= 50 || Math.abs(2 + c.dy - b.dy) >= 44, '번호가 겹친 채 들어온다');
+});
+
+test('프레임마다 옮기는 자동 이동은 프레임 사이의 idle에 다시 놓지 않고, 멈춘 뒤에 놓는다', t => {
+  const { labels, flush, emit } = scene(t, [[180,120]], 390, 259);
+  labels[0].slot.preview({ w: 104, h: 50, trip: true });
+  flush();
+  for (let x = 190; x <= 360; x += 10) {
+    labels[0].slot.move(x, 120);
+    emit('idle');
+    flush();
+    assert.equal(labels[0].label.peek.side, 'right');
+  }
+  flush();
+  assert.equal(labels[0].label.peek.side, 'left');
+});
