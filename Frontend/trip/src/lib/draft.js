@@ -21,15 +21,16 @@ export function keepDraft(memberId, routeId, { itinerary, dayInfo, count, ...inf
   attempt((storage) => storage?.setItem(keyOf(memberId, routeId), text));
 }
 
-/** 보관한 내용. 없거나 오래됐거나 읽을 수 없으면 null이고 지운다. 로그인하기 전에 짜던 것도 찾는다. */
+/** 보관한 내용. 없거나 오래됐거나 읽을 수 없으면 null이고 지운다. 로그인하기 전에 짜던 것도 있으면 나중에 고친 쪽이다. */
 export function findDraft(memberId, routeId, now = Date.now()) {
+  let latest = null;
   for (const key of new Set([keyOf(memberId, routeId), keyOf(null, routeId)])) {
     const draft = attempt((storage) => JSON.parse(storage?.getItem(key) ?? 'null'));
     const isUsable = draft?.version === VERSION && now - draft.at < KEEP_MS && Array.isArray(draft.places) && Array.isArray(draft.days);
-    if (isUsable) return draft;
-    attempt((storage) => storage?.removeItem(key));
+    if (!isUsable) attempt((storage) => storage?.removeItem(key));
+    else if (!latest || draft.at > latest.at) latest = draft;
   }
-  return null;
+  return latest;
 }
 
 export const dropDraft = (memberId, routeId) => [memberId, null]
