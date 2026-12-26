@@ -23,7 +23,7 @@ import LoginV2Users from '../../resources/img/Intro7.webp';
 import RoutePick from '../../resources/img/RoutePick.png';
 
 
-function IntroCommponent({ phone } = {}) {
+function IntroCommponent({ phone, home } = {}) {
 
   // 검색 기능
   const navigate = useNavigate();
@@ -36,6 +36,19 @@ function IntroCommponent({ phone } = {}) {
   useEffect(() => {
     if (state?.welcome) navigate('/', { replace: true, state: null });
   }, [state, navigate]);
+
+  const banner = welcome && (
+    <div className="welcome-banner" role="status">
+      <div>
+        <strong>{welcome}님, 환영해요!</strong>
+        <p>첫 여행을 만들어 볼까요? AI에게 맡기거나 직접 짤 수 있어요.</p>
+      </div>
+      <button type="button" aria-label="환영 문구 닫기" onClick={() => setWelcome(null)}>×</button>
+    </div>
+  );
+  if (home) {
+    return <>{banner}<TodayTrip phone /></>;
+  }
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -74,15 +87,7 @@ function IntroCommponent({ phone } = {}) {
       {/* 그림 1들어갈 예정 */}
       <div>
         {!phone && <TodayTrip />}
-        {welcome && (
-          <div className="welcome-banner" role="status">
-            <div>
-              <strong>{welcome}님, 환영해요!</strong>
-              <p>첫 여행을 만들어 볼까요? AI에게 맡기거나 직접 짤 수 있어요.</p>
-            </div>
-            <button type="button" aria-label="환영 문구 닫기" onClick={() => setWelcome(null)}>×</button>
-          </div>
-        )}
+        {banner}
 
         <div className="intro1">RoutePick과 함께<br />
           여행 일정 고민을 끝내세요</div>

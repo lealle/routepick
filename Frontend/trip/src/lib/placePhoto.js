@@ -61,7 +61,7 @@ export function photoPlaceIdOf(place) {
  * 장소 ID로 지금 유효한 첫 사진과 출처를 받는다. 받지 못하면 null.
  * photos 항목만 요청하면 무료 등급(Place Details Essentials IDs Only)이다. 항목을 늘리면 유료가 된다.
  */
-export async function loadPlacePhoto(placeId, apiKey, fetchImpl = (...args) => globalThis.fetch(...args)) {
+export async function loadPlacePhoto(placeId, apiKey, fetchImpl = (...args) => globalThis.fetch(...args), maxWidthPx = 400) {
   if (!apiKey || !/^[\w-]+$/.test(placeId ?? '')) return null;
   try {
     const response = await fetchImpl(`${BASE}/places/${placeId}`, {
@@ -69,7 +69,7 @@ export async function loadPlacePhoto(placeId, apiKey, fetchImpl = (...args) => g
     });
     if (!response.ok) return null;
     const { photos } = await response.json();
-    const url = placesPhotoUrl(photos?.[0]?.name, apiKey);
+    const url = placesPhotoUrl(photos?.[0]?.name, apiKey, maxWidthPx);
     return url && { url, ...creditOf(photos[0]) };
   } catch {
     return null;
