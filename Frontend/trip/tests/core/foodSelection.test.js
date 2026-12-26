@@ -225,6 +225,7 @@ test('사진이 없는 추천도 선택할 수 있고 반경을 바꾸면 강조
   assert.equal(ui.find('rp-info').length, 0);
   assert.equal(ui.find('food-item')[0].props['data-active'], true);
   const first = focus(ui);
+  assert.equal(first.radius, 700);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   ui.find('input').find(input => input.props.type === 'range').props.onChange({ target: { value: '1200' } });
   ui.refresh();
@@ -233,7 +234,7 @@ test('사진이 없는 추천도 선택할 수 있고 반경을 바꾸면 강조
   await ui.settle();
   assert.equal(ui.find('rp-info').length, 0);
   assert.equal(pins(ui)[0].props.selected, false);
-  assert.equal(focus(ui), first);
+  assert.deepEqual(focus(ui), { place: first.place, radius: 1200 }, '지도가 새 반경에 맞게 커지거나 작아진다');
   assert.deepEqual(requests.map(r => r.radius), [700, 1200]);
   await ui.press(ui.find('food-add-icon')[0]);
   assert.equal(requests[2].radius, 1200);
@@ -259,4 +260,20 @@ test('맛집 정보 창의 영업시간은 그 식당을 담을 날을 기준으
   await ui.press(ui.find('place-item')[0]);
   await ui.press(ui.find('food-info')[0]);
   assert.match(ui.text, /12\/29 \(화\)/);
+});
+
+test('담은 곳 주변은 찾는 반경이 지도에 차게 맞추고, 종류와 막대를 바꾸면 지도도 따라간다', async t => {
+  const { ui, requests } = await editor(t);
+  const button = text => ui.find(node => node.type === 'button' && node.props.children === text)[0];
+  const pin = ui.find('map-pin').filter(node => node.props.kind === 'stop')[1];
+  await ui.press(pin);
+  await ui.press(button('주변 맛집'));
+  assert.deepEqual([focus(ui).place, focus(ui).radius], [pin.props.place, 700]);
+  await ui.press(button('관광명소'));
+  assert.deepEqual([focus(ui).place, focus(ui).radius], [pin.props.place, 2000]);
+  await ui.press(ui.find('food-close-btn')[0]);
+  await ui.press(pin);
+  await ui.press(button('주변 맛집'));
+  assert.equal(focus(ui).radius, 700);
+  assert.deepEqual(requests.map(({ radius }) => radius), [700, 2000], '이미 찾은 반경은 다시 묻지 않는다');
 });

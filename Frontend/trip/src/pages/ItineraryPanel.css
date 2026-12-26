@@ -1040,7 +1040,7 @@
   .sidebar-container.open:has(.food-sidebar) .rp-planner,
   .sidebar-container.open:has(.food-sidebar) + .rp-fold { display: none; }
   [data-stop-info] .sidebar-container.open ~ .map-container,
-  .sidebar-container.open:has(.food-sidebar) ~ .map-container { grid-row: 1; }
+  .sidebar-container.open:has(.food-sidebar) ~ .map-container { grid-row: 1 / 2; }
   [data-stop-info] .sidebar-container.open ~ .map-container .rp-info,
   .sidebar-container.open:has(.food-sidebar) ~ .map-container .rp-info {
     visibility: visible;

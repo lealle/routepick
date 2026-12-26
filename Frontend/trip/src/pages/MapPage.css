@@ -692,8 +692,12 @@
   font-size: 14px;
 }
 
-/* 목록을 펼친 휴대폰에서는 지도 칸이 몇 px뿐이라 안내 글자를 숨긴다 */
+/* 휴대폰: 지도는 늘 화면 전체에 두고 목록이 그 위를 덮는다. 지도 칸을 줄이면 가운데가 처음 위치에 남아 엉뚱한 곳에서 주변을 찾는다. */
 @media (max-width: 600px) {
+  .mappage-container:has(> .sidebar-container > .rp-planner) { position: relative; }
+  .mappage-container:has(> .sidebar-container > .rp-planner) > .map-container { position: absolute; inset: 0; }
+  .mappage-container > .sidebar-container:has(> .rp-planner) { z-index: 90; }
+  /* 목록 뒤로 비치지 않게 안내 글자를 숨긴다 */
   .sidebar-container.open ~ .map-container :is(.rp-map-tip, .demo-map > *) {
     visibility: hidden;
   }
