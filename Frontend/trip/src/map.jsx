@@ -257,6 +257,7 @@ const handleOptimize = async () => {
     const before = {
       itinerary: itineraryByDay, lockedIds, isOptimized, plans: chosenPlans(dayInfo),
       source: sameItinerary(review?.itinerary, itineraryByDay) ? review.source : null,
+      after: optimized, // 결과를 그대로 두었는지 본다
     };
     setItineraryByDay(optimized);
     setReview({ source: 'optimized', itinerary: optimized, before });

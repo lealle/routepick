@@ -130,6 +130,50 @@ test('다음 장소 사진을 받지 못하면 깨진 그림과 출처를 남기
   assert.match(ui.text, /다음 카페/, '장소 이름과 시각은 그대로 남는다');
 });
 
+// 여행 둘째 날 08:30에 숙소를 나서 09:00 미술관, 도보 10분 다음 카페. 미술관에 머무는 시간은 적지 않았다.
+const usualDay = {
+  places: [[], [{ googlePlaceId: 'museum-1', travel: { mode: 'TRANSIT', min: 30, source: 'manual' } }, { googlePlaceId: 'cafe-1', travel: { mode: 'WALK', min: 10, source: 'manual' } }]],
+  days: [{ lodging: { googlePlaceId: 'hotel-1' } }, { startTime: '08:30' }],
+};
+/** Google의 답만 가짜다. asked에는 { id, fields }가 쌓인다. */
+function answerPlaces(answer) {
+  const asked = [];
+  mock.method(globalThis, 'fetch', async (url, { headers }) => {
+    const id = String(url).match(/places\/([\w-]+)/)[1];
+    const fields = headers['X-Goog-FieldMask'];
+    asked.push({ id, fields });
+    return answer(id, fields);
+  });
+  return asked;
+}
+const usual = { detail: usualDay, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, nested: { PlacePhoto: 'components/PlacePhoto.jsx' }, modules: { displayedPhotos: { displayPhoto: () => () => {} } } };
+const names = { 'museum-1': '미술관', 'cafe-1': '다음 카페' };
+
+test('머무는 시간을 적지 않은 곳을 지나도 하루 목록과 같은 다음 장소와 시각을 보인다', async (t) => {
+  const asked = answerPlaces((id, fields) => Response.json(fields === 'types' ? { types: ['museum'] } : { displayName: { text: names[id] } }));
+  const ui = await openHome(t, () => TRIPS, usual); // 09:30. 미술관의 기본값은 2시간이다
+  assert.match(ui.text, /다음 장소 · 11:10/);
+  assert.match(ui.text, /다음 카페/);
+  assert.match(ui.text, /이전 장소에서 도보 10분/);
+  assert.deepEqual(asked.filter(({ fields }) => fields === 'types').map(({ id }) => id), ['museum-1'], '지나온 곳의 종류만 묻는다');
+});
+
+test('첫 장소에 가기 전에는 종류를 묻지 않고, 숙소에서 출발한다고 적는다', async (t) => {
+  mock.timers.setTime(new Date(2026, 11, 28, 8, 0).getTime());
+  const asked = answerPlaces((id) => Response.json({ displayName: { text: names[id] } }));
+  const ui = await openHome(t, () => TRIPS, usual);
+  assert.match(ui.text, /다음 장소 · 09:00/);
+  assert.match(ui.text, /숙소에서 전철 30분/);
+  assert.equal(asked.some(({ fields }) => fields === 'types'), false);
+});
+
+test('지나온 곳의 종류를 받지 못하면 틀릴 수 있는 시각 대신 오늘 일정을 보인다', async (t) => {
+  answerPlaces((id, fields) => (fields === 'types' ? new Response('', { status: 503 }) : Response.json({ displayName: { text: names[id] } })));
+  const ui = await openHome(t, () => TRIPS, usual);
+  assert.match(ui.text, /오늘 일정 · 2곳/);
+  assert.doesNotMatch(ui.text, /다음 장소/);
+});
+
 test('다른 계정에서는 같은 여행 번호가 있어도 이전 선택을 쓰지 않는다', async (t) => {
   const first = await openHome(t, () => TRIPS, { user: { memberId: 1 } });
   await choose(first, '시즈오카');
