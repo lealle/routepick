@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FiArrowRight, FiBriefcase, FiCheck, FiChevronDown, FiChevronRight, FiHome, FiInfo, FiMap, FiMapPin, FiMenu, FiPlus, FiSearch, FiTrendingUp, FiUser, FiX } from 'react-icons/fi';
 import api from '../pages/Login/axiosConfig';
 import { useAuth } from '../pages/Login/AuthContext';
@@ -11,7 +11,7 @@ import { tripRange } from '../lib/phoneLayout';
 import { readShowPhotos } from '../lib/listPhotos';
 import { creditOf, loadPlacePhoto, placesPhotoUrl } from '../lib/placePhoto';
 import { CONTACT_EMAIL } from '../lib/operator';
-import { withReturn } from '../lib/loginReturn';
+import { loginPath, withReturn } from '../lib/loginReturn';
 import GoogleCredit from './GoogleCredit';
 import PlacePhoto from './PlacePhoto';
 import './TripHome.css';
@@ -274,11 +274,12 @@ export default function TripHome({ active, now, loggedIn, memberId, loading, fai
 }
 
 export function TravelNav({ page, loggedIn }) {
+  const location = useLocation();
   const current = name => page === name ? 'page' : undefined;
   return <nav className="rt-dock" aria-label="여행 메뉴">
     <Link to="/" aria-current={current('home')}><FiHome />홈</Link>
     <Link to="/history" aria-current={current('history')}><FiBriefcase />내 여행</Link>
     <Link to="/map"><FiSearch />장소 찾기</Link>
-    <Link to={loggedIn ? '/mytravel' : '/login'} aria-current={current('mytravel')}><FiUser />{loggedIn ? '마이' : '로그인'}</Link>
+    <Link to={loggedIn ? '/mytravel' : loginPath(location)} aria-current={current('mytravel')}><FiUser />{loggedIn ? '마이' : '로그인'}</Link>
   </nav>;
 }
