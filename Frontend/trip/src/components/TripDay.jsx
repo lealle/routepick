@@ -147,6 +147,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   const [choice, choose] = useState(null);
   const [photos, setPhotos] = useState(readShowPhotos);
   const list = useRef(null);
+  const details = useRef(null);
   const expanded = view === 'large';
   const map = useRef(null);
   const pinPhoto = usePinPhoto(map, expanded && photos && !demo);
@@ -174,7 +175,10 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   const dateOf = number => [calendar[number-1]?.number, calendar[number-1]?.weekday].filter(Boolean).join(' ');
   const countOf = number => (itinerary['day' + number]?.length ?? 0) + '곳';
 
-  useEffect(() => { if (list.current) list.current.scrollTop = 0; }, [view, day]);
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+    if (details.current) details.current.scrollTop = 0;
+  }, [view, day]);
   // 전체 일정에서는 누른 줄이 이미 보이므로 옮기지 않는다. 지도 아래 목록은 사진이 늦게 들어와 밀려도 고른 곳을 보인다.
   useEffect(() => {
     const item = view === 'list' ? null : list.current?.querySelector('[data-selected="true"]');
@@ -218,7 +222,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
     {peek && calendar[peek.to-1] && <div className="rt-peek" data-side={peek.to > day ? 'next' : 'last'} data-ready={peek.ready || undefined} aria-hidden="true">
       <b>{peek.to}일차</b><span>{dateOf(peek.to)}</span></div>}
     <div className="rt-page" ref={page}>
-    {view === 'detail' && <div className={photos ? 'rt-details' : 'rt-details rp-compact'}>{children(key, photos)}</div>}
+    {view === 'detail' && <div ref={details} className={photos ? 'rt-details' : 'rt-details rp-compact'}>{children(key, photos)}</div>}
     <div className="rt-stops" ref={list} hidden={view === 'detail'}>
       {start && stops.length > 0 && <div className="rt-row"><div>
         <time>{startTime ?? '미정'}</time><i><FiHome aria-hidden="true" /></i>
