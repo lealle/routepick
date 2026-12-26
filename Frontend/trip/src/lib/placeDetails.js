@@ -9,7 +9,7 @@ const URL_BASE = 'https://places.googleapis.com/v1/places';
 const FIELDS = 'displayName,formattedAddress,location,rating,userRatingCount,types,regularOpeningHours,currentOpeningHours,utcOffsetMinutes';
 const TIMEOUT_MS = 10_000;
 
-async function loadOne(placeId, apiKey, fetchImpl) {
+async function loadOne(placeId, apiKey, fetchImpl, fields = FIELDS) {
   if (isDemoPlace({ id: placeId })) {
     const place = findDemoPlace(placeId);
     return place ? { status: 'found', name: place.name, address: place.formatted_address, lat: place.lat, lng: place.lng,
@@ -18,14 +18,14 @@ async function loadOne(placeId, apiKey, fetchImpl) {
   if (!apiKey || !/^[\w-]+$/.test(placeId ?? '')) return { status: 'missing' };
   try {
     const response = await fetchImpl(`${URL_BASE}/${placeId}?languageCode=ko`, {
-      headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': FIELDS },
+      headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': fields },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     // 문을 닫거나 옮긴 장소의 ID는 404, 쓸 수 없는 ID는 400이다. 나머지는 다시 시도해 볼 만한 오류다.
     if ([400, 404].includes(response.status)) return { status: 'missing' };
     if (!response.ok) return { status: 'failed' };
     const place = await response.json();
-    rememberHours(placeId, place.regularOpeningHours?.periods, datedHours(place.currentOpeningHours, place.utcOffsetMinutes));
+    if (fields === FIELDS) rememberHours(placeId, place.regularOpeningHours?.periods, datedHours(place.currentOpeningHours, place.utcOffsetMinutes));
     return { status: 'found', name: place.displayName?.text, address: place.formattedAddress,
       lat: place.location?.latitude, lng: place.location?.longitude,
       rating: place.rating, reviews: place.userRatingCount, types: place.types ?? [] };
@@ -38,6 +38,12 @@ async function loadOne(placeId, apiKey, fetchImpl) {
 export async function loadPlaceDetails(placeIds, apiKey, fetchImpl = (...args) => globalThis.fetch(...args)) {
   const unique = [...new Set(placeIds)];
   return new Map(await Promise.all(unique.map(async (id) => [id, await loadOne(id, apiKey, fetchImpl)])));
+}
+
+/** 장소의 종류만 받는다. 요금은 Place Details Essentials 등급이다. 없어진 장소는 빈 목록이고, 받지 못했으면 null이다. */
+export async function loadPlaceTypes(placeId, apiKey, fetchImpl = (...args) => globalThis.fetch(...args)) {
+  const { status, types } = await loadOne(placeId, apiKey, fetchImpl, 'types');
+  return status === 'failed' ? null : types ?? [];
 }
 
 /** 장소 정보를 하나도 받지 못했다. 이름 없는 일정 대신 다시 시도할 수 있는 오류를 보여 준다. */
