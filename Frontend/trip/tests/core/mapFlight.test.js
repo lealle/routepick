@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraPath, flyToPlace, stopZoom } from '../../src/lib/mapFlight.js';
+import { cameraPath, flyToPlace, flyToPlaces, stopZoom, zoomPath } from '../../src/lib/mapFlight.js';
 import { openScreen } from './screenHarness.js';
 
 const seoul = { lat: 37.5665, lng: 126.978 };
@@ -102,4 +102,47 @@ test('최신 선택만 남고 일정이 동시에 바뀌어도 전체 경로 맞
   ui.refresh();
   ui.close();
   assert.equal(frames.size, 0);
+});
+
+const world = (lat) => Math.asinh(Math.tan(lat * Math.PI / 180)) / (2 * Math.PI) * 256;
+// 화면 가운데에서 본 장소의 위치(px)
+const onScreen = ({ center, zoom }, { lat, lng }) => [(lng - center.lng) / 360 * 256 * 2 ** zoom, (world(center.lat) - world(lat)) * 2 ** zoom];
+
+test('묶음을 누르면 든 장소가 화면 안에 다 들어오도록 확대하고, 한 점을 중심으로 커져 휘지 않는다', () => {
+  const start = { lat: 35.6, lng: 139.6 };
+  const places = [{ lat: 35.7148, lng: 139.7967 }, { lat: 35.7118, lng: 139.7945 }, { lat: 35.7141, lng: 139.7774 }];
+  const { at, duration } = zoomPath(start, 10, places, 390, 266);
+  assert.ok(duration >= 400 && duration <= 1100);
+  assert.deepEqual([at(0).zoom, at(0).center.lat.toFixed(9), at(0).center.lng], [10, '35.600000000', 139.6]);
+  const end = at(1);
+  assert.ok(end.zoom >= 12 && end.zoom <= 17);
+  for (const place of places) {
+    const [x, y] = onScreen(end, place);
+    assert.ok(Math.abs(x) <= 390 * .3 + 1e-6 && Math.abs(y) <= 266 * .25 + 1e-6);
+  }
+  // 화면에서 움직이지 않는 점 하나가 있다
+  const scale = 2 ** end.zoom / 2 ** 10;
+  const fixed = { lng: (end.center.lng * scale - start.lng) / (scale - 1) };
+  const seat = onScreen(at(0), { ...start, ...fixed })[0];
+  for (const t of [.2, .5, .8, 1]) assert.ok(Math.abs(onScreen(at(t), { ...start, ...fixed })[0] - seat) < 1e-6);
+  let last = 10;
+  for (let t = .05; t <= 1; t += .05) { assert.ok(at(t).zoom > last); last = at(t).zoom; }
+});
+
+test('같은 자리의 장소와 멀리 떨어진 장소를 묶어도 두 단계 넘게 확대하고 건물보다 가까이 가지 않는다', () => {
+  assert.equal(zoomPath(seoul, 9, [busan, busan], 800, 600).at(1).zoom, 17);
+  assert.equal(zoomPath(seoul, 9, [busan, seoul], 390, 266).at(1).zoom, 11);
+  assert.equal(zoomPath(seoul, 16.5, [seoul, seoul], 800, 600).at(1).zoom, 17);
+  assert.equal(zoomPath(seoul, 18, [seoul, seoul], 800, 600).at(1).zoom, 18, '이미 더 가까우면 멀어지지 않는다');
+});
+
+test('동작 줄이기 설정이면 묶음을 눌러도 한 번에 확대한다', t => {
+  const old = globalThis.window;
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  t.after(() => { if (old === undefined) delete globalThis.window; else globalThis.window = old; });
+  const calls = [];
+  flyToPlaces({ getCenter: () => ({ toJSON: () => seoul }), getZoom: () => 9, getDiv: () => ({ clientWidth: 800, clientHeight: 600 }), moveCamera: camera => calls.push(camera) }, [busan, busan]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].zoom, 17);
+  assert.ok(Math.abs(calls[0].center.lat - busan.lat) < 1e-9 && Math.abs(calls[0].center.lng - busan.lng) < 1e-9);
 });

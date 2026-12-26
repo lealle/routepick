@@ -1,0 +1,25 @@
+.rp-pin-cluster {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: white;
+  color: #142c46;
+  box-shadow: 0 2px 8px #102d5150, 0 0 0 1px #102d511f;
+  font: 700 15px/1 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rp-pin-cluster b { font-weight: 800; font-size: 16px; }
+.rp-pin-cluster i { font-style: normal; color: #6b7685; }
+.rp-pin-cluster svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rp-pin-cluster:hover { box-shadow: 0 3px 11px #102d5166, 0 0 0 1.5px #102d5166; }
+.rp-pin-cluster:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; }
+/* 보이는 크기는 그대로 두고 손가락이 닿는 높이만 44px로 넓힌다. */
+.rp-pin-cluster::before { content: ""; position: absolute; inset: -4px; }

@@ -7,28 +7,30 @@
   z-index: 1;
 }
 .rp-pin-anchor:has(.rp-peek), .rp-pin-anchor:focus-within { z-index: 10; }
-.rp-pin-anchor[data-offset]::before {
+.rp-pin-line { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.rp-pin-line[data-cluster] { --pin-color: #2B3D52 !important; } /* 여러 날이 든 묶음 */
+.rp-pin-line[data-shown]::before {
   content: "";
   position: absolute;
-  top: -1px;
+  top: calc(var(--line-y, 0px) - 1px);
+  left: var(--line-x, 0px);
   width: var(--leader);
   height: 2px;
   transform-origin: left center;
   transform: rotate(var(--angle));
   background: var(--pin-color);
   box-shadow: 0 0 0 1px white;
-  pointer-events: none;
 }
-.rp-pin-anchor[data-offset]::after {
+.rp-pin-line[data-shown]::after {
   content: "";
   position: absolute;
-  inset: -4px auto auto -4px;
+  top: calc(var(--line-y, 0px) - 4px);
+  left: calc(var(--line-x, 0px) - 4px);
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--pin-color);
   box-shadow: 0 0 0 2px white;
-  pointer-events: none;
 }
 .rp-pin-group {
   position: absolute;
@@ -37,7 +39,13 @@
   transform: translateX(-50%);
   font: 500 14px/1.4 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   text-align: left;
+  transition: opacity .18s, visibility 0s;
 }
+.rp-pin-group[data-cluster] { bottom: calc(0px - var(--pin-y, 0px)); transform: translate(-50%, 50%); animation: rp-pin-in .18s ease-out; }
+.rp-pin-anchor[data-hidden] .rp-pin-group { opacity: 0; visibility: hidden; transition: opacity .18s, visibility 0s .18s; }
+/* 줌이 멈춘 뒤 마지막으로 조금 옮길 때만 부드럽게 잇는다. */
+.rp-pin-anchor[data-ease] .rp-pin-group { transition: opacity .18s, visibility 0s, left .16s ease-out, bottom .16s ease-out; }
+@keyframes rp-pin-in { from { opacity: 0; } }
 .rp-pin-group .rp-stop {
   all: unset;
   box-sizing: border-box;
@@ -96,6 +104,13 @@
 .rp-stop[data-kind="lodging"] > svg:first-child { position: absolute; top: 0; left: 0; overflow: visible; }
 .rp-stop[data-kind="lodging"] > svg:first-child path { fill: var(--pin-color); stroke: white; stroke-width: 2.5; stroke-linejoin: round; paint-order: stroke; }
 .rp-stop[data-kind="lodging"] > svg:first-child path + path { fill: white; stroke: none; }
+/* 고르지 않은 날의 장소. 번호 없이 제자리에 옅은 점만 남기고, 누르면 그날로 바뀐다. */
+.rp-pin-anchor:has(.rp-stop[data-faint]) { z-index: 0; }
+.rp-pin-anchor:has(.rp-stop[data-faint]:is(:hover, :focus-visible)) { z-index: 10; }
+.rp-pin-group:has(> .rp-stop[data-faint]) { bottom: -7px; }
+.rp-pin-group .rp-stop[data-faint] { display: block; min-width: 14px; width: 14px; height: 14px; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--pin-color); opacity: .6; filter: none; }
+.rp-stop[data-faint]::after { content: none; }
+.rp-stop[data-faint]:is(:hover, :focus-visible) { opacity: 1; }
 /* 필수는 별, 선택은 세모. 색이 아니라 모양으로 읽는다. */
 .rp-need { position: absolute; top: -5px; right: -7px; overflow: visible; }
 .rp-need path { fill: var(--pin-color); stroke: white; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
@@ -104,6 +119,7 @@
   .rp-stop::before { content: ""; position: absolute; inset: -6px; }
   .rp-stop:is([data-kind="search"], [data-kind="nearby"])::before { inset: -12px; }
   .rp-stop[data-kind="unassigned"]::before { inset: -9px; }
+  .rp-pin-group .rp-stop[data-faint]::before { inset: -13px; }
 }
 .rp-stop i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .rp-pin-group:has(.rp-peek) .rp-stop,
@@ -205,5 +221,6 @@
 }
 .rp-stop[data-kind="nearby"][aria-pressed="true"]::after { background: var(--pin-color); }
 @media (prefers-reduced-motion: reduce) {
-  .rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed] { transition: none; }
+  .rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed], .rp-pin-anchor[data-ease] .rp-pin-group { transition: none; }
+  .rp-pin-group[data-cluster] { animation: none; }
 }
