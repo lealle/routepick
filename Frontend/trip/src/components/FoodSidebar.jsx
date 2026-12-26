@@ -3,6 +3,7 @@ import "./FoodSidebar.css";
 import GoogleCredit from "./GoogleCredit";
 import { displayPhoto } from "../lib/displayedPhotos";
 import { photoCreditOf } from "../lib/placePhoto.js";
+import { NEARBY_KINDS } from "../lib/nearbyKinds.js";
 
 const SEARCH_DELAY_MS = 500; // 막대를 멈춘 뒤 검색하기까지. 반경이 바뀔 때마다 유료 주변 검색을 한 번 부른다
 
@@ -17,6 +18,8 @@ function FoodPhoto({ restaurant }) {
 const FoodSidebar = ({
   basePlace,
   restaurants,
+  type = 'restaurant',
+  onTypeChange,
   radius,
   onClose,
   onRadiusChange,
@@ -30,11 +33,14 @@ const FoodSidebar = ({
   const list = useRef(null);
   useEffect(() => {
     list.current?.scrollTo?.(0, 0);
-  }, [basePlace, radius]);
+  }, [basePlace, type, radius]);
   useEffect(() => {
     if (selection?.fromPin) list.current?.querySelector('[data-active]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [selection]);
-  const [picked, setPicked] = useState(radius); // 막대가 가리키는 값. radius는 검색에 쓰는 값
+  const { name, most } = NEARBY_KINDS[type];
+  // 막대가 가리키는 값. radius는 검색에 쓰는 값이고, 종류가 바뀌면 그 값에서 다시 시작한다
+  const [slid, setSlid] = useState({ type, radius });
+  const picked = slid.type === type ? slid.radius : radius;
 
   useEffect(() => {
     if (picked === radius) return undefined;
@@ -49,13 +55,18 @@ const FoodSidebar = ({
       {/* 헤더 */}
       <div className="food-sidebar-header">
         <div>
-          <h5>🍽️ 근처 음식점</h5>
+          <div className="food-kinds" role="group" aria-label="주변에서 찾을 곳">
+            {Object.entries(NEARBY_KINDS).map(([kind, { name: label }]) => (
+              <button key={kind} type="button" aria-pressed={kind === type}
+                onClick={() => { if (kind !== type) onTypeChange(kind); }}>{label}</button>
+            ))}
+          </div>
           <p className="food-base-place">
             기준: <strong>{basePlace.name}</strong>
           </p>
         </div>
 
-        <button className="food-close-btn" type="button" aria-label="근처 음식점 닫기" onClick={onClose}>
+        <button className="food-close-btn" type="button" aria-label="주변 찾기 닫기" onClick={onClose}>
           ✖
         </button>
       </div>
@@ -67,20 +78,20 @@ const FoodSidebar = ({
         </label>
         <input
           type="range"
-          aria-label="음식점 검색 반경"
+          aria-label={`${name} 검색 반경`}
           aria-valuetext={`${picked}m`}
           min={300}
-          max={2000}
+          max={most}
           step={100}
           value={picked}
-          onChange={(e) => setPicked(Number(e.target.value))}
+          onChange={(e) => setSlid({ type, radius: Number(e.target.value) })}
         />
       </div>
 
       {/* 리스트 */}
       <div className="food-list" ref={list} aria-busy={loading}>
-        {loading ? <p className="food-empty" role="status">근처 음식점을 찾고 있어요…</p> : restaurants.length === 0 ? (
-          <p className="food-empty">근처에 음식점이 없습니다.</p>
+        {loading ? <p className="food-empty" role="status">주변 {name} 찾는 중…</p> : restaurants.length === 0 ? (
+          <p className="food-empty">반경 {radius}m 안에 {name} 결과가 없어요. 반경을 넓혀 보세요.</p>
         ) : (
           restaurants.map((r) => (
             <div key={r.id} className="food-item" data-active={selection?.id === r.id || undefined}>

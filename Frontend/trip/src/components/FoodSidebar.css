@@ -38,6 +38,22 @@
   min-height: 50px;   /* 헤더 최소 높이 확보 */
 }
 
+.food-kinds { display: flex; gap: 18px; }
+.food-kinds button {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: #56667c;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.food-kinds button[aria-pressed="true"] { border-bottom-color: #1565c0; color: #1565c0; }
+.food-kinds button:focus-visible { outline: 3px solid #1565c0; outline-offset: 2px; }
+
 .food-base-place {
   font-size: 0.85rem;
   color: #555;
@@ -146,6 +162,7 @@
   .mappage-container:has(.open .food-sidebar) .searchbox-overlay { visibility: hidden; }
   .food-sidebar .food-add-icon { min-width: 44px; min-height: 44px; }
   .food-sidebar .food-info { min-height: 40px; }
+  .food-sidebar .food-kinds button { min-height: 44px; }
 }
 
 /* 음식점 hover 효과 */
