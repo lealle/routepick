@@ -158,7 +158,7 @@ const ItineraryListOptimized = ({
   const Scope = inEditor ? React.Fragment : DragDropContext;
   return (
     <Scope>
-      {movable && <p className="rp-move-tip">왼쪽 동그라미를 누른 채 끌면 순서나 날짜가 바뀌어요.</p>}
+      {movable && <p className="rp-move-tip">왼쪽 동그라미를 누른 채 끌면 옮길 수 있어요.</p>}
       {pending && (
         <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소"
           style={{ '--day-color': UNASSIGNED_COLOR }}>
