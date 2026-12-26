@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Map } from '@vis.gl/react-google-maps';
-import { FiChevronLeft, FiEdit2, FiList, FiMap, FiHome, FiMaximize2, FiMinimize2, FiNavigation, FiMoreHorizontal } from 'react-icons/fi';
+import { FiChevronLeft, FiChevronRight, FiEdit2, FiList, FiMap, FiHome, FiMaximize2, FiMinimize2, FiNavigation, FiMoreHorizontal, FiPlus } from 'react-icons/fi';
 import { dayTime, durationText, clockText, leftText, MODE_NAMES } from '../lib/dayTime';
 import { dayEnds } from '../lib/lodging';
 import { subscribe, timeBetween, timesVersion } from '../lib/routeTimes';
@@ -11,6 +11,7 @@ import { directionsLink } from '../lib/mapLinks';
 import { hasPosition } from '../lib/placeDetails';
 import { holdTop } from '../lib/holdTop';
 import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
+import { startSwipe } from '../lib/daySwipe';
 import MapLink from './MapLink';
 import MapRecenter from './MapRecenter';
 import PlacePin from './PlacePin';
@@ -20,6 +21,7 @@ import { DemoMap } from './DemoPlaces';
 import './TripDay.css';
 
 const BLUE = '#145bd5';
+const FIT_DAYS = 4; // 좁은 휴대폰에서도 넘치지 않는 날짜 수. 이보다 많으면 날짜 줄은 스크롤된다
 const styles = [{ featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] }];
 const travel = leg => leg?.min == null ? '이동 시간 미정' : MODE_NAMES[leg.mode] + ' ' + durationText(leg.min);
 const nameOf = place => place?.name?.trim() || '이름 정보 없음';
@@ -31,6 +33,60 @@ function Leg({ leg, demo }) {
     {ride && <a className="rt-ride" href={ride} target="_blank" rel="noopener noreferrer"
       aria-label={`${nameOf(leg.from)}에서 ${nameOf(leg.to)}까지 타는 법`}>전철·버스 타는 법</a>}
   </div>;
+}
+
+// 하루 화면을 손가락으로 옆으로 밀면 날짜가 바뀐다. page는 손가락을 따라 움직이는 화면이다.
+function useDaySwipe({ day, count, onDay }) {
+  const page = useRef(null);
+  const swipe = useRef(null);
+  const moved = useRef(0);
+  const from = useRef(0); // 날짜가 바뀐 화면이 들어오기 시작하는 자리
+  const [peek, setPeek] = useState(null); // 미는 동안 뒤로 보이는 날 { to, ready }
+
+  const glide = (offset) => {
+    page.current.style.transform = '';
+    if (!offset || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    page.current.animate?.([{ transform: `translateX(${offset}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  };
+  useLayoutEffect(() => {
+    glide(from.current);
+    from.current = 0;
+  }, [day]);
+
+  const go = (to, offset = Math.sign(to - day) * 48) => {
+    if (to !== day) from.current = offset;
+    onDay(to);
+  };
+  const follow = (e) => swipe.current?.({ x: e.clientX, y: e.clientY, at: e.timeStamp });
+  const letGo = () => {
+    const offset = moved.current;
+    moved.current = 0;
+    swipe.current = null;
+    setPeek(null);
+    return offset;
+  };
+  const hands = {
+    onPointerDown: (e) => {
+      if (!e.isPrimary) { glide(letGo()); return; } // 두 손가락은 날짜를 넘기는 손짓이 아니다
+      swipe.current = e.pointerType === 'mouse' ? null
+        : startSwipe({ x: e.clientX, y: e.clientY, at: e.timeStamp }, { day, count, width: window.innerWidth });
+    },
+    onPointerMove: (e) => {
+      const now = follow(e);
+      if (!now) return;
+      moved.current = now.offset;
+      page.current.style.transform = `translateX(${now.offset}px)`;
+      setPeek((last) => (last?.to === now.to && last.ready === now.ready ? last : { to: now.to, ready: now.ready }));
+    },
+    onPointerUp: (e) => {
+      const now = follow(e);
+      const offset = letGo();
+      if (now?.ready) go(now.to, offset + (now.to - day) * window.innerWidth);
+      else glide(offset);
+    },
+    onPointerCancel: () => glide(letGo()),
+  };
+  return { page, peek, hands, go };
 }
 
 // 선택 핀의 사진이 지도 안에 온전히 그려졌는지 본다. 이름표를 놓지 못하면 data-side가 없어 숨겨진다.
@@ -110,10 +166,13 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   // 모르는 구간이 있으면 남는 시간도 맞지 않는다
   const left = time.leftMin !== null && !time.missing ? leftText(time.leftMin) : null;
   const index = stops.indexOf(selected);
-  const pickDay = number => {
+  const { page, peek, hands, go: pickDay } = useDaySwipe({ day, count: calendar.length, onDay: number => {
     setDay(number);
     choose(null);
-  };
+  } });
+  const menu = useRef(null);
+  const dateOf = number => [calendar[number-1]?.number, calendar[number-1]?.weekday].filter(Boolean).join(' ');
+  const countOf = number => (itinerary['day' + number]?.length ?? 0) + '곳';
 
   useEffect(() => { if (list.current) list.current.scrollTop = 0; }, [view, day]);
   // 전체 일정에서는 누른 줄이 이미 보이므로 옮기지 않는다. 지도 아래 목록은 사진이 늦게 들어와 밀려도 고른 곳을 보인다.
@@ -123,18 +182,19 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   }, [selected, view, day]);
 
   const direction = !demo && selected && directionsLink({ to: selected, mode: current?.leg?.mode });
-  return <div className="rt-day" data-view={view} data-pin-photo={pinPhoto || undefined}>
+  return <div className="rt-day" data-view={view} data-pin-photo={pinPhoto || undefined}
+    onPointerDownCapture={e => { if (menu.current?.open && !menu.current.contains(e.target)) menu.current.open = false; }}>
     <div className="rt-top">
       <Link to="/" aria-label="홈으로"><FiChevronLeft /></Link>
       <div><b>{schedule?.title || '여행 일정'}</b><small>{tripRange(schedule)}</small></div>
       {editTo && <Link to={editTo}><FiEdit2 />편집</Link>}
     </div>
-    <nav className="rt-dates" aria-label="날짜 바로가기">
+    <nav className="rt-dates" aria-label="날짜 바로가기" {...(calendar.length <= FIT_DAYS && { ...hands, 'data-swipe': true })}>
       {calendar.map((date, j) => <button key={j} onClick={() => pickDay(j+1)}
         aria-label={`${j+1}일차 ${date?.label ?? ''}${today === j+1 ? ' 오늘' : ''}`}
         aria-current={day === j+1 ? 'date' : undefined}
         ref={el => { if (el && day === j+1 && el.parentElement.scrollWidth > el.parentElement.clientWidth) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
-        <b>{date?.number ?? j+1}</b>{date?.weekday ?? '일차'}</button>)}
+        <b>{j+1}일차</b><span>{dateOf(j+1)}{today === j+1 && <em> 오늘</em>}</span></button>)}
     </nav>
     <div className="rt-map" ref={map}>
       {demo ? <DemoMap /> : <DayMap center={center} stops={stops} start={start} end={end}
@@ -142,11 +202,11 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
       <button className="rt-zoom" aria-label={expanded ? '지도 축소' : '지도 확대'} onClick={() => setView(expanded ? 'map' : 'large')}>
         {expanded ? <FiMinimize2 /> : <FiMaximize2 />}</button>
     </div>
-    <div className="rt-strip">
-      <strong>{day}일차</strong><span>{today === day && '오늘 · '}{stops.length}곳</span>
+    <div className="rt-strip" data-swipe {...hands}>
+      <strong>{day}일차</strong><span>{countOf(day)}{time.finish !== null && stops.length > 0 && <em> · {clockText(time.finish)} 끝</em>}</span>
       <button onClick={() => setView(view === 'list' || view === 'detail' ? 'map' : 'list')}>
-        {view === 'list' || view === 'detail' ? <><FiMap />지도 보기</> : <><FiList />전체 일정</>}</button>
-      <details><summary aria-label="일정 메뉴"><FiMoreHorizontal /></summary>
+        {view === 'list' || view === 'detail' ? <><FiMap />지도 보기</> : <><FiList />목록 보기</>}</button>
+      <details ref={menu}><summary aria-label="일정 메뉴"><FiMoreHorizontal /></summary>
         <div onClick={e => { e.currentTarget.parentElement.open = false; }}>
           <button onClick={() => setView(view === 'detail' ? 'list' : 'detail')}>{view === 'detail' ? '간단히 보기' : '일정 상세 · 플랜'}</button>
           <button onClick={() => { keepShowPhotos(!photos); setPhotos(!photos); }}>사진 {photos ? '끄기' : '켜기'}</button>
@@ -154,6 +214,10 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
         </div>
       </details>
     </div>
+    <div className="rt-pane" data-swipe {...hands}>
+    {peek && calendar[peek.to-1] && <div className="rt-peek" data-side={peek.to > day ? 'next' : 'last'} data-ready={peek.ready || undefined} aria-hidden="true">
+      <b>{peek.to}일차</b><span>{dateOf(peek.to)}</span></div>}
+    <div className="rt-page" ref={page}>
     {view === 'detail' && <div className={photos ? 'rt-details' : 'rt-details rp-compact'}>{children(key, photos)}</div>}
     <div className="rt-stops" ref={list} hidden={view === 'detail'}>
       {start && stops.length > 0 && <div className="rt-row"><div>
@@ -180,14 +244,19 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
         </div>
       </>}
       {!time.back && left && <p className="rt-left">돌아갈 시각 {endTime} · {left}</p>}
-      {!stops.length && <p>이날은 담은 장소가 없어요.</p>}
+      {!stops.length && <div className="rt-empty"><p>이날은 담은 장소가 없어요.</p>
+        {editTo && <Link className="rt-add" to={editTo}><FiPlus />장소 담으러 가기</Link>}</div>}
+      {day < calendar.length && <button className="rt-next" onClick={() => pickDay(day + 1)}>
+        <span>다음 날</span><b>{day+1}일차</b><span>{dateOf(day+1)} · {countOf(day+1)}</span><FiChevronRight aria-hidden="true" /></button>}
     </div>
-    {over ? <div className="rt-foot">
+    </div>
+    </div>
+    {over ? <div className="rt-foot" data-swipe {...hands}>
       <div>{tomorrow && <small>내일 첫 장소 · {nameOf(tomorrow)}</small>}<b>오늘 일정이 끝났어요</b></div>
       {tomorrow && <button onClick={() => pickDay(day + 1)}>내일 일정</button>}
-    </div> : selected && <div className="rt-foot">
-      <div><small>{next?.place === selected ? '다음 장소' : index >= 0 ? (index+1)+'번째 장소' : '숙소'} · {nameOf(selected)}</small>
-        <b>{current?.leg ? travel(current.leg) : clockText(current?.arrive ?? null) || '첫 장소'}</b></div>
+    </div> : selected && <div className="rt-foot" data-swipe {...hands}>
+      <div><small>{next?.place === selected ? '다음 장소' : index >= 0 ? (index+1)+'번째 장소' : '숙소'} · {current?.leg ? travel(current.leg) : clockText(current?.arrive ?? null) || '첫 장소'}</small>
+        <b>{nameOf(selected)}</b></div>
       {direction && <MapLink href={direction} label={nameOf(selected)+'까지 길찾기'}><FiNavigation />길찾기</MapLink>}
     </div>}
   </div>;
