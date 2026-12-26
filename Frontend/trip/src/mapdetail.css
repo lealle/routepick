@@ -1,0 +1,34 @@
+/* 저장한 일정을 열지 못했을 때. 로그인 화면과 같은 폭, 색, 단추 크기를 쓴다. */
+.trip-failed {
+  box-sizing: border-box;
+  width: min(404px, calc(100% - 40px));
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 24px 0 15vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: #132441;
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Arial, sans-serif;
+  letter-spacing: -.03em;
+}
+.trip-failed h2 { margin: 0; font-size: 24px; line-height: 1.35; font-weight: 700; letter-spacing: -.05em; }
+.trip-failed p { margin: 10px 0 28px; color: #40536d; }
+.trip-failed-main, .trip-failed-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.trip-failed .trip-failed-main { background: #145bd5; color: white; cursor: pointer; }
+.trip-failed .trip-failed-main:hover { background: #0d4ab6; }
+.trip-failed .trip-failed-sub { margin-top: 6px; color: #104aa8; }
+.trip-failed :is(a, button):focus-visible { outline: 3px solid #2559af; outline-offset: 2px; }

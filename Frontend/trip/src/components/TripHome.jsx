@@ -109,6 +109,9 @@ function NextPhoto({ photo }) {
     onError={() => setFailed(true)} /></div>;
 }
 
+// until은 떠날 때까지 남은 날수다. 여행 중이면 없다.
+const dayLabel = ({ day, until }) => !until ? day + '일차' : until === 1 ? '내일 출발' : until + '일 뒤 출발';
+
 function HomeSheet({ title, close, children }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
@@ -146,13 +149,15 @@ export function HomeMenu({ loggedIn, close }) {
 function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
   const { stops, stop, loading: detailLoading, failed, retry: retrySchedule } = useSchedule(active, now);
   const photos = readShowPhotos();
-  const nextId = stop?.place.googlePlaceId;
+  const until = active?.until; // 아직 떠나지 않았으면 지금 시각으로 다음 장소를 고르지 않는다
+  const when = until ? '첫날' : '오늘';
+  const nextId = until ? null : stop?.place.googlePlaceId;
   const details = useStopDetails(nextId, photos);
   const photo = photos && details?.photos?.[0];
   const firstId = photos && stops?.find(p => p.googlePlaceId && !findDemoPlace(p.googlePlaceId))?.googlePlaceId;
   const cover = useCover(firstId, nextId, photo);
   const name = stop?.place.custom?.name || (nextId && findDemoPlace(nextId)?.name) || details?.displayName?.text;
-  const date = active && tripRange(active.trip) + ' · ' + active.day + '일차';
+  const date = active && tripRange(active.trip) + ' · ' + dayLabel(active);
   const heading = active ? active.trip.title || '나의 여행' : loading ? '여행을 불러오는 중'
     : failure ? '여행을 불러오지 못했어요' : '어디로 떠날까요?';
   return <>
@@ -168,7 +173,7 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
           {date}<span>여행 전환</span><FiChevronDown /></button> : <span>{date || (loading || failure ? '내 여행' : '여행 계획의 시작')}</span>}
         <h1>{heading}</h1>
       </div>
-      <Link className="rt-start" to={active?.to ?? '/history'}>{active ? '오늘 일정 보기' : loading || failure ? '내 여행 보기' : '여행 계획하기'} <FiArrowRight /></Link>
+      <Link className="rt-start" to={active?.to ?? '/history'}>{active ? until ? '일정 보기' : '오늘 일정 보기' : loading || failure ? '내 여행 보기' : '여행 계획하기'} <FiArrowRight /></Link>
     </div>
     <div className="rt-next">
       {loading ? <p role="status">오늘 일정을 확인하고 있어요</p>
@@ -182,12 +187,12 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
         <Link className="rt-again" to="/login">다시 로그인</Link>
       </>
       : failed ? <>
-        <p role="alert">오늘 일정을 불러오지 못했어요</p>
+        <p role="alert">{when} 일정을 불러오지 못했어요</p>
         <button className="rt-again" onClick={retrySchedule}>다시 시도</button>
       </>
-      : detailLoading ? <p role="status">오늘 일정을 불러오는 중</p>
+      : detailLoading ? <p role="status">{when} 일정을 불러오는 중</p>
       : !active ? <><Link to="/map"><span>장소 찾기</span><strong>가고 싶은 곳부터 담아 보세요</strong></Link><FiSearch /></>
-      : stop ? <>
+      : stop && !until ? <>
         <Link to={active.to}>
           <span>다음 장소 · {clockText(stop.arrive)}</span>
           <strong>{name || '일정에서 장소 확인'}</strong>
@@ -195,7 +200,7 @@ function HomeContent({ active, now, open, multiple, loading, failure, retry }) {
         </Link>
         {photo && !cover?.fromNext && <NextPhoto key={photo.name} photo={photo} />}
       </> : <><Link to={active.to}><span>여행 {active.day}일차</span>
-        <strong>{stops ? '오늘 일정 · ' + stops.length + '곳' : '오늘 일정 확인하기'}</strong>
+        <strong>{stops ? when + ' 일정 · ' + stops.length + '곳' : when + ' 일정 확인하기'}</strong>
         <small>지도와 방문 순서 보기</small></Link><FiArrowRight /></>}
     </div>
   </>;
@@ -224,14 +229,14 @@ export default function TripHome({ active, now, loggedIn, memberId, loading, fai
     <TravelNav page="home" loggedIn={loggedIn} />
     {sheet === 'menu' && <HomeMenu loggedIn={loggedIn} close={close} />}
     {sheet === 'trips' && <HomeSheet title="여행 전환" close={close}>
-      <div className="rt-options">{active.map(({ trip, routeKey, day }) => <button key={routeKey}
+      <div className="rt-options">{active.map(({ trip, routeKey, day, until }) => <button key={routeKey}
         aria-pressed={routeKey === current?.routeKey} onClick={() => {
           const value = { memberId, routeKey };
           select(value);
           writeSelected(value);
           close();
         }}>
-        <span>{trip.title || '나의 여행'}<small>{tripRange(trip)} · {day}일차</small></span>
+        <span>{trip.title || '나의 여행'}<small>{tripRange(trip)} · {dayLabel({ day, until })}</small></span>
         {routeKey === current?.routeKey && <FiCheck />}
       </button>)}</div>
     </HomeSheet>}

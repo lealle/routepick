@@ -63,6 +63,10 @@
   }
   body:has(.trip-detail) .rp-notices { top: max(12px, env(safe-area-inset-top)); }
 }
+/* 휴대폰의 하루 일정과 아래 메뉴가 있는 화면: 맨 아래 길찾기 줄과 메뉴를 가리지 않게 그 위에 보인다 */
+@media (max-width: 600px) {
+  body:has(.rt-day, .rt-dock) .rp-notices { bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
 /* 가로로 들면 목록 대신 지도 위에 보인다 */
 @media (max-height: 600px) and (min-width: 641px) {
   body:has(.rp-planner .itinerary-tab, .rp-info, .trip-detail) .rp-notices {

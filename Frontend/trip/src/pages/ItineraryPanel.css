@@ -100,7 +100,7 @@
   font-weight: 500;
   visibility: hidden;
 }
-.rp-planner .rp-unassigned:has(.place-item:focus-visible) .rp-key-tip { visibility: visible; }
+.rp-planner .rp-unassigned:has(.rp-grip:focus-visible) .rp-key-tip { visibility: visible; }
 .rp-planner .day-places[data-drop-target] { background: var(--rp-tint); }
 .rp-planner .rp-day[data-drop-target] .rp-calendar-number {
   background: var(--rp-blue);
@@ -637,9 +637,9 @@
     border-radius: 50%;
   }
   .rp-planner .itinerary-wrapper .day-empty { color: var(--rp-muted); text-align: left; padding: 12px 0; }
-  .rp-planner .itinerary-scroll .place-item { position: relative; margin: 0; }
+  .rp-planner .itinerary-scroll .place-item { position: relative; margin: 0; cursor: pointer; }
   .rp-planner .place-item.dragging { background: white; box-shadow: 0 5px 20px #1421381a; }
-  .rp-planner :is(.day-header, .place-item):focus-visible { outline: 2px solid var(--rp-blue); outline-offset: 2px; }
+  .rp-planner :is(.rp-day-grip, .rp-grip):focus-visible { outline: 2px solid var(--rp-blue); outline-offset: 2px; }
   .rp-planner .itinerary-scroll .result-card {
     --stop-size: 12px;
     --stop-ink: #fff;
@@ -695,15 +695,7 @@
   .rp-planner .rp-compact .result-sub { grid-column: 1 / -1; margin: 2px 0 0; }
   .rp-planner .rp-compact .result-rating { grid-area: 1 / 2; }
   .rp-planner .rp-compact .day-header { margin-bottom: 0; }
-  .rp-planner .itinerary-scroll .result-card:has(.result-add-btn)::after {
-    content: "";
-    order: 1;
-    flex: 0 0 10px;
-    height: 15px;
-    background: radial-gradient(circle, #8997aa 1px, transparent 1.3px) 0 0 / 5px 5px;
-    cursor: grab;
-  }
-  .rp-planner .itinerary-scroll .result-add-btn { order: 2; flex: none; font-size: 22px !important; font-weight: 400; }
+  .rp-planner .itinerary-scroll .result-add-btn { flex: none; font-size: 22px !important; font-weight: 400; }
   .rp-planner .itinerary-scroll .result-add-btn:hover { --remove-bg: #fff0f0; --remove-ink: #a22020; }
   .rp-planner .rp-primary { border-radius: 8px; }
   .rp-planner .rp-secondary { font-size: 13px; }

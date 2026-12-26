@@ -52,6 +52,7 @@ const ItineraryListOptimized = ({
     .filter(key => key !== 'day0')
     .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const pending = itineraryByDay.day0?.length > 0;
+  const movable = inEditor && (pending || Object.values(itineraryByDay).flat().length > (dayKeys.length > 1 ? 0 : 1));
   const renderPlaces = (dayKey, dayPlaces, time, problems = []) => (
     <Droppable droppableId={dayKey} type="PLACE">
       {(listProvided, snapshot) => (
@@ -72,6 +73,8 @@ const ItineraryListOptimized = ({
               key={place.id}
               draggableId={String(place.id)}
               index={index}
+              isDragDisabled={!inEditor}
+              disableInteractiveElementBlocking // 번호 단추를 끄는 자리로 쓴다. 다른 단추는 끄는 자리가 아니다
             >
               {(placeProvided, placeSnapshot) => (
                 <div
@@ -81,10 +84,9 @@ const ItineraryListOptimized = ({
                   }`}
                   ref={placeProvided.innerRef}
                   {...placeProvided.draggableProps}
-                  {...placeProvided.dragHandleProps}
-                  aria-keyshortcuts={dayKey === 'day0' ? dayKeys.map(key => key.slice(3)).join(' ') : undefined}
                   onKeyDown={event => {
-                    if (dayKey !== 'day0' || placeSnapshot.isDragging || event.target !== event.currentTarget ||
+                    const { target: focused, currentTarget: row } = event; // 초점은 번호에 있다
+                    if (dayKey !== 'day0' || placeSnapshot.isDragging || (focused !== row && !focused.classList.contains('rp-grip')) ||
                         event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
                     const target = `day${event.key}`;
                     if (!dayKeys.includes(target)) return;
@@ -108,6 +110,10 @@ const ItineraryListOptimized = ({
                       onIndex={time && (event => { event.stopPropagation(); setRestFrom(restFrom === place.id ? null : place.id); })}
                       indexPressed={restFrom === place.id}
                       index={dayKey === 'day0' ? '' : index + 1}
+                      grip={inEditor && {
+                        ...placeProvided.dragHandleProps,
+                        'aria-keyshortcuts': dayKey === 'day0' ? dayKeys.map(key => key.slice(3)).join(' ') : undefined,
+                      }}
                       onDelete={removeFromItinerary}
                       isToggleOptimized={isToggleOptimized}
                     >
@@ -152,6 +158,7 @@ const ItineraryListOptimized = ({
   const Scope = inEditor ? React.Fragment : DragDropContext;
   return (
     <Scope>
+      {movable && <p className="rp-move-tip">왼쪽 동그라미를 누른 채 끌면 순서나 날짜가 바뀌어요.</p>}
       {pending && (
         <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소"
           style={{ '--day-color': UNASSIGNED_COLOR }}>
@@ -188,7 +195,7 @@ const ItineraryListOptimized = ({
                   key={dayKey}
                   draggableId={dayKey}
                   index={dayIndex}
-                  isDragDisabled={Boolean(onlyDay && !inEditor)}
+                  isDragDisabled={!inEditor}
                 >
                   {(dayProvided, daySnapshot) => (
                     <div
@@ -209,10 +216,8 @@ const ItineraryListOptimized = ({
                       {/* 모바일 단일 날짜 상세는 TripDay 상단에 이미 날짜가 있다. */}
                       {(!onlyDay || inEditor) && <div
                         className="day-header"
-                        {...dayProvided.dragHandleProps}
                         onClick={() => onSelectDay && onSelectDay(dayKey)}
                         style={{
-                          cursor: 'grab', // 손바닥 모양 커서
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between'
@@ -232,7 +237,9 @@ const ItineraryListOptimized = ({
                           {dayKey === addDay && <span className="rp-target-label">추가 대상</span>}
                           {dayPlaces.length}곳
                         </span>}
-                        <span style={{ fontSize: '12px', color: '#999' }}>↕</span>
+                        {inEditor && dayKeys.length > 1 && <span className="rp-day-grip" {...dayProvided.dragHandleProps}
+                          aria-label={`${night}일차 통째로 옮기기`} title="누른 채 끌어 날짜 순서 바꾸기"
+                          onClick={event => event.stopPropagation()}>↕</span>}
                       </div>}
                       {renderPlans?.(dayKey)}
 

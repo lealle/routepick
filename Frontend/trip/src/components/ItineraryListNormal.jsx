@@ -10,6 +10,8 @@ const ItineraryListNormal = ({ list, colors, removeFromItinerary, onSelectPlace,
     }
     
   return (
+    <>
+      {list.length > 1 && <p className="rp-move-tip">번호를 누른 채 끌면 순서가 바뀌어요.</p>}
       <Droppable droppableId="normal-list">
         {(provided) => (
           <div
@@ -25,7 +27,6 @@ const ItineraryListNormal = ({ list, colors, removeFromItinerary, onSelectPlace,
                     className={`place-item ${snapshot.isDragging ? "dragging" : ""}`}
                     ref={provided.innerRef}
                     {...provided.draggableProps}
-                    {...provided.dragHandleProps}
                     style={{ ...provided.draggableProps.style, '--day-color': colors?.[index] }}
                   >
                     
@@ -34,6 +35,7 @@ const ItineraryListNormal = ({ list, colors, removeFromItinerary, onSelectPlace,
                     <SearchResultItem 
                       place={place} 
                       index={index + 1}          // 순서 전달
+                      grip={provided.dragHandleProps}
                       onDelete={removeFromItinerary} // 삭제 함수 전달 (이게 있으면 삭제버튼 뜸)
                       onClick={() => onSelectPlace(place)}
                       isToggleOptimized={isToggleOptimized}
@@ -47,6 +49,7 @@ const ItineraryListNormal = ({ list, colors, removeFromItinerary, onSelectPlace,
           </div>
         )}
       </Droppable>
+    </>
   );
 };
 
