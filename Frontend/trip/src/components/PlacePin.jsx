@@ -35,6 +35,8 @@ function PinPreview({ photo, name, caption }) {
   );
 }
 
+const NARROW_MAP = 480; // px. 이보다 좁은 지도에는 핀 옆에 사진이 든 이름표를 놓을 자리가 없다
+
 // 날짜 색은 담은 곳만 쓴다. 나머지는 무채색에 가깝게 두고 모양으로 나눈다.
 const INK = '#2B3D52';
 const FOOD_ICON = 'M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-3 2-4 6-4 11h4';
@@ -57,7 +59,7 @@ function PinFace({ kind, place, day, order }) {
 }
 
 function captionOf({ kind, place, day, order }) {
-  if (kind === 'stop') return `일정 ${day}일차 · ${order}번째`;
+  if (kind === 'stop') return `${day}일차 · ${order}번째`;
   if (kind === 'unassigned') return '날짜 미지정';
   if (kind === 'lodging') return '숙소';
   if (kind === 'search') return '검색 결과';
@@ -84,6 +86,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   // 일정 핀 사진은 마우스를 올리거나 키보드로 초점을 맞춘 경우에만 표시한다.
   const autoPhoto = kind !== 'stop' && showPhotos && photo && !photo.previewOnly;
   const { lat, lng } = place;
+  const mapDiv = open ? map?.getDiv() : null;
+  const narrow = mapDiv?.clientWidth < NARROW_MAP;
 
   useEffect(() => {
     if (!map || !maps || !hasPosition({ lat, lng })) return; // 없어진 장소는 위치를 모른다
@@ -125,8 +129,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   }, [host, map, maps, lat, lng]);
 
   useEffect(() => {
-    if (open && showPhotos && !photo) requestPreview(place);
-  }, [open, showPhotos, place, photo]);
+    if (open && !narrow && showPhotos && !photo) requestPreview(place);
+  }, [open, narrow, showPhotos, place, photo]);
 
   useEffect(() => {
     slot.current?.ready(Boolean(autoPhoto));
@@ -172,7 +176,9 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
         <PreviewPhoto photo={photo} width={224} />
         <GoogleCredit credits={photo.credits} source={photo.source} />
       </div>}
-      {open && <PinPreview photo={showPhotos && photo} name={name} caption={caption} />}
+      {open && !narrow && <PinPreview photo={showPhotos && photo} name={name} caption={caption} />}
+      {narrow && createPortal(
+        <p className="rp-pin-label" style={{ '--pin-color': color }} aria-hidden="true"><small>{caption}</small>{name}</p>, mapDiv)}
     </div>, host
   );
 }

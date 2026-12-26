@@ -34,8 +34,8 @@ test('기간이 장소 배열보다 짧게 저장된 일정도 장소가 있는 
   assert.deepEqual(sentIds(ui.log.put[0]), ids([[1], [2], [3], [4]]));
 });
 
-test('저장된 5일 일정을 다시 최적화하면 5일을 요청하고 결과 5일을 모두 저장한다', async () => {
-  const optimized = [[2], [1], [3, 4], [5], [6]];
+test('저장된 5일 일정을 다시 최적화하면 5일을 요청하고, 날짜는 그대로 둔 채 5일을 모두 저장한다', async () => {
+  const optimized = [[2], [1], [3, 4], [5], [6]]; // 고정한 날짜를 무시한 응답
   const ui = await openEditor({
     routeId: 'hash-55', api: { get: () => savedRoute([[1, 2], [3], [], [4, 5], [6]]) },
     optimize: ({ places }) => ({
@@ -46,7 +46,7 @@ test('저장된 5일 일정을 다시 최적화하면 5일을 요청하고 결�
   await ui.act(() => ui.optimize());
   assert.equal(ui.log.optimize[0].days, 5);
   await ui.act(() => ui.update());
-  assert.deepEqual(sentIds(ui.log.put[0]), ids(optimized));
+  assert.deepEqual(sentIds(ui.log.put[0]).map((day) => day.toSorted()), ids([[1, 2], [3], [], [4, 5], [6]]));
   assert.equal(ui.log.put[0].body.endDate, '2026-12-05');
 });
 

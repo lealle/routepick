@@ -25,7 +25,7 @@ export function calendarDay(startDate, offset = 0) {
   const number = date.getUTCDate();
   const weekday = '일월화수목금토'[date.getUTCDay()];
   const stamp = date.toISOString().slice(5, 10).replace('-', '.');
-  return { number, weekday, stamp, label: `${m}/${number} (${weekday})` };
+  return { number, weekday, stamp, label: `${m}/${number} (${weekday})`, day: `${m}/${number}`, short: `${m}/${number} ${weekday}` };
 }
 
 /** 일수를 count에 맞춥니다. 모자라면 빈 날을 붙이고, 남으면 뒤쪽의 빈 날만 뺍니다. */
@@ -76,6 +76,19 @@ export function unlockDay(locks, id) {
   const next = new Map(locks);
   next.delete(id);
   return next;
+}
+
+/** 날짜가 정해진 장소를 모두 고정한다. 고정 여부는 저장하지 않으므로, 저장하거나 보관한 일정을 다시 열면 그 날짜를 지킨다. */
+export const lockAssigned = (itinerary) => new Map(Object.entries(itinerary)
+  .filter(([day]) => day !== 'day0').flatMap(([, places]) => places.map(({ id }) => [id, 'chosen'])));
+
+/**
+ * 순서를 다시 정해도 자리를 지킬 장소의 id { first, last }. 없으면 null.
+ * 날짜를 고정한 첫날의 첫 장소와 마지막 날의 끝 장소다. 도착하고 떠나는 공항이 하루 가운데로 들어가지 않게 한다.
+ */
+export function tripEnds(itinerary, count, locks) {
+  const keep = (place) => (count > 1 && place && locks?.has(place.id) ? place.id : null);
+  return { first: keep(itinerary.day1?.[0]), last: keep(itinerary[`day${count}`]?.at(-1)) };
 }
 
 // 서버가 반환한 순서를 최대한 유지한다. 고정 장소가 빠진 날에 자리가 없으면

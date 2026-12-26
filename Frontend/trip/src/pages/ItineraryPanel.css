@@ -250,6 +250,8 @@
 }
 
 .rp-planner .rp-actions .save-dropdown-wrapper {
+  align-items: center;
+  gap: 4px;
   margin: 0;
 }
 
@@ -280,19 +282,45 @@
   font-weight: 600;
 }
 
-.rp-planner .rp-primary:has(+ .btn-save-toggle) {
-  border-radius: 10px 0 0 10px;
-}
-
 .rp-planner .save-dropdown-wrapper .rp-primary {
   flex: 1;
 }
 
 .rp-planner .rp-actions .btn-save-toggle {
-  flex: 0 0 46px;
-  background: var(--rp-blue);
-  border-left: 1px solid #ffffff66;
+  flex: none;
+  width: auto;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rp-ink);
+  font-size: 15px;
+  font-weight: 600;
 }
+
+.rp-planner .rp-actions .btn-save-toggle:focus:not(:focus-visible) { outline: none; }
+
+/* 저장 말고 다른 동작. 날짜나 순서를 바꾸는 일은 열어야 보인다 */
+.rp-planner .save-dropdown-menu {
+  bottom: calc(100% + 8px);
+  width: 100%;
+  padding: 2px 16px;
+  border: 1px solid var(--rp-line);
+}
+.rp-planner .save-dropdown-menu[hidden] { display: none; }
+.rp-planner .save-dropdown-item {
+  min-height: 48px;
+  padding: 12px 0;
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rp-planner .save-dropdown-menu > button + button,
+.rp-planner .save-dropdown-menu > p + button { border-top: 1px solid var(--rp-line); }
+.rp-planner .save-dropdown-item:disabled { color: #59697c; }
+
+.rp-planner .rp-save-failed { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+.rp-planner .rp-save-failed strong { color: #a3261b; }
 
 .rp-planner .rp-primary:disabled {
   background: #edf1f6;
@@ -345,24 +373,6 @@
   letter-spacing: -1px;
   color: var(--rp-blue);
   text-decoration: none;
-}
-
-.rp-planner .rp-save {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 8px;
-  border: 1px solid var(--rp-blue);
-  border-radius: 10px;
-  background: white;
-  color: var(--rp-blue);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.rp-planner .rp-save:disabled {
-  border-color: var(--rp-line);
-  color: #59697c;
-  cursor: not-allowed;
 }
 
 .rp-planner :is(.rp-save-reason, .rp-login-tip) {
@@ -436,8 +446,26 @@
   color: white;
 }
 
-.rp-planner :is(.rp-photo-switch, .rp-target-label, .rp-period, .rp-calendar-number, .rp-weekday,
-                .rp-stop-title, .rp-count, .rp-review-label) {
+/* 사진과 출처는 함께 접는다. 같은 목록을 유지해 전환할 때 사진을 다시 요청하지 않는다. */
+.rp-planner .rp-compact .result-photo { display: none; }
+
+/* 바로 전에 지운 장소를 되돌리는 줄. 저장 단추 바로 위에 붙는다. */
+.rp-planner .rp-undo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 4px var(--rp-pad);
+  background: var(--rp-tint);
+  color: var(--rp-ink);
+  font-size: 15px;
+}
+.rp-planner .rp-actions .rp-undo { margin: -8px calc(-1 * var(--rp-pad)) 8px; }
+.rp-planner .rp-undo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rp-planner .rp-undo button { flex: none; min-height: 40px; padding: 0; border: 0; background: none; color: var(--rp-blue); font: inherit; font-weight: 700; }
+
+.rp-planner :is(.rp-target-label, .rp-period, .rp-calendar-number, .rp-weekday,
+                .rp-count, .rp-review-label) {
   display: none;
 }
 
@@ -490,6 +518,7 @@
     font-size: 13px;
     font-weight: 600;
   }
+  .rp-planner .rp-photo-switch b { display: none; }
   .rp-planner .rp-photo-switch span {
     display: flex;
     width: 32px;
@@ -583,8 +612,7 @@
     gap: 10px;
   }
   .rp-planner .day-title { border: none; padding: 0; color: var(--rp-ink); }
-  .rp-planner .day-original { display: none; }
-  .rp-planner .rp-stop-title { display: flex; align-items: baseline; gap: 10px; letter-spacing: -.05em; }
+  .rp-planner .rp-stop-title { gap: 10px; letter-spacing: -.05em; }
   .rp-planner .rp-stop-date, .rp-planner .rp-count {
     color: var(--rp-muted);
     font-size: 12.5px;
@@ -657,8 +685,6 @@
   .rp-planner .itinerary-scroll .result-rating { font-size: 12px; color: var(--rp-muted); gap: 4px; }
   .rp-planner .itinerary-scroll .result-rating span { color: inherit; margin: 0; }
   .rp-planner .itinerary-scroll .result-rating[data-unrated] { display: none; }
-  /* 사진과 출처는 함께 접는다. 같은 목록을 유지해 전환할 때 사진을 다시 요청하지 않는다. */
-  .rp-planner .rp-compact .result-photo { display: none; }
   .rp-planner .rp-compact .result-card { min-height: 60px; padding-block: 7px; }
   .rp-planner .rp-compact .result-info {
     display: grid;
@@ -679,8 +705,7 @@
   }
   .rp-planner .itinerary-scroll .result-add-btn { order: 2; flex: none; font-size: 22px !important; font-weight: 400; }
   .rp-planner .itinerary-scroll .result-add-btn:hover { --remove-bg: #fff0f0; --remove-ink: #a22020; }
-  .rp-planner .rp-primary { padding-inline: 19px; justify-content: space-between; border-radius: 8px; }
-  .rp-planner .rp-primary:not(:disabled):not(:has(+ .btn-save-toggle))::after { content: "→"; font: 23px/1 Arial; }
+  .rp-planner .rp-primary { border-radius: 8px; }
   .rp-planner .rp-secondary { font-size: 13px; }
   .sidebar-toggle-btn.rp-fold {
     flex-basis: 28px;
@@ -735,6 +760,19 @@
   }
   .rp-planner .rp-days { padding-top: 8px; }
   .rp-planner .rp-days-label { margin: 0; }
+  .rp-planner .rp-photo-switch {
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 0;
+    background: transparent;
+    color: var(--rp-blue);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .rp-planner .rp-photo-switch b { font-weight: inherit; }
+  .rp-planner .rp-trip-edit { order: 1; }
 
   /* 손가락으로 누르는 버튼. 크기만 키우고 장소 이름 자리는 카드 여백에서 얻는다. */
   .rp-planner .rp-trip-edit,
@@ -769,7 +807,30 @@
   .rp-planner .rp-day small { font-size: 11px; }
 }
 
-/* 가로로 든 휴대폰처럼 낮은 화면: 목록 전체를 스크롤하고 저장 버튼은 아래 한 줄에 둔다 */
+/* 휴대폰과 낮은 화면: 위쪽 날짜와 안내를 목록과 함께 스크롤해 목록 칸을 넓힌다. 저장 버튼은 아래에 남는다 */
+@media (max-width: 840px), (max-height: 600px) {
+  /* 고정된 탭과 저장 줄 밑으로 초점이 숨지 않게 그만큼 비우고 스크롤한다 */
+  .sidebar.rp-planner:has(.itinerary-tab) { overflow-y: auto; scroll-padding-block: 64px 80px; }
+  .rp-planner .itinerary-tab { flex: 1 0 auto; overflow: visible; }
+  .rp-planner .itinerary-scroll { flex: 1 0 auto; overflow: visible; }
+  .rp-planner .rp-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+    background: white;
+  }
+}
+@media (max-width: 840px) {
+  .rp-planner:has(.itinerary-tab) .sidebar-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: white;
+  }
+}
+
+/* 가로로 든 휴대폰처럼 낮은 화면: 저장 버튼을 한 줄에 둔다 */
 @media (max-height: 600px) {
   .rp-planner .sidebar-tabs button { min-height: 44px; }
   .rp-planner .rp-days { padding-block: 4px; }
@@ -781,31 +842,24 @@
   /* 검색창은 고정돼 있어 탭까지 스크롤하면 탭을 덮는다. 제목·날짜를 고칠 때만 전체를 스크롤한다. */
   .sidebar.rp-planner:has(.search-tab):not(:has(.rp-trip-form)) { overflow: hidden; }
   .rp-planner:not(:has(.rp-trip-form)) .search-tab { min-height: 0; }
-  .rp-planner .itinerary-tab { flex: 1 0 auto; overflow: visible; }
-  .rp-planner .itinerary-scroll { flex: 1 0 auto; overflow: visible; padding-block: 8px; }
+  .rp-planner .itinerary-scroll { padding-block: 8px; }
   .rp-planner .rp-note { margin-top: 6px; }
   .rp-planner .rp-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     gap: 0 8px;
     padding-block: 6px max(6px, env(safe-area-inset-bottom));
-    background: white;
   }
   .rp-planner .rp-actions > * { flex: 1 1 100%; }
-  .rp-planner .rp-actions > :is(.save-dropdown-wrapper, .rp-save, .rp-secondary) { flex: 1 1 0; width: auto; margin: 0; }
-  .rp-planner .rp-actions :is(.rp-primary, .rp-save) { min-height: 44px; font-size: 14px; }
+  .rp-planner .rp-actions > :is(.save-dropdown-wrapper, .rp-secondary) { flex: 1 1 0; width: auto; margin: 0; }
+  .rp-planner .rp-actions .rp-primary { min-height: 44px; font-size: 14px; }
   .rp-planner .rp-actions .rp-primary { padding-inline: 12px; }
   .rp-planner .rp-actions .rp-save-reason { order: 1; margin: 4px 0 0; font-size: 12px; }
-  .rp-planner .rp-pin-guide { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .rp-planner .rp-actions > .rp-pin-guide { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-height: 600px) and (min-width: 841px) {
   .rp-planner .rp-day { display: flex; align-items: center; justify-content: center; flex-basis: 64px; min-height: 40px; }
   .rp-planner .rp-day-options { padding-top: 0; }
-  .rp-planner .rp-actions .rp-primary { justify-content: center; }
-  .rp-planner .rp-actions .rp-primary::after { display: none; }
 }
 
 /* 일정의 장소별 날짜 고정과 직전 버전 비교 */
@@ -830,11 +884,12 @@
 .rp-planner .rp-pin:hover, .rp-planner .rp-pin[aria-pressed=true] { color: var(--rp-blue); }
 .rp-planner .rp-pin[aria-pressed=true] svg { transform: none; fill: currentColor; }
 .rp-planner .rp-pin-guide {
-  margin: 0 0 10px;
+  margin: 0;
   color: var(--rp-muted);
   font-size: 13px;
-  text-align: center;
+  line-height: 1.5;
 }
+.rp-planner .save-dropdown-menu .rp-pin-guide { margin: -10px 0 12px; }
 .rp-planner .rp-compare-link {
   padding: 8px 0;
   margin-right: 22px;

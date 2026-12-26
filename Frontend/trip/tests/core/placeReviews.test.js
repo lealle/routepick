@@ -33,11 +33,20 @@ function google({ reviews = five, count = 1234, hold = false } = {}) {
   return { Place, asked, infos, replies };
 }
 
+/** 크기 변화를 지켜보는 요소들. size로 크기를 바꾸고 알린다. */
+const watched = new Map();
+class ResizeObserver {
+  constructor(run) { this.run = run; }
+  observe(element) { this.element = element; watched.set(element, this.run); }
+  disconnect() { watched.delete(this.element); }
+}
+const size = (scrollHeight, clientHeight) => watched.forEach((run, element) => { Object.assign(element, { scrollHeight, clientHeight }); run(); });
+
 async function openInfo(place, lib = google()) {
   const props = { place, position: null, visitDate: { label: '12/31 (목)', weekday: '목' }, onAdd: (item) => { props.added = item; return true; }, onClose() {} };
   const ui = await openScreen('components/PlaceInfo.jsx', {
     props, nested: { PlaceReviews: 'components/PlaceReviews.jsx' }, modules: { 'react-google-maps': { useMapsLibrary: () => lib } },
-    document: { addEventListener() {}, removeEventListener() {} },
+    document: { addEventListener() {}, removeEventListener() {} }, window: { ResizeObserver },
   });
   await ui.settle();
   const show = async (next) => { props.place = next; ui.refresh(); await ui.settle(); };
@@ -95,6 +104,28 @@ test('글, 사진, 별점, 링크가 없는 리뷰도 건너뛰지 않는다', a
   assert.equal(items(ui).length, 2);
   assert.match(ui.text, /이름만/);
   assert.doesNotMatch(ui.text, /undefined|null|NaN/);
+});
+
+test('더 보기는 글이 잘린 동안에만 있고, 창의 폭이 바뀌면 다시 잰다', async () => {
+  watched.clear(); // 앞의 테스트가 연 화면은 세지 않는다
+  const { ui } = await openInfo(poi('v1'), google({ reviews: [review(1)] }));
+  await ui.press(row(ui));
+  const more = (label) => ui.find((node) => node.type === 'button' && node.props.children === label)[0];
+  assert.equal(more('더 보기'), undefined);
+  size(400, 90); // 목록을 펼쳐 정보 창이 좁아졌다
+  await ui.settle();
+  assert.ok(more('더 보기'));
+  size(45, 45); // 다시 넓어졌다
+  await ui.settle();
+  assert.equal(more('더 보기'), undefined);
+  size(200, 90);
+  await ui.settle();
+  await ui.press(more('더 보기'));
+  size(200, 200); // 펼치면 잘린 글이 없지만 줄일 수 있어야 한다
+  await ui.settle();
+  assert.ok(more('줄이기'));
+  ui.close();
+  assert.equal(watched.size, 0);
 });
 
 test('접었다 펴거나 다른 화면에서 다시 열어도 새로고침 전까지 한 번만 묻는다', async () => {

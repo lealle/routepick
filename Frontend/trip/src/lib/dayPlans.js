@@ -41,7 +41,8 @@ export function choose(state, day, target, otherPlans) {
   const places = distinctIds(Object.values(rest).flat(), target.places);
   const locks = new Map(state.locks);
   leaving.forEach(({ id }) => locks.delete(id));
-  places.forEach(({ id }, i) => { if (target.locks?.[i]) locks.set(id, target.locks[i]); });
+  // 저장했던 안에는 locks가 없다. 저장한 날짜는 지킨다(lib/itinerary.js의 lockAssigned).
+  places.forEach(({ id }, i) => { const lock = target.locks ? target.locks[i] : 'chosen'; if (lock) locks.set(id, lock); });
   return {
     itinerary: { ...state.itinerary, [day]: places },
     dayInfo: { ...state.dayInfo, [day]: { ...infoOf(state.dayInfo, day), plan: target.plan, otherPlans } },

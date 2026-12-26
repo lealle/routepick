@@ -24,10 +24,11 @@ export function placeLink(place) {
   return text && linkOf('search', { query: text, query_place_id: id });
 }
 
-/** 구간 { from, to, mode }의 길찾기 링크. 한쪽이라도 어디인지 모르면 null. mode는 저장 형식의 수단이다. */
+/** 구간 { from, to, mode }의 길찾기 링크. from을 주지 않으면 Google이 지금 있는 곳에서 찾는다. 어디인지 모르는 곳이 있으면 null. mode는 저장 형식의 수단이다. */
 export function directionsLink({ from, to, mode }) {
-  const [start, end] = [spotOf(from), spotOf(to)];
-  return start.text && end.text && linkOf('dir', {
-    origin: start.text, origin_place_id: start.id, destination: end.text, destination_place_id: end.id, travelmode: TRAVEL_MODES[mode],
+  const [start, end] = [from && spotOf(from), spotOf(to)];
+  if ((start && !start.text) || !end.text) return null;
+  return linkOf('dir', {
+    origin: start?.text, origin_place_id: start?.id, destination: end.text, destination_place_id: end.id, travelmode: TRAVEL_MODES[mode],
   });
 }

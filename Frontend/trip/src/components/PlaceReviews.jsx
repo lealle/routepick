@@ -13,10 +13,11 @@ const ReviewText = ({ text }) => {
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
   useEffect(() => {
-    const measure = () => setCut(box.current?.scrollHeight > box.current?.clientHeight + 1);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    // 창 크기가 그대로여도 목록을 여닫으면 정보 창의 폭이 바뀐다. 지켜보기 시작할 때도 한 번 잰다.
+    const element = box.current;
+    const observer = new window.ResizeObserver(() => setCut(element.scrollHeight > element.clientHeight + 1));
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
   return (
     <>

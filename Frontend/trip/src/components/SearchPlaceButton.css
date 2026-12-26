@@ -82,6 +82,7 @@
   background: var(--rp-tint);
 }
 .rp-planner .search-results-list .result-add-btn:hover { color: white; background: var(--rp-blue); }
+.rp-planner .search-results-list .result-add-btn[aria-disabled] { color: #1b6b3f; background: none; cursor: default; }
 .rp-planner .search-empty { color: var(--rp-muted); font-size: 14px; }
 .reSearch-btn-box.rp-map-tip {
   background: white;

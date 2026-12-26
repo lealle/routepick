@@ -6,7 +6,7 @@ import MapPage from './pages/MapPage.jsx';
 import { useEffect } from 'react';
 import { useLocation, useParams } from 'react-router-dom'; // 1. useLocation 추가 12-2
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
-import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, unlockDay } from './lib/itinerary.js';
+import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, tripEnds, unlockDay } from './lib/itinerary.js';
 import { dropStaleTravel } from './lib/dayInfo.js';
 import { orderByLodging } from './lib/lodging.js';
 import { chosenPlans, sameItinerary } from './lib/dayPlans.js';
@@ -104,7 +104,8 @@ const App = () => {
   /* ============================================================
      📍 장소 검색창에서 직접 검색
   ============================================================ */
-  const handleManualSearch = (place) => {
+  // 검색으로 받은 장소를 목록에 쓰는 모양으로 바꾼다. 위치를 모르면 null.
+  const toSearchResult = (place) => {
     // 좌표를 여러 방식으로 안전하게 꺼내도록 개선함
     const lat = 
     place.geometry?.location?.lat?.() ??
@@ -120,10 +121,7 @@ const App = () => {
     place.longitude ??
     null;
 
-    if (lat === null || lng === null) {
-      notify("장소 정보를 가져올 수 없습니다.", 'error');
-      return;
-    }
+    if (lat === null || lng === null) return null;
     const photoUrl = 
       place.photos?.[0]?.getUrl({ maxWidth: 500, maxHeight: 500 }) ?? null;
      
@@ -138,7 +136,7 @@ const App = () => {
           ]
         : [];
 
-    const newPlace = {
+    return {
       id: place.place_id || Date.now().toString(),
       name: place.name || "이름없음",
       formatted_address: place.formatted_address || "",  // 주소 필드 추가
@@ -151,9 +149,16 @@ const App = () => {
       type: 'searched'
       
     };
+  };
 
-    setMapCenter({ lat, lng });
-    setSearchResults([newPlace]);
+  const handleManualSearch = (places) => {
+    const found = places.map(toSearchResult).filter(Boolean);
+    if (!found.length) {
+      notify("장소 정보를 가져올 수 없습니다.", 'error');
+      return;
+    }
+    setMapCenter({ lat: found[0].lat, lng: found[0].lng });
+    setSearchResults(found);
     setActiveTab('search');
     setShowButton(false);
   };
@@ -245,8 +250,9 @@ const handleOptimize = async () => {
 
     // 서버가 fixed_day를 모르는 경우(예제 AI)에도 날짜는 지킨다. 이미 지켜졌으면 아무것도 바꾸지 않는다.
     const assigned = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
-    // 서버는 숙소를 모른다. 숙소가 있는 날은 숙소에서 출발해 숙소로 돌아오는 순서로 다시 정한다.
-    const optimized = dropStaleTravel(itineraryByDay, orderByLodging(assigned, latestDayInfo.current, dayCount));
+    // 서버는 숙소와 떠나는 공항을 모른다. 숙소에서 출발해 돌아오고, 고정한 첫날의 첫 장소와 마지막 날의 끝 장소를 지키는 순서로 다시 정한다.
+    const optimized = dropStaleTravel(itineraryByDay,
+      orderByLodging(assigned, latestDayInfo.current, dayCount, tripEnds(itineraryByDay, dayCount, lockedIds)));
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
       itinerary: itineraryByDay, lockedIds, isOptimized, plans: chosenPlans(dayInfo),

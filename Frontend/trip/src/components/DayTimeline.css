@@ -8,6 +8,9 @@
   .itinerary-wrapper .day-box { --soft: color-mix(in srgb, var(--day-color, #1565c0) 32%, white); }
 }
 
+.rp-stop-title { display: flex; align-items: baseline; gap: 8px; }
+.rp-stop-date { color: #4a5361; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+
 .rp-clock {
   flex: none;
   width: var(--rail);
