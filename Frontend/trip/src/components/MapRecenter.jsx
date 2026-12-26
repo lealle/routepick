@@ -3,6 +3,7 @@ import { useMap } from '@vis.gl/react-google-maps';
 import { flyToPlace } from '../lib/mapFlight';
 
 const MIN_WIDTH = 160; // 휴대폰에서 패널을 펼치면 지도 폭이 36px쯤 남는다. 이때 맞추면 세계 지도까지 작아진다
+const [FAR_ZOOM, STOP_ZOOM] = [12, 14]; // 한 곳만 볼 때 이보다 멀리 있으면 어디인지 알 수 있을 만큼 다가간다
 const SETTLE_MS = 200; // 패널이 접히는 동안에는 폭이 계속 바뀐다
 
 const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) => {
@@ -46,7 +47,9 @@ const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection }) 
     if (!first) return;
     waiting.current = null;
     if (!stops.some(p => p.lat !== first.lat || p.lng !== first.lng)) {
-      map.panTo({ lat: first.lat, lng: first.lng });
+      const at = { lat: first.lat, lng: first.lng };
+      if (stops.length && map.getZoom() < FAR_ZOOM) map.moveCamera({ center: at, zoom: STOP_ZOOM });
+      else map.panTo(at);
       return;
     }
     // 경로를 처음 열거나 일정 자체가 바뀌었을 때만 맞춘다. 사용자 확대와 이동은 유지한다.

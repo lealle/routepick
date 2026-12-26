@@ -194,3 +194,17 @@ test('여행 중에는 날짜 줄에서 오늘을 알아볼 수 있다', async (
   const labels = (ui) => ui.find('day-bar')[0].props.children.map(({ props }) => [props.children, props['aria-label']]);
   assert.deepEqual(labels(await openTrip(t, at(28, 10))), [['12/27 일', '1일차 12/27 (일)'], ['12/28 오늘', '2일차 12/28 (월) 오늘'], ['12/29 화', '3일차 12/29 (화)']]);
 });
+
+test('화면을 켜 둔 채 날이 바뀌면 고른 날 대신 새 오늘을 지도에 보이고, 전체를 골랐으면 전체로 둔다', async (t) => {
+  for (const [name, button, expected] of [['고른 날', (ui) => ui.find('day-bar')[0].props.children[0], ['장소 5']], ['전체', (ui) => ui.find('day-all')[0], ['장소 1', '장소 2', '장소 3', '장소 4', '장소 5']]]) {
+    await t.test(name, async (inner) => {
+      const ui = await openTrip(inner, at(28, 23, 30));
+      assert.deepEqual(mapPlaces(ui), ['장소 3', '장소 4']);
+      await ui.press(button(ui));
+      inner.mock.timers.tick(60 * 60 * 1000);
+      await ui.settle();
+      assert.deepEqual(mapPlaces(ui), expected);
+      assert.equal(scrolledDays(ui).at(-1), 'day3', '목록은 새 오늘로 옮긴다');
+    });
+  }
+});

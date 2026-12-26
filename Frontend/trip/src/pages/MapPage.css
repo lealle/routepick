@@ -747,6 +747,8 @@
   .trip-detail .map-container {
     flex: 0 0 40%;
   }
+  /* 낮은 지도에서는 색 안내가 핀을 가린다. 날짜는 핀의 번호와 묶음에도 적혀 있다. */
+  .trip-detail .rp-route-legend { display: none; }
   .trip-detail .sidebar {
     flex: 1;
     width: 100%;
