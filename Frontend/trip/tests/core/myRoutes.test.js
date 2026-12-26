@@ -94,6 +94,15 @@ test('로그인하지 않았으면 요청을 보내지 않고 로그인을 안�
   assert.ok(ui.find((node) => node.props.to === '/login').length > 0);
 });
 
+test('여행 목록의 상세와 공유 버튼을 일정 이름으로 구분할 수 있다', async () => {
+  const ui = await open(() => [route(1), route(2)]);
+  await ui.settle();
+  for (const [button, action] of [['btn-detail', '자세히 보기'], ['btn-share', '공유하기']]) {
+    assert.deepEqual(ui.find(button).map(node => node.props['aria-label']),
+      [1, 2].map(n => `합성 일정 ${n} ${action}`));
+  }
+});
+
 test('실제 일정만 순서대로 그리고, 요청은 한 번이며 상세로 이동한다', async () => {
   const urls = [];
   const ui = await open((url) => { urls.push(url); return [route(3), route(1), route(2)]; });
@@ -333,11 +342,11 @@ test('저장을 기다리는 동안 같은 하트를 또 눌러도 요청은 한
   assert.deepEqual(hearts(ui), ['heart-on']);
 });
 
-test('새 일정, 삭제, 하트는 키보드로 누를 수 있는 이름 있는 단추다', async () => {
+test('새 일정과 여행별 동작은 키보드로 누를 수 있는 이름 있는 단추다', async () => {
   const ui = await open(() => [route(1)]);
   await ui.settle();
   assert.equal(ui.find('history-card2')[0].type, 'button');
   const names = ui.find('button').map((node) => node.props['aria-label']).filter(Boolean);
-  assert.deepEqual(names, ['합성 일정 1 삭제', '합성 일정 1 하트']);
+  assert.deepEqual(names, ['합성 일정 1 하트', '합성 일정 1 자세히 보기', '합성 일정 1 공유하기', '합성 일정 1 삭제']);
   assert.equal(heartButtons(ui)[0].props['aria-pressed'], false);
 });
