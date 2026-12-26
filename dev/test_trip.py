@@ -128,6 +128,12 @@ class TripLauncher(unittest.TestCase):
         code, _, files = self.backup(codes={"start": 1})
         self.assertEqual((code, len(files)), (2, 1))
 
+    def test_automatic_backups_land_beside_the_manual_ones(self):
+        compose = (Path(__file__).resolve().parent.parent / "compose.trip.yaml").read_text(encoding="utf-8")
+        # The volume itself is not a backup: a copy inside it is lost with it.
+        self.assertIn(f"- ../{trip.BACKUPS.name}:/backup", compose)
+        self.assertIn("APP_BACKUPFOLDER: /backup", compose)
+
     def test_tunnel_refuses_without_mails(self):
         for text in (None, "", "# nobody yet\n"):
             if text is not None:

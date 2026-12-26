@@ -446,7 +446,9 @@ python -B dev/trip.py tunnel
 
 ### 백업과 되돌리기
 
-여행 전, 일정을 크게 고친 뒤, 새 코드를 넣기 전에 백업한다. 서버가 켜져 있으면 복사하는 동안 잠깐 껐다가 다시 켠다.
+서버가 켜져 있는 동안 한 시간마다 저절로 백업한다. 서버를 멈추지 않으며, 저장소 옆 `routepick-backup` 폴더에 `auto-날짜-시각.zip`으로 쌓이고 7일이 지나면 지워진다. 서버가 꺼져 있으면 새로 만들지도 지우지도 않으므로, 서버를 더 쓰지 않을 때는 30일 안에 직접 지운다.
+
+여행 전, 일정을 크게 고친 뒤, 새 코드를 넣기 전에는 직접 백업한다. 서버가 켜져 있으면 복사하는 동안 잠깐 껐다가 다시 켠다.
 
 ```powershell
 python -B dev/trip.py backup
@@ -461,6 +463,13 @@ python -B dev/trip.py backup
 python -B dev/trip.py stop
 docker cp ..\routepick-backup\trip-20261226-210000.mv.db routepick-trip-api-1:/data/routepick.mv.db
 docker start routepick-trip-ai-1 routepick-trip-api-1 routepick-trip-web-1
+```
+
+저절로 만든 백업으로 되돌릴 때는 먼저 압축을 풀고, `docker cp`에 풀린 파일을 넣는다. 다 쓴 뒤에는 `restore` 폴더를 지운다.
+
+```powershell
+Expand-Archive ..\routepick-backup\auto-20261226-210000.zip ..\routepick-backup\restore
+docker cp ..\routepick-backup\restore\routepick.mv.db routepick-trip-api-1:/data/routepick.mv.db
 ```
 
 실행기 검사는 `python -B dev/test_trip.py`다. 컨테이너와 터널은 켜지 않는다.

@@ -8,6 +8,11 @@ services:
     restart: unless-stopped
     environment:
       APP_CORS_ALLOWEDORIGINS: "http://127.0.0.1:5175,http://localhost:5175"
+      # Copies the database every hour while it runs and deletes copies older than a week.
+      APP_BACKUPFOLDER: /backup
+    volumes:
+      # Outside the volume and the repository, next to the copies made by trip.py backup.
+      - ../routepick-backup:/backup
   web:
     restart: unless-stopped
     command: ["sh", "-c", "npm run build && exec npm run preview -- --host 0.0.0.0 --port 5173 --strictPort"]
