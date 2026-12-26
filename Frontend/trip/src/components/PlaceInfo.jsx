@@ -4,7 +4,7 @@ import { isDemoPlace } from '../lib/demoPlaces';
 import { googlePlaceIdOf } from '../lib/itinerary';
 import { placeLink } from '../lib/mapLinks';
 import { loadPlaceInfo, receivedPlace } from '../lib/mapsPlaces';
-import { hoursOn } from '../lib/openingHours';
+import { basisText, hoursOn } from '../lib/openingHours';
 import { hasPosition } from '../lib/placeDetails';
 import PlacePhoto from './PlacePhoto';
 import PlaceReviews from './PlaceReviews';
@@ -27,7 +27,7 @@ const InfoPhoto = ({ source }) => {
 
 /**
  * 지도에서 누른 장소의 정보. 담기를 눌러야 onAdd를 부른다.
- * position은 이미 담긴 자리(글자)이고 없으면 null, visitDate는 영업시간을 볼 날 { label, weekday }이다.
+ * position은 이미 담긴 자리(글자)이고 없으면 null, visitDate는 영업시간을 볼 날 { label, weekday, iso }이다.
  * lodging은 이 장소가 숙소인 밤(글자)이다. 숙소여도 방문할 곳으로 담을 수 있다.
  * actions는 아래쪽에 더할 단추를 돌려주는 함수다. 담을 때와 같은 장소를 받고, 아직 모르면 null을 받는다.
  */
@@ -91,7 +91,7 @@ const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, action
   const reviews = [place.reviews, place.user_ratings_total, info?.user_ratings_total].find((n) => typeof n === 'number' && n > 0);
   const canReview = Boolean(googleId) && reviews > 0;
   const link = placeLink({ ...(known ?? place), name, place_id: googleId });
-  const hours = hoursOn(info?.openingPeriods, visitDate.weekday);
+  const hours = hoursOn(info?.openingPeriods, visitDate.weekday, { current: info?.currentHours, date: visitDate.iso });
   const photoSource = [place, info].find((item) => item?.photos?.length || item?.photo_reference || item?.photoUrl);
 
   return (
@@ -114,7 +114,7 @@ const PlaceInfo = ({ place, position, lodging, visitDate, onAdd, onClose, action
         {hours && (
           <p>{visitDate.label} {hours.closed
             ? <strong className="rp-info-closed">이날은 쉽니다</strong>
-            : hours.text} <small>평소 영업시간 기준</small></p>
+            : hours.text} <small>{basisText(hours)}</small></p>
         )}
         {failed && (
           <p role="alert">장소 정보를 가져올 수 없습니다. <button type="button" className="rp-info-retry" onClick={() => setFailedId(null)}>다시 시도</button></p>

@@ -9,19 +9,20 @@ const RADIUS = 700; // 주변 맛집의 처음 반경과 같아야 이미 받은
 const TYPES = ['tourist_attraction', 'restaurant'];
 const LIMIT = 3;
 
-/** 위치 주변의 관광지와 음식점. 처음 찾는 자리면 종류마다 한 번씩, 많아야 두 번 묻는다. [{ place, openingPeriods }] */
+/** 위치 주변의 관광지와 음식점. 처음 찾는 자리면 종류마다 한 번씩, 많아야 두 번 묻는다. [{ place, openingPeriods, currentHours }] */
 export async function findAround(lib, { lat, lng }) {
   const lists = await Promise.all(TYPES.map((type) => nearbyOnce(lib, { lat, lng }, RADIUS, type)));
   const found = new Map();
   lists.forEach((items, i) => items.forEach((item) => {
     if (found.has(item.place_id)) return;
+    const { openingPeriods, currentHours } = receivedPlace(item.place_id) ?? {};
     found.set(item.place_id, {
       place: {
         id: item.place_id, name: item.name, lat: item.geometry.location.lat(), lng: item.geometry.location.lng(),
         formatted_address: item.formatted_address, rating: item.rating || 0, reviews: item.user_ratings_total || 0,
         photos: item.photos, types: item.types, type: TYPES[i],
       },
-      openingPeriods: receivedPlace(item.place_id)?.openingPeriods,
+      openingPeriods, currentHours,
     });
   }));
   return [...found.values()];
@@ -35,14 +36,14 @@ const scoreOf = ({ place, distance }) => {
 
 /**
  * 대신 갈 곳을 세 곳까지 고른다. [{ place, distance(m), hours }]
- * 일정에 있는 곳과 weekday에 쉬는 곳은 뺀다. 관광지와 음식점이 모두 있으면 적어도 한 곳씩 넣는다.
+ * 일정에 있는 곳과 방문할 날(요일 weekday, 날짜 date)에 쉬는 곳은 뺀다. 관광지와 음식점이 모두 있으면 적어도 한 곳씩 넣는다.
  */
-export function pickAlternatives(found, { center, itinerary, weekday }) {
+export function pickAlternatives(found, { center, itinerary, weekday, date }) {
   const ranked = found
     .filter(({ place }) => !hasPlace(itinerary, place))
-    .map(({ place, openingPeriods }) => ({
+    .map(({ place, openingPeriods, currentHours }) => ({
       place, distance: calcDistance(center.lat, center.lng, place.lat, place.lng),
-      hours: weekday ? hoursOn(openingPeriods, weekday) : null,
+      hours: weekday ? hoursOn(openingPeriods, weekday, { current: currentHours, date }) : null,
     }))
     .filter(({ hours }) => !hours?.closed)
     .sort((a, b) => scoreOf(b) - scoreOf(a));

@@ -16,7 +16,7 @@ test('같은 장소는 한 번만 묻고, 키는 주소가 아닌 헤더로 보�
   });
   assert.equal(calls.length, 2);
   assert.ok(calls.every(({ url, headers }) => !url.includes('test-only') && headers['X-Goog-Api-Key'] === 'test-only'));
-  assert.equal(calls[0].headers['X-Goog-FieldMask'], 'displayName,formattedAddress,location,rating,userRatingCount,types,regularOpeningHours');
+  assert.equal(calls[0].headers['X-Goog-FieldMask'], 'displayName,formattedAddress,location,rating,userRatingCount,types,regularOpeningHours,currentOpeningHours,utcOffsetMinutes');
   assert.deepEqual(found.get('a'), { status: 'found', name: '이름', address: '주소', lat: 37.5, lng: 127, rating: 4.5, reviews: 12, types: ['park'] });
 });
 

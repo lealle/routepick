@@ -1,10 +1,11 @@
 // Keep the itinerary's existing view model independent of the Maps JS SDK.
-import { rememberHours } from './openingHours.js';
+import { datedHours, rememberHours } from './openingHours.js';
 
-// 평점과 영업시간은 같은 요금 등급(Enterprise)이다. 항목을 바꾸면 요금 등급도 확인한다.
+// 평점과 두 영업시간은 같은 요금 등급(Enterprise)이고 시차는 그보다 낮다. 항목을 바꾸면 요금 등급도 확인한다.
 // https://developers.google.com/maps/documentation/javascript/place-class-data-fields
+// https://developers.google.com/maps/billing-and-pricing/sku-details/places
 const fields = ['id', 'displayName', 'location', 'formattedAddress', 'rating',
-  'userRatingCount', 'photos', 'types', 'regularOpeningHours'];
+  'userRatingCount', 'photos', 'types', 'regularOpeningHours', 'currentOpeningHours', 'utcOffsetMinutes'];
 
 // 새로고침하기 전까지 받은 장소와 영업시간. 정보 창이 같은 장소를 다시 조회하지 않게 한다. 저장하지 않는다.
 const received = new Map();
@@ -40,8 +41,9 @@ function normalize(place) {
   const openingPeriods = place.regularOpeningHours?.periods?.map(({ open, close }) => ({
     open: pointOf(open), close: close && pointOf(close),
   }));
-  received.set(place.id, { ...result, openingPeriods });
-  rememberHours(place.id, openingPeriods);
+  const currentHours = datedHours(place.currentOpeningHours, place.utcOffsetMinutes);
+  received.set(place.id, { ...result, openingPeriods, currentHours });
+  rememberHours(place.id, openingPeriods, currentHours);
   return result;
 }
 
@@ -114,7 +116,7 @@ export function getDetails({ Place }, id, includeReviews = false) {
   return details(new Place({ id, requestedLanguage: 'ko' }), includeReviews);
 }
 
-/** 이미 받은 장소. openingPeriods에 요일별 영업시간이 있다. 받은 적이 없으면 undefined. */
+/** 이미 받은 장소. openingPeriods에 요일별, currentHours에 날짜별 영업시간이 있다. 받은 적이 없으면 undefined. */
 export const receivedPlace = (id) => received.get(id);
 
 /** 받은 적이 없는 장소만 조회해 receivedPlace로 읽게 한다. 조회 중이면 그 요청을 함께 기다린다. */
