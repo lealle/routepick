@@ -431,3 +431,40 @@ test('담은 곳을 펼쳐 지도가 작아지면 가려진 핀을 지도 안으
   assert.ok(ui.map.pans.some(([, y]) => y > 60), '담은 뒤 하단 지도 표시 위로 핀이 와야 한다');
   assert.equal(ui.asked.length, 1);
 });
+
+test('휴대폰 일정은 시간표로 시작하고 사진 보기로 전환해도 날짜와 방문 순서를 지킨다', async t => {
+  const ui = await open(t);
+  assert.equal(button(ui, '사진 보기')?.props['aria-pressed'], false);
+  const days = () => ui.find('rp-day');
+  await ui.press(days()[1]);
+  await press(ui, '사진 보기');
+  assert.equal(button(ui, '시간표 보기').props['aria-pressed'], true);
+  assert.equal(days()[1].props['aria-pressed'], true);
+  assert.deepEqual(planOf(ui), ['1-1 1', '1-2 2', '2-1 3', '2-2 4']);
+  await press(ui, '시간표 보기');
+  assert.equal(button(ui, '사진 보기').props['aria-pressed'], false);
+  assert.equal(ui.asked.length, 0);
+  assert.equal(ui.log.put.length, 0);
+});
+
+test('휴대폰에서는 담은 곳을 펼쳐 고른 날짜로 한 번만 옮긴다', async t => {
+  const far = google('먼 식당', { lat: 38.5, lng: 128.5 });
+  const ui = await open(t, { nearby: async () => [far], center: { lat: 38.5, lng: 128.5 } });
+  await showMap(ui);
+  await press(ui, '맛집');
+  await press(ui, '먼 식당 담기');
+  await press(ui, '담은 곳 편집');
+  await ui.press(ui.find('rp-day')[1]);
+  const toggle = () => button(ui, '담은 곳 1개');
+  assert.equal(toggle()?.props['aria-expanded'], false);
+  await ui.press(toggle());
+  assert.equal(toggle().props['aria-expanded'], true);
+  await press(ui, '먼 식당 2일차에 추가');
+  assert.equal(toggle(), undefined);
+  assert.deepEqual(planOf(ui), ['1-1 1', '1-2 2', '2-1 3', '2-2 4', '2-3 먼 식당']);
+});
+
+test('데스크톱은 휴대폰 편집 전환 단추가 없다', async t => {
+  const ui = await open(t, { phone: false });
+  assert.equal(button(ui, '사진 보기'), undefined);
+});

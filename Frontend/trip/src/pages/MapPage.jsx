@@ -54,6 +54,7 @@ import DirectionsPolyline from '../components/DirectionsPolyline';
 
 import FoodSidebar from '../components/FoodSidebar';
 import NearbyFoodController from '../components/NearbyFoodController';
+import TripCover from '../components/TripCover';
 import PhoneFinder from '../components/PhoneFinder';
 import { sheetGrip } from '../lib/sheetGrip';
 import './PhoneSheet.css';
@@ -67,6 +68,7 @@ import { distanceText, seatFor } from '../lib/seat';
 import MapClickHandler from '../components/MapClickHandler';
 import './MapPage.css';
 import './ItineraryPanel.css';
+import './PhoneItinerary.css';
 
 // 12/11
 import ButtonGroup from 'react-bootstrap/ButtonGroup';
@@ -464,6 +466,8 @@ const MapPage = ({
     return false;
   };
   // day0은 편집 중에만 쓰는 미지정 목록이다. 날짜와 저장 대상에서는 제외한다.
+  const [album, setAlbum] = useState(false);
+  const [basketOpen, setBasketOpen] = useState(false);
   const [targetDay, setTargetDay] = useState('day0');
   const [showPhotos, setShowPhotos] = useState(readShowPhotos);
   const onAddPlace = (place) => {
@@ -1077,6 +1081,7 @@ const MapPage = ({
   };
   const showInList = place => {
     openPlanner();
+    setBasketOpen(unassigned.some(item => item.id === place.id));
     setPinSelection({ id: place.id });
   };
   // 뒤로 가기는 정보 창, 찾은 곳 순서로 닫고, 다 닫은 뒤에야 편집 화면을 나간다.
@@ -1138,6 +1143,9 @@ const MapPage = ({
     return { title: "아직 담은 장소가 없습니다", text: `가고 싶은 곳을 담으면 ${dayCount}일 코스를 만들 수 있습니다.`, action: findPlaces };
   };
   const notice = getNotice();
+  const phonePlan = mobileSheet && activeTab === 'itinerary' && !notice && !editingTrip;
+  const photoView = phonePlan && showPhotos && album && !(reviewing && showMerged);
+  const editorView = phonePlan && isSidebarOpen ? (photoView ? 'album' : 'timeline') : undefined;
 
   // 거절된 내용 그대로이거나 순서를 다시 확인했을 때만 하나 더 만드는 것을 권한다.
   const isReused = saveKeyReused && (reviewing || content === failedContent);
@@ -1152,6 +1160,7 @@ const MapPage = ({
     if (isReused) return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
     if (!reviewing && review) return "일정이 바뀌었습니다. 저장하면 지금 순서 그대로 반영됩니다.";
     if (!reviewing) {
+      if (mobileSheet) return "저장하면 지금 순서가 반영됩니다. 동선을 바꾸려면 코스 최적화를 선택하세요.";
       return demo ? "더 보기에서 예제 규칙으로 날짜만 나눌 수 있습니다. 실제 경로 계산이 아닙니다." : "지금 순서 그대로 저장합니다. 동선을 줄이려면 더 보기에서 최적화하세요.";
     }
     return {
@@ -1165,6 +1174,9 @@ const MapPage = ({
     }[review.source];
   };
   const note = getNote();
+  const showNote = !totalItineraryCount || demo || saveKeyReused || editConflict
+    || (!phonePlan && (pending || (!reviewing && review)))
+    || (phonePlan && reviewing && review.source !== 'saved');
 
   // 큰 버튼은 언제나 저장이다. 날짜나 순서를 다시 정하는 동작은 같은 자리에 두지 않는다.
   const getPrimaryLabel = () => {
@@ -1200,7 +1212,30 @@ const MapPage = ({
   return (
     <Provider {...providerProps}>
       {/* 저장을 기다리는 동안 고친 내용은 저장에도 초안에도 남지 않으므로, 끝날 때까지 고치지 못하게 한다. */}
-      <div className="mappage-container" inert={isSaving} data-phone-sheet={mobileSheet ? (isSidebarOpen ? 'editor' : 'map') : undefined} data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
+      <div className="mappage-container" data-plan-view={editorView} inert={isSaving} data-phone-sheet={mobileSheet ? (isSidebarOpen ? 'editor' : 'map') : undefined} data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
+        {editorView === 'album' && <TripCover place={itineraryByDay[addDay]?.[0] ?? mergedBeforeOptimize[0]} />}
+        {editorView && (
+          <div className="rp-edit-top">
+            <button type="button" className="rp-edit-name" disabled={isBusy} onClick={() => setEditingTrip(true)}
+              aria-label="제목·날짜 변경"><span>{tripTitle || '나의 여행'}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4" /></svg>
+            </button>
+            {!(reviewing && showMerged) && (
+              <button type="button" className="rp-edit-view" aria-pressed={photoView}
+                aria-label={photoView ? '시간표 보기' : '사진 보기'}
+                onClick={() => {
+                  if (!showPhotos) { keepShowPhotos(true); setShowPhotos(true); }
+                  setAlbum(!photoView);
+                }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  {photoView ? <path d="M3 5h3m3 0h12M3 12h3m3 0h12M3 19h3m3 0h12" /> :
+                    <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-6 4 4 3-3 5 5"/><circle cx="15" cy="8" r="1"/></>}
+                </svg>
+                {photoView ? '시간표 보기' : '사진 보기'}
+              </button>
+            )}
+          </div>
+        )}
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
@@ -1269,7 +1304,7 @@ const MapPage = ({
                     <button type="button" className="rp-photo-switch" role="switch"
                       aria-label="일정에 장소 사진 표시" aria-checked={showPhotos}
                       title={showPhotos ? '사진을 접고 간결한 목록으로 보기' : '장소 사진 펼치기'}
-                      onClick={() => { keepShowPhotos(!showPhotos); setShowPhotos(!showPhotos); }}>
+                      onClick={() => { keepShowPhotos(!showPhotos); setShowPhotos(!showPhotos); setAlbum(false); }}>
                       사진 <b>{showPhotos ? '끄기' : '켜기'}</b><span aria-hidden="true" />
                     </button>
                   )}
@@ -1289,7 +1324,8 @@ const MapPage = ({
                         <Droppable key={key} droppableId={`calendar-${key}`} type="PLACE"
                           isDropDisabled={dropDay !== key}>
                           {(provided, snapshot) => (
-                            <button type="button" className="rp-day" aria-pressed={key === addDay}
+                            <button type="button" className="rp-day" data-current={phonePlan && reviewing && addDay === 'day0' && i === 0 || undefined}
+                              aria-pressed={key === addDay}
                               style={{ '--day-color': DAY_COLORS[i % DAY_COLORS.length] }}
                               ref={provided.innerRef} {...provided.droppableProps}
                               data-drop-target={snapshot.isDraggingOver || undefined}
@@ -1357,6 +1393,7 @@ const MapPage = ({
                       <button type="button" className="rp-compare-link" title="지도에 날짜별 이동 경로를 그립니다"
                         onClick={() => setIsOptimized(true)}>경로 보기</button>
                     )}
+                    {phonePlan && !before && !canShowRoutes && <span className="rp-edit-period">{period}</span>}
                     <div className="rp-views" role="group" aria-label="일정 보기 방식">
                       <button type="button" aria-pressed={!showMerged} onClick={() => setShowMerged(false)}>날짜별</button>
                       <button type="button" aria-pressed={showMerged} onClick={() => setShowMerged(true)}>전체 순서</button>
@@ -1367,7 +1404,7 @@ const MapPage = ({
                   <PlanComparison before={before} after={itineraryByDay} dayInfo={dayInfo} calendar={calendar} period={period}
                     demo={demo} onClose={() => setComparing(false)} onRestore={restore} />
                 )}
-                {!notice && <p className={pending || !totalItineraryCount || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
+                {!notice && <p className={showNote ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
                   {isReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
                   {editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
                 <div ref={itineraryList} className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
@@ -1408,6 +1445,10 @@ const MapPage = ({
                       onChangeTime={changeTime}
                       onChangeDayTime={changeDayTime}
                       onChangeNeed={changeNeed}
+                      phonePlan={phonePlan}
+                      showPhoto={!mobileSheet || showPhotos}
+                      basketOpen={basketOpen}
+                      onToggleBasket={() => setBasketOpen(value => !value)}
                       inEditor
                     />
                   )}
@@ -1426,6 +1467,9 @@ const MapPage = ({
                     {saveFailed && !isSaving && !editConflict && !saveKeyReused && (
                       <p className="rp-save-failed" role="status"><strong>저장을 마치지 못했어요.</strong> 고친 내용은 이 화면에 그대로 있어요.</p>
                     )}
+                    {phonePlan && !pending && canOpenMenu && (
+                      <button className="rp-secondary rp-fast-opt" {...optimizeProps}>{reviewing ? '다시 최적화' : '코스 최적화'}</button>
+                    )}
                     <div className="save-dropdown-wrapper">
                       <button type="button" className="rp-primary" disabled={isBusy}
                         aria-describedby={pending ? 'rp-save-reason' : undefined} onClick={firstClick(pending ? placeAndSave : save)}>
@@ -1437,7 +1481,7 @@ const MapPage = ({
                       )}
                       {canOpenMenu && (
                         <div className="save-dropdown-menu" hidden={!showSaveMenu}>
-                          <button className="save-dropdown-item" {...optimizeProps}>{optimizeLabel}</button>
+                          {!phonePlan && <button className="save-dropdown-item" {...optimizeProps}>{optimizeLabel}</button>}
                           {pinGuide && <p className="rp-pin-guide" id="rp-pin-guide">{pinGuide}</p>}
                           {dayCount > 1 && lockedIds.size > 0 && (
                             <button type="button" className="save-dropdown-item" disabled={isBusy}
@@ -1463,7 +1507,7 @@ const MapPage = ({
                         <p className="rp-save-reason" id="rp-save-reason">
                           날짜를 정하지 않은 장소가 {unassigned.length}곳 있어요. 저장을 누르면 날짜를 고를 수 있어요.
                         </p>
-                        <button className="rp-secondary" {...optimizeProps}>{optimizeLabel}</button>
+                        <button className="rp-secondary rp-fast-opt" {...optimizeProps}>{phonePlan ? '코스 최적화' : optimizeLabel}</button>
                         {pinGuide && <p className="rp-pin-guide" id="rp-pin-guide">{pinGuide}</p>}
                       </>
                     )}
@@ -1541,6 +1585,7 @@ const MapPage = ({
             mapTypeControl={false}
             streetViewControl={false}
             fullscreenControl={!isPhone}
+            cameraControl={isPhone ? !editorView : undefined}
             cameraControlOptions={isPhone ? { position: ControlPosition?.LEFT_BOTTOM } : undefined}
           >
             <MapClickHandler onPlaceSelect={selectMapPlace} />
@@ -1550,7 +1595,7 @@ const MapPage = ({
             {showFoodPanel && selectedPlace && !showNearbyResult && (
               <NearbyFoodController selectedPlace={selectedPlace} type={foodType} radius={foodRadius} onResults={setFoodResults} />
             )}
-            <MapRecenter hold={onPhoneMap} pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && isOptimized ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
+            <MapRecenter compact={Boolean(editorView)} hold={onPhoneMap} pinSelection={pinSelection} focus={mapFocus} center={mapCenter} itinerary={activeTab === 'itinerary' && (isOptimized || editorView) ? itineraryByDay : null} lodgings={lodgingsOf(dayInfo, dayCount)} />
             <HandleMapIdle onIdle={() => setShowButton(true)} />
             
             {showButton && activeTab === "search" && !searchResults.length && (
@@ -1570,7 +1615,7 @@ const MapPage = ({
                 return (
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
-                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} picked={isPhone} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
+                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} picked={isPhone} photoStop={editorView === 'timeline'} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => selectStopPin(place)} />
                     ))}
                     {activeTab === "itinerary" && isOptimized && dayPlaces.map((place, idx) => {

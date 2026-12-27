@@ -4,7 +4,7 @@ import PlacePhoto from './PlacePhoto';
 
 // grip은 번호를 잡고 끌어 옮길 때 번호에 붙이는 속성이다. 카드 전체를 끄는 자리로 두면 손가락 스크롤이 순서를 바꾼다.
 // addedTo는 검색 결과를 이미 담은 자리('2일차', '미지정')다. 있으면 다시 담지 않는다.
-const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, grip, addedTo, showPhoto = true, children }) => {
+const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOptimized, onIndex, indexPressed, grip, addedTo, showPhoto = true, summary, children }) => {
   // 뱃지 스타일 (점심: 주황, 저녁: 보라, 기타: 회색)
   const getBadgeStyle = (type) => {
     if (type.includes('점심')) return { backgroundColor: '#ff9800', color: 'white' };
@@ -101,6 +101,7 @@ const SearchResultItem = ({ place, onAdd, onDelete, onClick, index, isToggleOpti
           </div>
         )}
 
+        {summary}
         {/* 주소 (항상 표시) */}
         <div className="result-sub">
           {place.formatted_address || place.address || place.vicinity || '주소 정보 없음'}

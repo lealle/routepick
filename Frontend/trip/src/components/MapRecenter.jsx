@@ -7,7 +7,7 @@ const [FAR_ZOOM, STOP_ZOOM] = [12, 14]; // 한 곳만 볼 때 이보다 멀리 �
 const SETTLE_MS = 200; // 패널이 접히는 동안에는 폭이 계속 바뀐다
 
 // hold면 일정이 바뀌어도 보던 자리를 둔다. 휴대폰에서 지도를 보며 담을 때 여행 전체로 물러나지 않게 한다.
-const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection, hold = false }) => {
+const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection, compact = false, hold = false }) => {
   const map = useMap();
   const previous = useRef({});
   const waiting = useRef(null); // 지도가 좁아서 미룬 맞춤. 지도가 넓어지면 한 번 실행한다
@@ -60,8 +60,8 @@ const MapRecenter = ({ center, itinerary, lodgings = [], focus, pinSelection, ho
       const { clientWidth, clientHeight } = map.getDiv();
       const side = Math.min(105, Math.floor(clientWidth * .18));
       map.fitBounds(bounds, {
-        top: Math.min(250, Math.floor(clientHeight * .3)),
-        bottom: Math.min(95, Math.floor(clientHeight * .13)), left: side, right: side,
+        top: compact ? Math.min(100, Math.floor(clientHeight * .46)) : Math.min(250, Math.floor(clientHeight * .3)),
+        bottom: compact ? 49 : Math.min(95, Math.floor(clientHeight * .13)), left: side, right: side,
       });
     };
     if (map.getDiv().clientWidth < MIN_WIDTH) waiting.current = fit;

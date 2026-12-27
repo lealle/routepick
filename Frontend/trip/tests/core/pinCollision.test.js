@@ -30,7 +30,7 @@ function scene(t, coords, clientWidth = 1140, clientHeight = 970, about = () => 
   const labels = [];
   coords.forEach(([x,y]) => {
     const label = { dx: 0, dy: 0 };
-    const slot = registerPin(map, () => {}, layout => Object.assign(label, layout));
+    const slot = registerPin(map, value => { label.photo = value; }, layout => Object.assign(label, layout));
     if (about(labels.length)) slot.describe(about(labels.length));
     slot.move(x,y);
     labels.push({ label, slot });
@@ -242,4 +242,23 @@ test('프레임마다 옮기는 자동 이동은 프레임 사이의 idle에 다
   }
   flush();
   assert.equal(labels[0].label.peek.side, 'left');
+});
+
+test('짧은 편집 지도에서 옆에 여유가 있는 핀만 사진을 보여준다', () => {
+  const stop = { x: 196, y: 153, height: 84, ready: true, editorPhoto: true };
+  assert.equal(thumbSlots([stop], 15, 390, 236).has(stop), true);
+  const other = { x: 281, y: 132 };
+  assert.equal(thumbSlots([stop, other], 15, 390, 236).size, 0);
+  assert.equal(thumbSlots([stop], 15, 390, 134).size, 0);
+  assert.equal(thumbSlots([{ ...stop, editorPhoto: false }], 15, 390, 236).size, 0);
+});
+
+test('편집기 첫 배치에서도 사진이 들어가면 보여주고 긴 출처가 겹치면 숨긴다', t => {
+  const { labels: [{ slot, label }], flush } = scene(t, [[160, 182]], 390, 245);
+  slot.ready(true, true);
+  flush();
+  assert.equal(label.photo, 'left');
+  slot.measure(132);
+  flush();
+  assert.equal(label.photo, false);
 });
