@@ -247,6 +247,7 @@ async function openTrip(path, params, dated) {
   const ui = await openScreen(path, { params, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, api: { get, google } });
   await ui.settle();
   const textOf = (node) => (Array.isArray(node) ? node.map(textOf).join('') : typeof node === 'object' ? textOf(node?.props?.children) : node ?? '');
+  ui.close(); // 상세의 시계가 계속 돌아 검사가 끝나지 않는다
   assert.equal(ui.log.google.length, 3, '장소마다 한 번만 묻는다');
   return { problems: ui.find('rp-hours-problem').map(textOf), notes: ui.find('rp-hours-note').map(textOf) };
 }

@@ -75,7 +75,7 @@ async function home(t, { trips = [night(1)], routes = { 1: route() }, phone = tr
   const asked = [];
   const ui = await openScreen('components/TodayTrip.jsx', { props: { phone }, nested: { TripHome: 'components/TripHome.jsx' }, user, viteEnv, api: { get: (url, options) => {
     asked.push({ url, options });
-    if (url.includes('/member/')) return typeof trips === 'function' ? trips(url) : trips;
+    if (url.includes('/member/')) return typeof trips === 'function' ? trips(url, options) : trips;
     const id = Number(DETAIL.exec(url)[1]);
     const found = routes[id];
     return typeof found === 'function' ? found() : found ?? route({}, id);
@@ -323,4 +323,67 @@ test('상세는 저장한 안으로 끝을 정하고, 다른 안을 눌러 봐�
   await ui.settle();
   assert.deepEqual(ui.find('map-pin').filter(({ props }) => !props.faint).map(({ props }) => props.place.name), ['가까운 곳']);
   assert.match(ui.find('today-bar').map(textOf).join(), /3일차/);
+});
+
+test('여행 전에 연 상세를 켜 두면 첫날 자정에 1일차가 오늘이 된다', async (t) => {
+  for (const phone of [true, false]) {
+    await t.test(phone ? '휴대폰' : '넓은 화면', async (inner) => {
+      setNow(26, 23, 50);
+      const ui = await detail(inner, route(), phone
+        ? { nested: { TripDay: undefined }, modules: { TripDay: { default: 'trip-day' } } } : { phone });
+      const today = () => (phone ? ui.find('trip-day')[0].props.today : Number(/(\d)일차/.exec(ui.find('today-bar').map(textOf).join())?.[1]) || null);
+      assert.equal(today(), null);
+      await ui.pass(9);
+      assert.equal(today(), null);
+      await ui.pass(1);
+      assert.equal(today(), 1);
+    });
+  }
+});
+
+test('마지막 날 전에 연 홈은 마지막 날에 목록을 한 번 더 받아, 자정을 넘겨도 끝날 때까지 남는다', async (t) => {
+  // 서버처럼 homeDate나 그 전날에 끝나는 여행에만 끝을 준다.
+  const server = (url, { params: { homeDate } }) => [['2026-12-29', '2026-12-30'].includes(homeDate) ? night(1) : listed(1)];
+  const dates = (ui) => ui.lists().map(({ options }) => options.params.homeDate);
+  for (const day of [26, 27, 28]) {
+    await t.test(`12월 ${day}일에 연 홈`, async (inner) => {
+      setNow(day, 23, 50);
+      const ui = await home(inner, { trips: server });
+      await ui.pass((29 - day) * 1440);
+      assert.deepEqual(dates(ui), [`2026-12-${day}`, '2026-12-29']);
+      await ui.pass(20);
+      assert.equal(ui.title(), '여행 1');
+      assert.match(ui.text, /3일차.*다음 장소 · 00:20/);
+      await ui.pass(40);
+      assert.equal(ui.title(), '어디로 떠날까요?');
+      assert.equal(dates(ui).length, 2);
+    });
+  }
+  await t.test('마지막 날 내내 화면이 꺼져 있었으면 자정 뒤에 받는다', async (inner) => {
+    setNow(28, 23, 50);
+    const ui = await home(inner, { trips: server });
+    setNow(30, 0, 9);
+    await ui.pass(1);
+    assert.deepEqual(dates(ui), ['2026-12-28', '2026-12-30']);
+    assert.match(ui.text, /3일차.*다음 장소 · 00:20/);
+  });
+});
+
+test('마지막 날에 목록을 다시 받지 못하면 보던 여행을 그대로 두고, 받을 때까지 다시 묻는다', async (t) => {
+  setNow(28, 23, 50);
+  let isDown = false;
+  const ui = await home(t, { trips: (url, { params: { homeDate } }) => {
+    if (isDown) throw httpError(503);
+    return [homeDate === '2026-12-29' ? night(1) : listed(1)];
+  } });
+  isDown = true;
+  await ui.pass(11);
+  assert.equal(ui.title(), '여행 1');
+  assert.doesNotMatch(ui.text, /불러오지 못했어요/);
+  isDown = false;
+  await ui.pass(1);
+  const asked = ui.lists().length;
+  await ui.pass(1438);
+  assert.match(ui.text, /3일차.*다음 장소 · 00:20/);
+  assert.equal(ui.lists().length, asked, '받은 뒤에는 다시 묻지 않는다');
 });

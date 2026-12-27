@@ -1,6 +1,7 @@
 // 날짜 색이 서로 구분되는지와, 핀 종류마다 모양·글자·읽어 주는 이름이 다른지 확인합니다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { displayPhoto, photoFor } from '../../src/lib/displayedPhotos.js';
 import { DAY_COLORS, UNASSIGNED_COLOR } from '../../src/lib/routePalette.js';
 import { openScreen } from './screenHarness.js';
 import { searched } from './editorHarness.js';
@@ -120,4 +121,20 @@ test('묶음 단추는 든 날과 장소 수를 보이고 숙소는 장소로 �
   assert.deepEqual(await cluster([stop(2), stop(2)]), ['2일차2곳', '2일차 장소 2곳, 누르면 확대', 0]);
   assert.deepEqual(await cluster([{ kind: 'unassigned' }, { kind: 'unassigned' }]), ['장소2곳', '장소 2곳, 누르면 확대', 0]);
   assert.deepEqual(await cluster([{ kind: 'lodging' }, { kind: 'lodging' }]), ['숙소2곳', '숙소 2곳, 누르면 확대', 1]);
+});
+
+test('같은 장소를 두 목록이 그리다 하나가 닫히면 핀은 남은 목록의 사진을 쓴다', () => {
+  const place = searched(1);
+  const entry = () => ({ image: { complete: true, naturalWidth: 100, removeEventListener() {} } });
+  const [list, plan] = [entry(), entry()];
+  const closeList = displayPhoto(place, list);
+  const closePlan = displayPhoto(place, plan);
+  assert.equal(photoFor(place), plan);
+  closePlan();
+  assert.equal(photoFor(place), list);
+  const reopen = displayPhoto(place, plan);
+  closeList();
+  assert.equal(photoFor(place), plan, '먼저 연 목록이 닫혀도 보이는 사진은 그대로다');
+  reopen();
+  assert.equal(photoFor(place), undefined, '둘 다 닫히면 남지 않는다');
 });

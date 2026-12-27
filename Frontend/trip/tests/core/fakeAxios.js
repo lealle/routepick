@@ -1,10 +1,20 @@
 // 인증 테스트용 최소 axios. 인터셉터와 어댑터 연결만 흉내 내고 전송은 globalThis.fetch로 보냅니다.
 const isObject = (value) => value !== null && typeof value === 'object';
 
-async function transport(config) {
-  const response = await fetch(`${config.baseURL ?? ''}${config.url}`, {
-    method: config.method.toUpperCase(), headers: { ...config.headers }, body: config.data,
+/** axios의 timeout. 정한 시간 안에 답이 없으면 ECONNABORTED로 끝난다. */
+function within(ms, config, answer) {
+  if (!ms) return answer;
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(`timeout of ${ms}ms exceeded`), { code: 'ECONNABORTED', config, request: {} })), ms);
   });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+async function transport(config) {
+  const response = await within(config.timeout, config, fetch(`${config.baseURL ?? ''}${config.url}`, {
+    method: config.method.toUpperCase(), headers: { ...config.headers }, body: config.data,
+  }));
   const text = await response.text();
   let data = text;
   try { data = JSON.parse(text); } catch { /* JSON이 아닌 본문은 그대로 둡니다. */ }
