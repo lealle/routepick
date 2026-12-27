@@ -7,6 +7,7 @@ import { hasPosition } from '../lib/placeDetails';
 import { calcDistance } from '../utils/calcDistance';
 import PlacePhoto from './PlacePhoto';
 import './PhoneFinder.css';
+import { sheetGrip } from '../lib/sheetGrip';
 
 const ICONS = {
   restaurant: 'M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-3 2-4 6-4 11h4',
@@ -19,7 +20,7 @@ const SETTLE_MS = 120; // 카드를 넘기다 멈춘 것으로 보는 시간
 
 const toFound = (type) => (p) => ({
   id: p.place_id, placeId: p.place_id, name: p.name, rating: p.rating, reviews: p.user_ratings_total,
-  lat: p.geometry.location.lat(), lng: p.geometry.location.lng(), type, photos: p.photos, vicinity: p.vicinity,
+  lat: p.geometry.location.lat(), lng: p.geometry.location.lng(), type, photos: p.photos, vicinity: p.vicinity, formatted_address: p.formatted_address || p.vicinity,
 });
 
 /**
@@ -28,7 +29,9 @@ const toFound = (type) => (p) => ({
  * selected는 강조한 곳의 id, fromPin은 핀을 눌러 골랐는지이고 아직 고르지 않았으면 없다. opened는 지도를 맞춰 줄, 정보 창을 연 장소다.
  * cardOf(place)는 카드에 적을 것 { where, hours, closed, label, onPick, done, onUndo }를 준다. done은 담은 자리(글자)다.
  */
-export default function PhoneFinder({ find, results, stops, isShown, selected, fromPin, opened, cardOf, save, busy, onFind, onResults, onMove, onSelect, onOpen, onList }) {
+export default function PhoneFinder({ find, results, stops, isShown, selected, fromPin, opened, cardOf, save, busy, onFind, onResults, onMove, onSelect, onOpen, onList,
+  plannerOpen, title, period, itinerary, onPlan, onStop, addedTo }) {
+  const grip = useRef(null);
   const map = useMap();
   const lib = useMapsLibrary('places');
   const list = useRef(null);
@@ -66,15 +69,26 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
   }, [find, map]);
 
   const chosen = results.find(({ id }) => id === selected);
+  const added = chosen && addedTo(chosen);
+  const wasShown = useRef(false);
   useEffect(() => {
-    if (!chosen || !isShown || fromPin === undefined) return;
-    if (map && !opened) panIntoSight(map, chosen, { top: 120, right: 84, bottom: 16, left: 40 });
+    const returning = isShown && !wasShown.current;
+    wasShown.current = isShown;
+    if (!chosen || !isShown || (fromPin === undefined && !added)) return;
+    if (map && !opened) {
+      // 담은 곳 목록이 열리면 지도가 짧아진다. 상단 검색 도구와 하단 출처를 피한다.
+      const height = map.getDiv().clientHeight;
+      panIntoSight(map, chosen, { top: Math.min(165, height / 2), right: 48, bottom: 64, left: 48 });
+    }
     const row = list.current;
-    if (fromPin && row) row.scrollTo?.({ left: results.indexOf(chosen) * (row.scrollWidth - row.clientWidth) / Math.max(1, results.length - 1), behavior: 'smooth' });
-    // 고른 곳이 바뀔 때만 맞춘다. 지도를 손으로 옮긴 뒤에는 되돌리지 않는다
+    if ((returning || fromPin) && row) {
+      const left = results.indexOf(chosen) * (row.scrollWidth - row.clientWidth) / Math.max(1, results.length - 1);
+      row.scrollTo?.({ left, behavior: returning ? 'instant' : 'smooth' });
+    }
+    // 선택과 패널이 바뀔 때만 맞춘다. 지도를 손으로 옮긴 뒤에는 되돌리지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosen?.id, fromPin]);
-  // 정보 창은 지도 아래쪽 절반쯤을 덮는다. 누른 핀이 그 밑에 있으면 위로 밀고, 창을 닫으면 보던 자리로 돌려놓는다.
+  }, [chosen?.id, fromPin, isShown, added]);
+  // 상세가 열리면 줄어든 지도 안에 핀을 유지하고, 닫을 때 기존 중심으로 돌아간다.
   const resting = useRef(null); // { center, find }. 창을 연 동안 지도를 직접 움직이면 지운다
   useEffect(() => {
     if (!map) return undefined;
@@ -86,7 +100,10 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
     }
     if (!hasPosition(opened)) return undefined;
     resting.current ??= { center: map.getCenter().toJSON(), find };
-    panIntoSight(map, opened, { top: 130, right: 28, bottom: map.getDiv().clientHeight * .55 + 40, left: 28 });
+    const height = map.getDiv().clientHeight;
+    // 별도 하단 패널이 없는 환경에서는 창이 지도 위에 뜬다.
+    const docked = map.getDiv().closest?.('[data-phone-sheet]');
+    panIntoSight(map, opened, { top: Math.min(112, height / 2), right: 32, bottom: docked ? 40 : height * .55 + 40, left: 32 });
     const listeners = ['dragstart', 'zoom_changed'].map((type) => map.addListener(type, () => { resting.current = null; }));
     return () => listeners.forEach((listener) => listener.remove());
     // 새로 찾으면 창도 닫히므로 창이 열리고 닫힐 때만 본다
@@ -112,6 +129,16 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
   const again = moved === find && !loading;
   const widen = () => onFind({ type: find.type, place: { lat: current.view.lat, lng: current.view.lng }, radius: Math.min(20000, Math.round(current.view.width)) });
 
+  const count = itinerary.length;
+  const preview = added ? [chosen, ...itinerary.filter(p => p.id !== chosen.id)] : itinerary;
+  const closeResults = () => onFind(null);
+  const handle = !plannerOpen && (
+    <button type="button" className="rp-sheet-grip sidebar-toggle-btn" aria-expanded={plannerOpen} aria-label="일정 보기"
+      {...sheetGrip(grip, { up: onPlan, down: isShown ? closeResults : () => {}, tap: onPlan })}>
+      <span />
+    </button>
+  );
+
   return (
     <>
       <div className="rp-map-tools" >
@@ -125,6 +152,7 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
               <Icon name={type} />{NEARBY_KINDS[type].short}
             </button>
           ))}
+          <button type="button" className="rp-map-plan" onClick={onPlan}>내 일정 <b>{count}</b></button>
           {save && (
             <button type="button" className="rp-map-button rp-map-save" data-done={save.done || undefined} disabled={busy || save.done} onClick={save.run}>
               <Icon name="save" />{save.label}
@@ -132,8 +160,20 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
           )}
         </div>
       </div>
+      {!isShown && !plannerOpen && (
+        <section className="rp-trip-dock" aria-label="여행 요약">
+          {handle}
+          <div>
+            <button type="button" onClick={onPlan}>
+              <strong>{title}</strong><small>{period} · {count}곳 담음</small>
+            </button>
+            <button type="button" onClick={onPlan}>일정 편집 <span aria-hidden="true">⌃</span></button>
+          </div>
+        </section>
+      )}
       {isShown && (
-        <section className="rp-found" aria-label={heading}>
+        <section className="rp-found" aria-label={heading} data-packed={added ? true : undefined}>
+          {handle}
           <div className="rp-found-head">
             <h2>{heading}{results.length > 0 && <b> {results.length}곳</b>}</h2>
             {results.length > 1 && <button type="button" onClick={onList}>목록</button>}
@@ -151,18 +191,22 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
               {results.map((place, i) => {
                 const { where, hours, closed, label, onPick, done, onUndo } = cardOf(place);
                 return (
-                  <li key={place.id} data-chosen={place.id === selected || undefined}>
+                  <li key={place.id} data-added={done ? true : undefined} data-chosen={place.id === selected || undefined}>
                     {/* 사진은 한 장마다 요금이 들어 보고 있는 카드와 그 옆만 받는다 */}
                     {Math.abs(i - index) <= 1 ? <PlacePhoto className="rp-found-photo" place={place} alt="" fallback="/noimage.svg" /> : <span className="rp-found-photo" />}
+                    {done && <span className="rp-found-check" aria-hidden="true"><Icon name="save" />담음</span>}
                     <button type="button" className="rp-found-open" aria-label={`${place.name} 정보 보기`} onClick={() => onOpen(place)} />
                     <div className="rp-found-name">
                       <strong>{place.name}</strong>
-                      <span>★ {place.rating || '-'} ({(place.reviews || 0).toLocaleString('ko-KR')})</span>
+                      {place.rating > 0 ? (
+                        <span>★ {place.rating}{place.reviews > 0 && ` (${place.reviews.toLocaleString('ko-KR')})`}</span>
+                      ) : !done && <span>{place.formatted_address || place.vicinity}</span>}
                     </div>
                     {done ? <p className="rp-found-where rp-found-done" role="status">{done}</p> : (
                       <p className="rp-found-where">{hours && <b className={closed ? 'rp-found-closed' : undefined}>{hours}</b>}{hours && where && ' · '}{where}</p>
                     )}
-                    {done ? onUndo && <button type="button" className="rp-found-undo" disabled={busy} onClick={onUndo}>되돌리기</button> : (
+                    {done ? <button type="button" className="rp-found-undo" disabled={busy}
+                      onClick={onUndo ?? (() => onStop(place))}>{onUndo ? '되돌리기' : '일정 보기'}</button> : (
                       <button type="button" className="rp-found-add" disabled={busy} aria-label={`${place.name} ${label.join(' ')}`} onClick={onPick}>
                         {label.map((line) => <span key={line}>{line}</span>)}
                       </button>
@@ -171,6 +215,23 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
                 );
               })}
             </ul>
+          )}
+          {added && !loading && (
+            <div className="rp-basket">
+              <button type="button" onClick={onPlan} aria-label="담은 곳 편집">
+                <strong>담은 곳 <b>{count}</b></strong><span>일정 편집 〉</span>
+              </button>
+              <ol>
+                {preview.map(place => (
+                  <li key={place.id}>
+                    <button type="button" onClick={() => onStop(place)}>
+                      <Icon name="save" /><span>{place.name || place.placeName || '이름 정보 없음'}</span>
+                      <small>{addedTo(place)}</small>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
         </section>
       )}

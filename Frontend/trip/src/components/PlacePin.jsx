@@ -39,6 +39,7 @@ function PinPreview({ photo, name, caption }) {
 }
 
 const JOINED = ['stop', 'unassigned', 'lodging']; // 멀리서 볼 때 한 묶음으로 만드는 핀. 검색 결과와 주변 장소는 늘 따로 보인다
+const PICKED = ['stop', 'unassigned']; // 일정에 담은 핀
 const NARROW_MAP = 480; // px. 이보다 좁은 지도에는 핀 옆에 사진이 든 이름표를 놓을 자리가 없다
 
 // 날짜 색은 담은 곳만 쓴다. 나머지는 무채색에 가깝게 두고 모양으로 나눈다.
@@ -73,9 +74,10 @@ function captionOf({ kind, place, day, order }) {
 /**
  * 지도 핀. kind는 stop(날짜에 담은 곳), unassigned(미지정), search(검색 결과), nearby(주변 장소), lodging(숙소).
  * optional이 true면 선택 장소, false면 필수 장소 표시를 더하고, 없으면 표시하지 않는다.
+ * picked면 담은 곳(stop, unassigned)에 체크 배지를 더한다. 휴대폰 편집기만 넘긴다.
  * faint면 번호 대신 작은 점을 제자리에 찍는다(고른 날이 아닌 장소). joins가 참이면 멀리서 볼 때 가까운 핀과 한 묶음이 된다.
  */
-function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, faint = false, trip = false, joins = !trip && JOINED.includes(kind), showPhotos = true }) {
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, picked = false, faint = false, trip = false, joins = !trip && JOINED.includes(kind), showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -207,6 +209,10 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
         {!faint && (trip ? order : <PinFace kind={kind} place={place} day={day} order={order} />)}
         {!faint && need && <svg className="rp-need" data-need={need} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d={NEED_SHAPES[need]} />
+        </svg>}
+        {!faint && picked && PICKED.includes(kind) && <svg className="rp-picked" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" />
+          <path d="M4.8 8.2 7.1 10.5 11.3 5.9" />
         </svg>}
       </button>
       {thumb && autoPhoto && <div className="rp-thumb-pin">

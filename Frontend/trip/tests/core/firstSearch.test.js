@@ -37,7 +37,7 @@ async function phone(t, options = {}) {
   t.after(() => { globalThis.ResizeObserver = oldObserver; if (oldWindow === undefined) delete globalThis.window; else globalThis.window = oldWindow; });
   const ui = await openScreen('map.jsx', {
     nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, ...options,
-    window: { google: { maps: { LatLngBounds } }, matchMedia: () => ({ matches: true }), history: { state: { idx: 1 }, replaceState() {} } },
+    window: { google: { maps: { LatLngBounds } }, matchMedia: () => ({ matches: true }), history: { state: { idx: 1 }, replaceState() {}, pushState() {}, back() {} } },
     modules: { 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'provider', useMap: () => map, useMapsLibrary: () => lib }, ...options.modules },
   });
   t.after(ui.close);
