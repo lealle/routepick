@@ -94,3 +94,67 @@
   .rp-info-photo { display: none; }
   .rp-info-body h2 { padding-right: 36px; }
 }
+
+/* 휴대폰 시트. 지도 다음 자리를 차지해 지도와 Google 로고를 덮지 않는다. 앞의 화면 크기별 규칙보다 앞서야 해서 section을 붙인다. */
+section.rp-info.rp-info-sheet {
+  --rp-blue: #155cf0;
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 100%;
+  max-height: 50%;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -2px 14px #142c4624;
+}
+/* 위에 남는 자리는 검색창과 지도 로고의 몫이다. */
+section.rp-info.rp-info-sheet[data-expanded] { max-height: calc(100% - 128px); }
+.rp-info-sheet .rp-info-handle {
+  flex: none;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.rp-info-sheet .rp-info-handle::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: -18px auto 0;
+  border-radius: 3px;
+  background: #c5cedb;
+}
+.rp-info-sheet .rp-info-handle:focus-visible { outline-offset: -4px; }
+.rp-info-sheet .rp-info-close { top: 4px; right: 8px; width: 44px; height: 44px; background: none; color: #566579; }
+.rp-info-sheet .rp-info-body { flex: 0 1 auto; padding: 0 16px 4px; border-radius: 0; }
+.rp-info-sheet .rp-info-body h2 { padding-right: 0; font-size: 22px; line-height: 1.3; }
+.rp-info-sheet .rp-info-photo { display: block; float: left; width: 122px; margin: 0 14px 8px 0; }
+.rp-info-sheet .rp-info-photo img { height: 92px; border-radius: 14px; }
+.rp-info-sheet .rp-info-link { clear: both; display: flex; width: fit-content; }
+.rp-info-sheet:not([data-expanded]) .rp-info-link { display: none; }
+.rp-info-sheet .rp-info-body .rp-reviews-row { clear: both; }
+.rp-info-sheet .rp-info-body .rp-reviews-row[aria-expanded="true"] { top: 0; }
+.rp-info-sheet .rp-reviews-row[aria-expanded="true"] .rp-reviews-toggle { margin-right: 0; }
+.rp-info-sheet :is(.rp-reviews-toggle, .rp-reviews button, .rp-review-head .rp-review-source, .rp-reviews-more) { color: var(--rp-blue); }
+
+.rp-info-sheet > .rp-info-actions {
+  flex: none;
+  box-sizing: border-box;
+  max-height: 40dvh;
+  overflow-y: auto;
+  padding: 10px 16px max(14px, env(safe-area-inset-bottom));
+}
+.rp-info-sheet > .rp-info-actions button { min-height: 48px; border-radius: 14px; }
+.rp-info-sheet > .rp-info-actions > button[aria-controls] { flex: 0 0 auto; }
+.rp-info-sheet .rp-info-menu { clear: both; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 8px 0; }
+.rp-info-sheet .rp-info-menu[hidden] { display: none; }
+.rp-info-sheet .rp-info-menu > * { flex: none; }
+.rp-info-sheet .rp-info-menu > button { min-height: 48px; padding: 8px 0; border-top: 1px solid #e3e9f0; border-radius: 0; background: none; color: #142138; text-align: left; }
+.rp-info-sheet .rp-info-menu > button:disabled { color: #59697c; }
+.rp-info-sheet .rp-info-menu .rp-nights { padding: 4px 0 12px; }
+/* 결과는 시트와 함께 스크롤한다. */
+.rp-info-sheet .rp-info-menu .rp-around { max-height: none; overflow: visible; }

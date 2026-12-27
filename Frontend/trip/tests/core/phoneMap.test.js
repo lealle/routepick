@@ -18,7 +18,7 @@ const google = (id, { lat, lng }, rating = 4.5, reviews = 200) => ({
 const NEAR_THIRD = google('국수집', { lat: 37.031, lng: 127.031 }); // 장소 3에서 약 140m
 
 /** 1일차에 장소 1·2, 2일차에 3·4가 든 저장된 일정을 휴대폰에서 엽니다. nearby는 Google이 주는 답입니다. */
-async function open(t, { nearby = async () => [NEAR_THIRD], center = at(3), zoom = 14, phone = true, plan = [[1, 2], [3, 4]], isLoggedIn = true } = {}) {
+async function open(t, { fresh = false, nearby = async () => [NEAR_THIRD], center = at(3), zoom = 14, phone = true, plan = [[1, 2], [3, 4]], isLoggedIn = true } = {}) {
   const asked = [];
   const listeners = [];
   const map = {
@@ -31,7 +31,7 @@ async function open(t, { nearby = async () => [NEAR_THIRD], center = at(3), zoom
   view.history.back = () => view.history.go(-1);
   const lib = {};
   const ui = await openScreen('map.jsx', {
-    params: { routeId: 'hash-55' }, session: { isLoggedIn }, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, window: view, api: { get: () => savedRoute(plan), put: () => 55 },
+    params: fresh ? {} : { routeId: 'hash-55' }, session: { isLoggedIn }, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, window: view, api: { get: () => savedRoute(plan), put: () => 55 },
     modules: {
       SearchBox: { default: 'search-box' },
       phoneLayout: { phoneSize: () => phone, watchSize: () => () => {} },
@@ -59,7 +59,13 @@ const actionsOf = (ui) => {
   walk(info(ui).actions(info(ui).place));
   return found;
 };
-const pressAction = (ui, label) => ui.press(actionsOf(ui).find((node) => textOf(node) === label));
+const pressAction = async (ui, label) => {
+  if (label === '일정에서 보기') {
+    assert.equal(info(ui).mobileSheet, true);
+    info(ui).onShowInList();
+    await ui.settle();
+  } else await ui.press(actionsOf(ui).find((node) => textOf(node) === label));
+};
 const saveOnMap = (ui) => ui.press(ui.find('rp-map-save')[0]); // 접힌 목록에도 저장 단추가 있다
 const showMap = (ui) => ui.press(ui.find('sidebar-toggle-btn')[0]);
 
@@ -327,4 +333,86 @@ test('지도에서 누른 장소도 가까운 일정 장소 뒤에 담고 정보
   await pressAction(ui, '담기 되돌리기');
   assert.deepEqual(planOf(ui), ['1-1 1', '1-2 2', '2-1 3', '2-2 4']);
   assert.equal(info(ui).position, null);
+});
+
+test('새 여행은 지도로 열고 손잡이를 위아래로 밀어 편집과 지도를 오간다', async (t) => {
+  const ui = await open(t, { fresh: true });
+  assert.equal(isListOpen(ui), false, '새 여행은 지도를 먼저 보여야 한다');
+  const swipe = async (end) => {
+    const grip = ui.find('rp-sheet-grip')[0].props;
+    grip.onPointerDown({ pointerId: 7, clientY: 510, currentTarget: {} });
+    grip.onPointerUp({ pointerId: 7, clientY: end, currentTarget: {} });
+    await ui.settle();
+  };
+  await swipe(400);
+  assert.equal(isListOpen(ui), true);
+  assert.equal(ui.find('itinerary-tab').length, 1);
+  await swipe(600);
+  assert.equal(isListOpen(ui), false);
+  assert.equal(ui.asked.length, 0);
+});
+
+test('관광지를 담으면 사진과 지도에 담은 상태가 보이고 일정을 열고 닫아도 재검색하지 않는다', async (t) => {
+  const ui = await open(t);
+  await showMap(ui);
+  await press(ui, '관광지');
+  await press(ui, '국수집 2일차에 담기');
+  assert.equal(ui.find('rp-found-list')[0].props.children[0].props['data-added'], true, '담은 사진 표시');
+  assert.equal(ui.find('map-pin').find(pin => pin.props.place.name === '국수집').props.picked, true);
+  assert.match(textOf(ui.find('rp-basket')[0]), /국수집/);
+  await press(ui, '담은 곳 편집');
+  assert.equal(isListOpen(ui), true);
+  await showMap(ui);
+  assert.equal(ui.asked.length, 1);
+  assert.equal(ui.find('rp-found').length, 1);
+});
+
+test('담은 관광지 핀이 카드에서 이미 받은 사진을 그대로 참조한다', async (t) => {
+  const ui = await open(t, { fresh: true });
+  await press(ui, '관광지');
+  const card = ui.find('photo').find(node => node.props.place.name === '국수집');
+  await ui.press(ui.find('rp-found-add')[0]);
+  assert.equal(ui.find('map-pin').find(pin => pin.props.picked).props.place, card.props.place);
+});
+
+test('평점이 없는 검색 결과는 별점과 리뷰 수를 추정하지 않는다', async (t) => {
+  const ui = await open(t, { fresh: true });
+  ui.find('search-box')[0].props.onFound([google('산책로', at(1), 0, 0)]);
+  await ui.settle();
+  assert.match(cards(ui)[0], /산책로/);
+  assert.doesNotMatch(cards(ui)[0], /★|\(0\)/);
+});
+
+test('손잡이를 끄는 동안에만 패널이 따라오고 취소하면 제자리로 돌아간다', async (t) => {
+  const ui = await open(t, { fresh: true });
+  const grip = ui.find('rp-sheet-grip')[0].props;
+  const style = {};
+  const event = { currentTarget: { closest: () => ({ style }) }, pointerId: 1, clientY: 460 };
+  grip.onPointerDown(event);
+  grip.onPointerMove?.({ ...event, clientY: 432 });
+  assert.match(style.translate ?? '', /-\d+px/);
+  grip.onPointerCancel(event);
+  assert.equal(style.translate, '');
+  assert.equal(isListOpen(ui), false);
+});
+
+test('직접 검색한 장소도 일정 편집을 열었다 닫으면 다시 볼 수 있다', async (t) => {
+  const ui = await open(t, { fresh: true });
+  ui.find('search-box')[0].props.onFound([google('오사카성', at(1))]);
+  await ui.settle();
+  assert.match(cards(ui)[0], /오사카성/);
+  await showMap(ui);
+  await showMap(ui);
+  assert.match(cards(ui)[0], /오사카성/);
+  assert.equal(ui.asked.length, 0);
+});
+
+test('담은 곳을 펼쳐 지도가 작아지면 가려진 핀을 지도 안으로 옮긴다', async (t) => {
+  const ui = await open(t, { fresh: true, nearby: async () => [google('강변', { lat: 37.012, lng: 127.03 })] });
+  await press(ui, '관광지');
+  ui.map.getDiv = () => ({ clientWidth: 390, clientHeight: 426 });
+  ui.map.pans.length = 0;
+  await ui.press(ui.find('rp-found-add')[0]);
+  assert.ok(ui.map.pans.some(([, y]) => y > 60), '담은 뒤 하단 지도 표시 위로 핀이 와야 한다');
+  assert.equal(ui.asked.length, 1);
 });

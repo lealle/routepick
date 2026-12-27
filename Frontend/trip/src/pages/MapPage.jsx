@@ -55,6 +55,8 @@ import DirectionsPolyline from '../components/DirectionsPolyline';
 import FoodSidebar from '../components/FoodSidebar';
 import NearbyFoodController from '../components/NearbyFoodController';
 import PhoneFinder from '../components/PhoneFinder';
+import { sheetGrip } from '../lib/sheetGrip';
+import './PhoneSheet.css';
 import { closeOnBack } from '../lib/backClose';
 import { areaOf } from '../lib/mapView';
 import { NEARBY_KINDS } from '../lib/nearbyKinds';
@@ -212,10 +214,12 @@ const MapPage = ({
   lockedIds,
   setLockedIds,
 }) => {
-  // 사이드바 열림/닫힘 상태 관리 (기본값: true/열림)
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const isPhone = useSyncExternalStore(watchSize, phoneSize, () => false);
+  const mobileSheet = isPhone && !demo;
+  const gripStart = useRef(null);
+  // 새 일정은 지도에서 시작한다. 저장한 일정, 생성 결과와 예제는 편집기로 연다.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => !mobileSheet || activeTab === 'itinerary' || isLoading);
 
-  // 토글 핸들러
   const toggleSidebar = () => {
     setIsSidebarOpen(prev => !prev);
   };
@@ -251,11 +255,10 @@ const MapPage = ({
   const [foodSelection, setFoodSelection] = useState(null);
   const [showNearbyResult, setShowNearbyResult] = useState(false);
 
-  // 휴대폰에서는 목록이 지도를 다 덮으므로 한 번에 하나만 본다. 지도를 보는 동안의 찾기와 저장은 PhoneFinder가 맡는다.
-  const isPhone = useSyncExternalStore(watchSize, phoneSize, () => false);
+  // 지도는 목록을 펼쳐도 다시 만들지 않는다.
   const onPhoneMap = isPhone && !isSidebarOpen;
   const [find, setFind] = useState(null); // 휴대폰 지도에서 찾는 것 { type, place, radius }. 모양은 PhoneFinder에 있다
-  const isFinding = onPhoneMap && (find !== null || (activeTab === 'search' && searchResults.length > 0));
+  const isFinding = onPhoneMap && (find !== null || searchResults.length > 0);
   const findOnMap = next => {
     setOpenPlace(null);
     setAround(null);
@@ -839,6 +842,9 @@ const MapPage = ({
   const isPending = isReady && !isLoading && draft !== null && draft.viewer === memberId && (!isSame || isGuestCopy(draft, memberId, routeId));
   const asking = isPending && !isOtherAccount;
   useEffect(() => {
+    if (mobileSheet && (asking || draftStopped || generationError || isLoading)) setIsSidebarOpen(true);
+  }, [mobileSheet, asking, draftStopped, generationError, isLoading]);
+  useEffect(() => {
     if (!isReady || isLoading || stopIfLoggedOut()) return;
     if (draft && draft.viewer !== memberId) { setDraft(findDraft(memberId, routeId)); return; } // 로그인하기 전에 찾은 것이다
     if (memberId === null) guestWork.current = unsaved ? { login: loginCount() } : null;
@@ -1038,7 +1044,7 @@ const MapPage = ({
   };
   const save = () => (routeId ? onUpdateClick() : onSaveClick());
   const saveHere = () => { // 휴대폰 지도의 저장. 새 일정은 처음 저장할 때만 상세 화면으로 간다
-    if (!isLoggedIn) setIsSidebarOpen(true); // 로그인하는 길이 목록의 저장 단추 위에 있다
+    if (!isLoggedIn) openPlanner(); // 로그인하는 길이 목록의 저장 단추 위에 있다
     return routeId ? onUpdateClick(false, true) : onSaveClick();
   };
   const foundId = foodSelection?.id ?? searchResults[0]?.id;
@@ -1046,11 +1052,14 @@ const MapPage = ({
     setOpenPlace(null);
     setFoodSelection({ id: place.id, fromPin });
   };
-  const showInList = place => {
-    setOpenPlace(null);
-    setAround(null);
+  const openPlanner = () => {
     setActiveTab('itinerary');
     setIsSidebarOpen(true);
+    setOpenPlace(null);
+    setAround(null);
+  };
+  const showInList = place => {
+    openPlanner();
     setPinSelection({ id: place.id });
   };
   // 뒤로 가기는 정보 창, 찾은 곳 순서로 닫고, 다 닫은 뒤에야 편집 화면을 나간다.
@@ -1172,7 +1181,7 @@ const MapPage = ({
 
   return (
     <Provider {...providerProps}>
-      <div className="mappage-container" data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
+      <div className="mappage-container" data-phone-sheet={mobileSheet ? (isSidebarOpen ? 'editor' : 'map') : undefined} data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',
@@ -1185,6 +1194,12 @@ const MapPage = ({
 
         {/* 사이드바 + 패널 컨테이너 */}
         <div className={`sidebar-container ${isSidebarOpen ? 'open' : 'closed'}`} inert={!isSidebarOpen}>
+          {mobileSheet && isSidebarOpen && (
+            <button type="button" className="rp-sheet-grip rp-edit-grip sidebar-toggle-btn" aria-expanded={isSidebarOpen}
+              aria-label="지도 보기" {...sheetGrip(gripStart, { up: openPlanner, down: toggleSidebar, tap: toggleSidebar })}>
+              <span />지도 보기
+            </button>
+          )}
           <DragDropContext onDragEnd={handleOnDragEnd}>
           <div className="sidebar rp-planner">
             <div className="sidebar-tabs" ref={sidebarTabs}>
@@ -1489,10 +1504,10 @@ const MapPage = ({
           )}
         </div>
 
-        <button type="button" className="sidebar-toggle-btn rp-fold" onClick={toggleSidebar} title={isSidebarOpen ? "지도 넓게 보기" : "사이드바 열기"}
+        {!mobileSheet && <button type="button" className="sidebar-toggle-btn rp-fold" onClick={toggleSidebar} title={isSidebarOpen ? "지도 넓게 보기" : "사이드바 열기"}
           aria-label={isPhone ? (isSidebarOpen ? "지도 보기" : "일정 보기") : isSidebarOpen ? "사이드바 접기" : "사이드바 열기"} aria-expanded={isSidebarOpen}>
           {isSidebarOpen ? '◀' : '▶'}{isPhone && <span>{isSidebarOpen ? '지도' : '일정'}</span>}
-        </button>
+        </button>}
 
         <div className="map-container" inert={isPhone && isSidebarOpen}>
           {demo ? <DemoMap /> : <Map
@@ -1536,7 +1551,7 @@ const MapPage = ({
                 return (
                   <React.Fragment key={dayKey}>
                     {dayPlaces.map((place, idx) => (
-                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
+                      <PlacePin key={place.id} place={place} showPhotos={showPhotos} picked={isPhone} kind="stop" day={dayIndex + 1} order={idx + 1} optional={showNeeds ? place.optional === true : undefined}
                         color={DAY_COLORS[dayIndex % DAY_COLORS.length]} action="정보 보기" onClick={() => selectStopPin(place)} />
                     ))}
                     {activeTab === "itinerary" && isOptimized && dayPlaces.map((place, idx) => {
@@ -1548,7 +1563,7 @@ const MapPage = ({
               })}
 
             {unassigned.map((place) => (
-                <PlacePin key={place.id} place={place} showPhotos={showPhotos} kind="unassigned" onClick={() => setOpenPlace(place)} action="정보 보기" />
+                <PlacePin key={place.id} place={place} showPhotos={showPhotos} picked={isPhone} kind="unassigned" onClick={() => setOpenPlace(place)} action="정보 보기" />
             ))}
             <LodgingLayer days={DAY_KEYS} itinerary={itineraryByDay} dayInfo={dayInfo} colors={DAY_COLORS}
               showRoutes={activeTab === 'itinerary' && isOptimized} onSelect={setOpenPlace} />
@@ -1564,14 +1579,16 @@ const MapPage = ({
             ))}
           </Map>}
           {!demo && isPhone && isReady && (
-            <PhoneFinder find={find} results={searchResults} stops={mergedBeforeOptimize.filter(hasPosition)} isShown={isFinding}
+            <PhoneFinder plannerOpen={isSidebarOpen} title={tripTitle || '나의 여행'} period={period}
+              itinerary={mergedBeforeOptimize} onPlan={openPlanner} onStop={showInList} addedTo={addedTo}
+              find={find} results={searchResults} stops={mergedBeforeOptimize.filter(hasPosition)} isShown={isFinding}
               selected={foundId} fromPin={foodSelection?.fromPin} opened={onPhoneMap && openPlace !== mapFocus?.place ? openPlace : null} cardOf={cardOf} busy={isBusy}
               save={totalItineraryCount > 0 ? { label: isSaving ? '저장 중' : unsaved ? '저장' : '저장됨', done: !unsaved, run: firstClick(() => (pending ? placeAndSave(true) : saveHere())) } : null}
               onFind={findOnMap} onResults={setSearchResults} onMove={setMapFocus} onSelect={place => selectFound(place, false)} onOpen={setOpenPlace}
               onList={() => { setActiveTab('search'); setIsSidebarOpen(true); }} />
           )}
           {!demo && openPlace && (
-            <PlaceInfo onAdd={addFromInfo} addLabel={openSeat ? dayOfSeat(openSeat.day).join(' ') : undefined} onClose={() => { setOpenPlace(null); setAround(null); }}
+            <PlaceInfo onAdd={addFromInfo} mobileSheet={mobileSheet} onShowInList={opened && mobileSheet ? () => showInList(opened.place) : undefined} addLabel={openSeat ? dayOfSeat(openSeat.day).join(' ') : undefined} onClose={() => { setOpenPlace(null); setAround(null); }}
               place={opened?.place ?? lodged?.place ?? openPlace} visitDate={visitDate} lodging={lodged && nightsText(lodged.nights)}
               position={opened && `${opened.dayKey === 'day0' ? '날짜 미지정 ·' : `${opened.dayKey.slice(3)}일차`} ${opened.index + 1}번째`}
               actions={(place) => (choice ? <>
@@ -1580,7 +1597,6 @@ const MapPage = ({
               </> : <>
                 {opened && <button type="button" onClick={() => findAround(opened.place, 'restaurant')}>주변 맛집</button>}
                 {opened && <button type="button" onClick={() => findAround(opened.place, 'tourist_attraction')}>주변 관광명소</button>}
-                {opened && isPhone && <button type="button" onClick={() => showInList(opened.place)}>일정에서 보기</button>}
                 {opened && isPhone && undoAdd(opened.place) && <button type="button" onClick={undoStep}>담기 되돌리기</button>}
                 {undone && <button type="button" title={`${labelOf(lastSwap.from)} 다시 넣기`} onClick={undoLastSwap}>되돌리기</button>}
                 <LodgingAction key={openPlace.id} place={place} dayInfo={dayInfo} calendar={calendar} night={pickNight} busy={isBusy} onChange={setLodging} />

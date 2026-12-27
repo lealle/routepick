@@ -115,6 +115,10 @@
 /* 필수는 별, 선택은 세모. 색이 아니라 모양으로 읽는다. */
 .rp-need { position: absolute; top: -5px; right: -7px; overflow: visible; }
 .rp-need path { fill: var(--pin-color); stroke: white; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+/* 담은 곳의 체크. 오른쪽 위는 필수·선택 표시 자리라 왼쪽 위에 둔다. */
+.rp-picked { position: absolute; top: -8px; left: -8px; overflow: visible; }
+.rp-picked circle { fill: #1565c0; stroke: white; stroke-width: 2; }
+.rp-picked path { fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* 보이는 크기는 그대로 두고 손가락이 닿는 넓이만 40px 이상으로 넓힌다. */
 @media (max-width: 840px), (pointer: coarse) {
   .rp-stop::before { content: ""; position: absolute; inset: -6px; }
@@ -207,7 +211,7 @@
 
 
 /* 선택해도 핀 끝이 가리키는 좌표는 그대로 둔다. */
-.rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed] {
+.rp-pin-group .rp-stop:is([data-kind="search"], [data-kind="nearby"])[aria-pressed] {
   transform-origin: 50% calc(100% + 6px);
   transition: transform .16s ease-out, background-color .16s, color .16s;
 }
@@ -221,9 +225,16 @@
   box-shadow: 0 0 0 2px white;
 }
 .rp-stop[data-kind="nearby"][aria-pressed="true"]::after { background: var(--pin-color); }
-.rp-pin-group .rp-stop[data-kind="search"][aria-pressed="true"] { --pin-color: #1565c0; color: white; background: var(--pin-color); }
+.rp-pin-group .rp-stop[data-kind="search"][aria-pressed="true"] {
+  --pin-color: #1565c0;
+  transform: scale(1.4);
+  color: white;
+  background: var(--pin-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
+}
 .rp-stop[data-kind="search"][aria-pressed="true"]::after { background: var(--pin-color); }
 @media (prefers-reduced-motion: reduce) {
-  .rp-pin-group .rp-stop[data-kind="nearby"][aria-pressed], .rp-pin-anchor[data-ease] .rp-pin-group { transition: none; }
+  .rp-pin-group .rp-stop:is([data-kind="search"], [data-kind="nearby"])[aria-pressed], .rp-pin-anchor[data-ease] .rp-pin-group { transition: none; }
   .rp-pin-group[data-cluster] { animation: none; }
 }
