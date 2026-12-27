@@ -5,17 +5,22 @@ const layouts = new WeakMap();
 const box = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h });
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 const marker = p => (p.faint ? box(p.x - 8, p.y - 8, 16, 16) : box(p.x - 31, p.y - 44, 62, 48));
-const thumbnail = p => box(p.x - 64, p.y - 48 - p.height, 128, p.height + 8);
+// 편집기에서는 위쪽에 여행 제목이 있어 핀 바깥쪽에 사진과 출처를 함께 놓는다.
+const sideOf = (p, width) => p.x < width / 2 ? 'left' : 'right';
+const thumbnail = (p, width) => p.editorPhoto
+  ? box(p.x + (sideOf(p, width) === 'left' ? -139 : 31), p.y - 23 - p.height / 2, 108, p.height)
+  : box(p.x - 64, p.y - 48 - p.height, 128, p.height + 8);
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 export function thumbSlots(points, zoom, width, height) {
   const visible = new Set();
-  if (zoom < 15) return visible;
+  if (zoom < 15 && !points.some(p => p.editorPhoto)) return visible;
   const occupied = points.map(marker);
-  occupied.push(box(width / 2 - 210, 0, 420, 100)); // 상단 검색창
+  const search = box(width / 2 - 210, 0, 420, 100);
   for (const p of points) {
     if (!p.ready || p.y > height) continue;
-    const rect = thumbnail({ ...p, height: p.height || 116 });
+    const rect = thumbnail({ ...p, height: p.height || 116 }, width);
+    if (p.editorPhoto ? rect.top < 60 || rect.bottom > height - 32 : zoom < 15 || overlaps(search, rect)) continue;
     if (rect.left < 6 || rect.right > width - 6 || rect.top < 6) continue;
     if (occupied.some((r, i) => points[i] !== p && overlaps(rect, r))) continue;
     visible.add(p);
@@ -60,7 +65,7 @@ function previewFor(p, placed, photos, width, height, previews) {
     for (const q of placed) {
       if (q === p) continue;
       if (overlaps(rect, marker(q))) score += 20;
-      if (photos.has(q) && overlaps(rect, thumbnail(q))) score++;
+      if (photos.has(q) && overlaps(rect, thumbnail(q, width))) score++;
     }
     if (!best || score < best.score) best = { side, left: left - p.x, top: top - p.y, rect, score };
   }
@@ -113,14 +118,14 @@ function paint(points, nodes, zoom, width, height) {
     if (p.peek) previews.push(p.peek.rect);
   }
   for (const p of placed) {
-    if (p.source) apply(p.source, { peek: p.peek, covered: !p.peek && photos.has(p) && previews.some(rect => overlaps(rect, thumbnail(p))) });
+    if (p.source) apply(p.source, { peek: p.peek, covered: !p.peek && photos.has(p) && previews.some(rect => overlaps(rect, thumbnail(p, width))) });
   }
   for (const { source, ...node } of nodes) {
     if (source && !isOnMap(node, width, height)) apply(source, { peek: undefined, covered: false });
   }
-  const next = new Set(Array.from(photos, p => p.source));
+  const next = new Map(Array.from(photos, p => [p.source, p.editorPhoto ? sideOf(p, width) : true]));
   for (const p of points) {
-    const visible = next.has(p);
+    const visible = next.get(p) ?? false;
     if (p.visible !== visible) p.show(visible);
     p.visible = visible;
   }
@@ -232,7 +237,13 @@ export function registerPin(map, show, position) {
       Object.assign(point, { joins, faint, day, about });
       layout.reposition();
     },
-    ready(value) { point.ready = value; layout.schedule(); },
+    ready(value, editorPhoto = false) {
+      // 편집기의 작은 사진은 최초 측정 전에도 출처 두 줄을 포함한 높이만 확보한다.
+      if (editorPhoto !== point.editorPhoto) point.height = editorPhoto ? 90 : 116;
+      point.editorPhoto = editorPhoto;
+      point.ready = value;
+      layout.schedule();
+    },
     measure(height) { point.height = height; layout.schedule(); },
     preview(size) {
       const changed = !!point.preview?.trip !== !!size?.trip;

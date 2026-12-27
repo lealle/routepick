@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { observePhoto, photoFor, requestPreview } from '../lib/displayedPhotos';
@@ -8,22 +8,10 @@ import { hasPosition } from '../lib/placeDetails';
 import { sharePinGestures } from '../lib/pinGestures';
 import { registerPin } from '../lib/pinLayout';
 import { UNASSIGNED_COLOR } from '../lib/routePalette';
+import PreviewPhoto from './PreviewPhoto';
 import GoogleCredit from './GoogleCredit';
 import PinCluster from './PinCluster';
 import './PlacePin.css';
-
-// 이미 로드한 사진만 복사한다. 확대하거나 핀을 오가도 Places 조회나 이미지 요청이 생기지 않는다.
-function PreviewPhoto({ photo, width = 480 }) {
-  const canvas = useRef(null);
-  useLayoutEffect(() => {
-    const { image } = photo;
-    const el = canvas.current;
-    const scale = Math.max(el.width / image.naturalWidth, el.height / image.naturalHeight);
-    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
-    el.getContext('2d').drawImage(image, (el.width - w) / 2, (el.height - h) / 2, w, h);
-  }, [photo, width]);
-  return <canvas ref={canvas} width={width} height={width * .56} aria-hidden="true" />;
-}
 
 function PinPreview({ photo, name, caption }) {
   return (
@@ -77,7 +65,7 @@ function captionOf({ kind, place, day, order }) {
  * picked면 담은 곳(stop, unassigned)에 체크 배지를 더한다. 휴대폰 편집기만 넘긴다.
  * faint면 번호 대신 작은 점을 제자리에 찍는다(고른 날이 아닌 장소). joins가 참이면 멀리서 볼 때 가까운 핀과 한 묶음이 된다.
  */
-function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, picked = false, faint = false, trip = false, joins = !trip && JOINED.includes(kind), showPhotos = true }) {
+function PlacePin({ place, kind = 'search', day, order, optional, color = kind === 'unassigned' ? UNASSIGNED_COLOR : INK, onClick, previewOnClick = !onClick, action, selected, picked = false, photoStop = false, faint = false, trip = false, joins = !trip && JOINED.includes(kind), showPhotos = true }) {
   const map = useMap();
   const maps = useMapsLibrary('maps');
   const [host] = useState(() => {
@@ -97,8 +85,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   const slot = useRef(null);
   const subscribe = useCallback(fn => observePhoto(place, fn), [place]);
   const photo = useSyncExternalStore(subscribe, () => photoFor(place), () => undefined);
-  // 일정 핀 사진은 마우스를 올리거나 키보드로 초점을 맞춘 경우에만 표시한다.
-  const autoPhoto = kind !== 'stop' && !faint && showPhotos && photo && !photo.previewOnly;
+  // 휴대폰 시간표에서는 빈자리에 일정 사진을 미리 표시한다.
+  const autoPhoto = (kind !== 'stop' || photoStop) && !faint && showPhotos && photo && !photo.previewOnly;
   const { lat, lng } = place;
   const mapDiv = open ? map?.getDiv() : null;
   const narrow = mapDiv?.clientWidth < NARROW_MAP;
@@ -168,8 +156,8 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
   }, [trip, open, narrow, showPhotos, place, photo]);
 
   useEffect(() => {
-    slot.current?.ready(Boolean(autoPhoto));
-  }, [autoPhoto, map, maps, lat, lng]);
+    slot.current?.ready(Boolean(autoPhoto), photoStop);
+  }, [autoPhoto, photoStop, map, maps, lat, lng]);
 
   useEffect(() => {
     host.style.setProperty('--pin-color', color);
@@ -215,7 +203,7 @@ function PlacePin({ place, kind = 'search', day, order, optional, color = kind =
           <path d="M4.8 8.2 7.1 10.5 11.3 5.9" />
         </svg>}
       </button>
-      {thumb && autoPhoto && <div className="rp-thumb-pin">
+      {thumb && autoPhoto && <div className="rp-thumb-pin" data-side={photoStop ? thumb : undefined}>
         <PreviewPhoto photo={photo} width={224} />
         <GoogleCredit credits={photo.credits} source={photo.source} />
       </div>}

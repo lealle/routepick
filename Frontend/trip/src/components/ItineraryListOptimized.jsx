@@ -8,7 +8,7 @@ import StayTime from "./StayTime";
 import DayTotal from "./DayTotal";
 import NeedMark from "./NeedMark";
 import MapLink from "./MapLink";
-import { clockText, dayTime } from "../lib/dayTime";
+import { clockText, dayTime, durationText } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
 import { googlePlaceIdOf } from "../lib/itinerary";
 import { directionsLink, placeLink } from "../lib/mapLinks";
@@ -41,9 +41,13 @@ const ItineraryListOptimized = ({
   onChangeDayTime, // (dayKey, { startTime | endTime })
   onChangeNeed, // (dayKey, index, optional). 없으면 필수·선택을 읽기만 한다
   mapLinks = false, // Google 지도와 길찾기를 여는 링크를 둔다. 저장한 일정에서만 켠다
+  phonePlan = false,
+  basketOpen,
+  onToggleBasket,
   inEditor = false,
 }) => {
   useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 다시 그린다
+  const [expandedId, setExpandedId] = useState(null);
   const [restFrom, setRestFrom] = useState(null); // 남은 시간을 펼친 장소의 id
   // 1) 방어 코드
   if (!itineraryByDay) return null;
@@ -78,6 +82,7 @@ const ItineraryListOptimized = ({
             >
               {(placeProvided, placeSnapshot) => (
                 <div
+                  data-expanded={phonePlan ? expandedId === place.id : undefined}
                   data-stop-id={encodeURIComponent(place.id)}
                   className={`place-item ${
                     placeSnapshot.isDragging ? "dragging" : ""
@@ -107,6 +112,12 @@ const ItineraryListOptimized = ({
                     {time && time.stops[index].arrive !== null && <p className="rp-clock">{clockText(time.stops[index].arrive)}<span> 도착</span></p>}
                     <SearchResultItem showPhoto={showPhoto}
                       place={place}
+                      summary={phonePlan && time && (
+                        <span className="rp-stop-summary">
+                          {time.stops[index].arrive !== null && <time>{clockText(time.stops[index].arrive)}</time>}
+                          {durationText(time.stops[index].stayMin)} 머무름
+                        </span>
+                      )}
                       onIndex={time && (event => { event.stopPropagation(); setRestFrom(restFrom === place.id ? null : place.id); })}
                       indexPressed={restFrom === place.id}
                       index={dayKey === 'day0' ? '' : index + 1}
@@ -117,6 +128,20 @@ const ItineraryListOptimized = ({
                       onDelete={removeFromItinerary}
                       isToggleOptimized={isToggleOptimized}
                     >
+                      {phonePlan && (
+                        <button type="button" className="rp-stop-more" aria-expanded={expandedId === place.id}
+                          aria-label={`${place.name || '장소'} 편집`} onClick={event => {
+                            event.stopPropagation();
+                            setExpandedId(expandedId === place.id ? null : place.id);
+                          }}>•••</button>
+                      )}
+                      {phonePlan && dayKey === 'day0' && addDay && addDay !== 'day0' && (
+                        <button type="button" className="rp-assign" disabled={busy}
+                          aria-label={`${place.name || '장소'} ${addDay.slice(3)}일차에 추가`}
+                          onClick={event => { event.stopPropagation(); onAssignDay({ day: dayKey, index }, addDay); }}>
+                          {addDay.slice(3)}일차에 추가
+                        </button>
+                      )}
                       {inEditor && dayKey !== 'day0' && dayKeys.length > 1 && (
                         <button type="button" className="rp-pin" disabled={busy}
                           aria-label={`${place.name || place.placeName || '장소'} ${dayKey.slice(3)}일차 고정`}
@@ -162,9 +187,15 @@ const ItineraryListOptimized = ({
       {pending && (
         <section className="itinerary-wrapper rp-unassigned" aria-label="미지정 장소"
           style={{ '--day-color': UNASSIGNED_COLOR }}>
-          <h3>미지정 <span className="rp-count">{itineraryByDay.day0.length}곳</span>
+          {phonePlan ? (
+            <button type="button" className="rp-basket-toggle" aria-expanded={basketOpen}
+              aria-label={`담은 곳 ${itineraryByDay.day0.length}개`} onClick={onToggleBasket}>
+              담은 곳 <b>{itineraryByDay.day0.length}</b><span>{basketOpen && addDay === 'day0' ? '위에서 날짜를 고르세요' : '날짜 미지정'}</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg>
+            </button>
+          ) : <h3>미지정 <span className="rp-count">{itineraryByDay.day0.length}곳</span>
             <span className="rp-key-tip">숫자 1~{dayKeys.length}로 일차 지정</span>
-          </h3>
+          </h3>}
           {renderPlaces('day0', itineraryByDay.day0)}
         </section>
       )}
@@ -241,7 +272,7 @@ const ItineraryListOptimized = ({
                           aria-label={`${night}일차 통째로 옮기기`} title="누른 채 끌어 날짜 순서 바꾸기"
                           onClick={event => event.stopPropagation()}>↕</span>}
                       </div>}
-                      {renderPlans?.(dayKey)}
+                      {(!phonePlan || dayInfo?.[dayKey]?.otherPlans?.length > 0) && renderPlans?.(dayKey)}
 
                       <LodgingStop place={start} label="출발 숙소" clock={dayPlaces.length > 0 && startTime} link={mapLinks && start && placeLink(start)} />
                       {renderPlaces(dayKey, dayPlaces, time, problems)}
@@ -254,6 +285,7 @@ const ItineraryListOptimized = ({
                       <DayTotal time={time} day={night} problems={problems.filter(Boolean).length} usualProblems={usualProblems} startTime={startTime} endTime={endTime} busy={busy}
                         onChange={onChangeDayTime && (values => onChangeDayTime(dayKey, values))} />
                       {renderMissed?.(dayKey)}
+                      {phonePlan && !dayInfo?.[dayKey]?.otherPlans?.length && renderPlans?.(dayKey)}
                     </div>
                   )}
                 </Draggable>
