@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { googlePlace, ids, savedRoute, searched, sentIds } from './editorHarness.js';
 import { fakeWindow } from './fakeBrowser.js';
-import { addFromMap, openScreen } from './screenHarness.js';
+import { addFromMap, httpError, lostConnection, openScreen } from './screenHarness.js';
+import { AuthError } from '../../src/lib/authSession.js';
 import { countLogin, dropAllDrafts, findDraft, keepDraft } from '../../src/lib/draft.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -30,8 +31,9 @@ function useStorage(t, start) {
 }
 const drafts = (storage) => Object.keys(storage).filter((key) => key.startsWith('rp-draft:'));
 
-async function open({ routeId, api, confirm = () => true, ...options } = {}) {
+async function open({ routeId, api, confirm = () => true, listen, ...options } = {}) {
   const browser = fakeWindow({ confirm: (text) => { ui.asked.push(text); return confirm(text); } });
+  if (listen) { const { addEventListener } = browser; browser.addEventListener = (...args) => { listen(...args); return addEventListener?.apply(browser, args); }; }
   const ui = { asked: [] };
   const screen = await openScreen('map.jsx', { nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, window: browser,
     ...(routeId && { params: { routeId } }), ...options, api: { post: () => 55, put: () => 55, ...api } });
@@ -679,6 +681,163 @@ test('저장을 기다리는 동안에는 고칠 수 없어, 저장에 들어가
       answers[1].resolve(55);
       await ui.settle();
       assert.equal(isLocked(), false);
+    });
+  }
+});
+
+// Spring처럼 같은 키와 내용은 처음 일정의 ID, 같은 키와 다른 내용은 409다. lose만큼 저장한 뒤 응답을 잃는다.
+function saveServer(lose = 1) {
+  const server = { routes: [], keys: [], lose };
+  server.post = (url, body, headers) => {
+    const key = headers['Idempotency-Key'];
+    const sent = JSON.stringify([body.title, body.startDate, body.endDate, body.places]);
+    server.keys.push(key);
+    const found = server.routes.findIndex((route) => route.key === key);
+    if (found >= 0 && server.routes[found].sent !== sent) throw httpError(409, { success: false, code: 'SAVE_KEY_REUSED' });
+    if (found < 0) server.routes.push({ key, sent });
+    if (server.lose > 0) { server.lose--; throw lostConnection(); }
+    return 91 + (found < 0 ? server.routes.length - 1 : found);
+  };
+  return server;
+}
+const openList = async (ui) => { if (!ui.find('rp-primary')[0]) await ui.press(ui.find('tab-button')[1]); };
+const saveNew = async (ui, title) => {
+  if (title) ui.log.answer = () => title;
+  await openList(ui);
+  await ui.press(ui.find('rp-primary')[0]);
+};
+const drawDay1 = async (ui, n) => { await ui.press(ui.find('rp-day')[0]); await add(ui, searched(n)); };
+
+test('응답을 잃은 새 일정을 탭을 닫았다 이어서 저장해도 일정은 하나이고 앞서 넣은 제목을 그대로 묻는다', async (t) => {
+  const storage = useStorage(t);
+  const server = saveServer();
+  const first = await open({ api: { post: server.post } });
+  await drawDay1(first, 1);
+  await saveNew(first, '울산 여행');
+  assert.match(first.log.alerts.at(-1), /확인하지 못했습니다/);
+  first.close();
+  const again = await open({ api: { post: server.post } });
+  await resume(again);
+  again.log.answer = (initial) => initial;
+  await saveNew(again);
+  assert.deepEqual(again.log.prompts, ['울산 여행']);
+  assert.equal(server.routes.length, 1);
+  assert.equal(new Set(server.keys).size, 1);
+  assert.deepEqual(again.log.navigate, ['/mapdetail/hash-91']);
+  assert.deepEqual(drafts(storage), []);
+});
+
+test('저장 응답을 기다리다 탭이 닫혀도 이어서 저장하면 일정이 하나다', async (t) => {
+  useStorage(t);
+  const server = saveServer(0);
+  const first = await open({ api: { post: (...args) => { server.post(...args); return new Promise(() => {}); } } });
+  await drawDay1(first, 1);
+  await saveNew(first, '울산 여행');
+  first.close();
+  const again = await open({ api: { post: server.post } });
+  await resume(again);
+  await saveNew(again, '울산 여행');
+  assert.equal(server.routes.length, 1);
+});
+
+test('이어서 할지 고르지 않고 같은 장소를 다시 담아 저장해도 앞서 보낸 키를 쓴다', async (t) => {
+  useStorage(t);
+  const server = saveServer();
+  const first = await open({ api: { post: server.post } });
+  await drawDay1(first, 1);
+  await saveNew(first, '울산 여행');
+  first.close();
+  const again = await open({ api: { post: server.post } });
+  await drawDay1(again, 1);
+  await saveNew(again, '울산 여행');
+  assert.equal(server.routes.length, 1);
+});
+
+test('앞서 보낸 저장과 다른 초안을 이어서 하면 새 키로 저장한다', async (t) => {
+  useStorage(t);
+  const server = saveServer();
+  const ui = await open({ api: { post: server.post } });
+  await drawDay1(ui, 1);
+  await saveNew(ui, '울산 여행');
+  keepDraft(7, undefined, { itinerary: { day1: [searched(4)] }, dayInfo: {}, count: 3, content: 'c4' }, Date.now() + 1000); // 다른 탭에서 짠 것
+  await add(ui, searched(2));
+  await resume(ui);
+  await saveNew(ui, '부산 여행');
+  assert.equal(server.routes.length, 2);
+  assert.deepEqual(ui.log.navigate, ['/mapdetail/hash-92']);
+});
+
+test('이어서 고친 뒤 저장이 거절되면 순서를 확인하지 않았어도 새 일정으로 저장할 수 있고, 더 고치면 다시 거절될 때까지 숨긴다', async (t) => {
+  useStorage(t);
+  const server = saveServer();
+  const first = await open({ api: { post: server.post } });
+  await drawDay1(first, 1);
+  await saveNew(first, '울산 여행');
+  first.close();
+  const again = await open({ api: { post: server.post } });
+  await resume(again);
+  await drawDay1(again, 2);
+  await saveNew(again, '울산 여행');
+  assert.match(again.log.alerts.at(-1), /새 일정으로 저장/);
+  assert.ok(button(again, '새 일정으로 저장'));
+  assert.match(again.text, /이미 있을 수 있습니다/);
+  await add(again, searched(3));
+  assert.equal(button(again, '새 일정으로 저장'), undefined);
+  await saveNew(again, '울산 여행');
+  assert.equal(server.routes.length, 1);
+  await again.press(button(again, '새 일정으로 저장'));
+  assert.equal(server.routes.length, 2);
+  assert.deepEqual(again.log.navigate, ['/mapdetail/hash-92']);
+});
+
+test('로그인이 끝난 뒤 새로 연 화면에서 새 탭으로 로그인하면 그 회원의 초안을 바로 묻는다', async (t) => {
+  const storage = useStorage(t);
+  put(7, 2, 1000);
+  const { modules, login } = session();
+  const ui = await open({ modules });
+  assert.equal(isAsking(ui), false, '로그인하기 전에는 회원의 초안을 알리지 않는다');
+  await login(ui, 8);
+  assert.equal(isAsking(ui), false, '다른 회원에게도 알리지 않는다');
+  ui.close();
+  const again = session();
+  const mine = await open({ modules: again.modules });
+  await again.login(mine, 7);
+  assert.equal(isAsking(mine), true);
+  await resume(mine);
+  assert.deepEqual(cards(mine), ['장소 2']);
+  assert.deepEqual(seen(storage), { '7:new': '2' });
+});
+
+test('로그인이 끝나 저장하지 못하면 새 탭 로그인 링크를 보이고, 다시 로그인하거나 저장하면 거둔다', async (t) => {
+  for (const [name, error, isShown] of [
+    ['로그인 만료', () => new AuthError('AUTH_REQUIRED'), true], ['다른 계정', () => new AuthError('ACCOUNT_MISMATCH'), true], ['401', () => httpError(401, null), true],
+    ['연장 실패', () => new AuthError('AUTH_UNAVAILABLE'), false], ['연결 끊김', () => lostConnection(), false],
+  ]) {
+    await t.test(name, async (inner) => {
+      const storage = useStorage(inner);
+      const listeners = new Set();
+      let answer = () => { throw error(); };
+      const ui = await open({ session: { isLoggedIn: true }, api: { post: () => answer() },
+        listen: (type, run) => { if (type === 'storage') listeners.add(run); } });
+      inner.after(ui.close);
+      const links = () => ui.find((node) => node.type === 'a' && node.props.href === '/login').map((node) => node.props.target);
+      await drawDay1(ui, 1);
+      await openList(ui);
+      assert.deepEqual(links(), []);
+      await saveNew(ui);
+      assert.deepEqual(links(), isShown ? ['_blank'] : []);
+      assert.match(ui.text, /저장을 마치지 못했어요/);
+      assert.deepEqual([cards(ui), seen(storage)], [['장소 1'], { '7:new': '1' }]);
+      if (!isShown) return;
+      listeners.forEach((run) => run({ key: 'access_token', newValue: 'new' }));
+      ui.refresh();
+      assert.deepEqual(links(), [], '새 탭에서 다시 로그인했다');
+      await saveNew(ui);
+      assert.deepEqual(links(), ['_blank']);
+      answer = () => 55;
+      await saveNew(ui);
+      assert.deepEqual(links(), []);
+      assert.deepEqual(ui.log.navigate, ['/mapdetail/hash-55']);
     });
   }
 });

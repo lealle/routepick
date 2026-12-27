@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { savedRoute } from './editorHarness.js';
 import { fakeWindow } from './fakeBrowser.js';
-import { openScreen } from './screenHarness.js';
+import { httpError, openScreen } from './screenHarness.js';
 
 const nested = {
   RouteLegend: 'components/RouteLegend.jsx', TabButton: 'components/TabButton.jsx', ItineraryListNormal: 'components/ItineraryListNormal.jsx',
@@ -18,7 +18,7 @@ const google = (id, { lat, lng }, rating = 4.5, reviews = 200) => ({
 const NEAR_THIRD = google('국수집', { lat: 37.031, lng: 127.031 }); // 장소 3에서 약 140m
 
 /** 1일차에 장소 1·2, 2일차에 3·4가 든 저장된 일정을 휴대폰에서 엽니다. nearby는 Google이 주는 답입니다. */
-async function open(t, { fresh = false, nearby = async () => [NEAR_THIRD], center = at(3), zoom = 14, phone = true, plan = [[1, 2], [3, 4]], isLoggedIn = true } = {}) {
+async function open(t, { fresh = false, nearby = async () => [NEAR_THIRD], center = at(3), zoom = 14, phone = true, plan = [[1, 2], [3, 4]], isLoggedIn = true, put = () => 55 } = {}) {
   const asked = [];
   const listeners = [];
   const map = {
@@ -31,7 +31,7 @@ async function open(t, { fresh = false, nearby = async () => [NEAR_THIRD], cente
   view.history.back = () => view.history.go(-1);
   const lib = {};
   const ui = await openScreen('map.jsx', {
-    params: fresh ? {} : { routeId: 'hash-55' }, session: { isLoggedIn }, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, window: view, api: { get: () => savedRoute(plan), put: () => 55 },
+    params: fresh ? {} : { routeId: 'hash-55' }, session: { isLoggedIn }, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, window: view, api: { get: () => savedRoute(plan), put },
     modules: {
       SearchBox: { default: 'search-box' },
       phoneLayout: { phoneSize: () => phone, watchSize: () => () => {} },
@@ -264,6 +264,21 @@ test('로그인이 끊긴 채 지도에서 저장하면 로그인하는 길이 �
   await saveOnMap(ui);
   assert.equal(isListOpen(ui), true);
   assert.match(ui.text, /새 탭에서 로그인/);
+});
+
+test('지도에서 저장하다 로그인이 끝났거나 충돌하면 다음에 누를 것이 있는 나의 일정을 연다', async (t) => {
+  for (const [name, error, next] of [['로그인 만료', httpError(401, null), /새 탭에서 로그인/], ['충돌', httpError(409, { code: 'ROUTE_EDIT_CONFLICT' }), /내 내용으로 덮어쓰기/]]) {
+    await t.test(name, async (inner) => {
+      const ui = await open(inner, { put: () => { throw error; } });
+      await ui.press(ui.find('tab-button')[0]);
+      await showMap(ui);
+      await press(ui, '맛집');
+      await press(ui, '국수집 2일차에 담기');
+      await saveOnMap(ui);
+      assert.equal(isListOpen(ui), true);
+      assert.match(ui.text, next);
+    });
+  }
 });
 
 test('목록에서 저장하면 예전처럼 상세 화면으로 간다', async (t) => {
