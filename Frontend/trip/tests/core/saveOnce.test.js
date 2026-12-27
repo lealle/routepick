@@ -1,5 +1,5 @@
 // 새 일정의 저장 키(Idempotency-Key). 성공할 때까지 같은 키를 보내야 서버가 두 번째 일정을 만들지 않습니다.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ids, keyOf, openEditor, savedRoute, searched, sentIds } from './editorHarness.js';
 import { addFromMap, httpError, lostConnection, openScreen } from './screenHarness.js';
@@ -246,4 +246,37 @@ test('거절된 뒤 일정을 바꾸면 다시 확인하기 전에는 새 일정
   await press(ui, AS_NEW);
   assert.deepEqual(sentIds(ui.log.post.at(-1)), ids([[1, 2]]));
   assert.equal(server.routes.length, 2);
+});
+
+test('답이 오지 않는 저장은 30초 뒤에 끝나고, 다시 저장하면 같은 키를 보낸다', async (t) => {
+  t.after(() => mock.timers.reset());
+  const turn = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  for (const [name, save, lost] of [
+    ['새 일정', (tab) => tab.route.handleCreateRoute(DRAFT), /응답을 받지 못해/],
+    ['저장된 일정', (tab) => tab.route.handleUpdateRoute(55, DRAFT), /응답을 받지 못해/],
+  ]) {
+    await t.test(name, async () => {
+      mock.timers.reset();
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const tab = openTab({ access: jwt(3600) });
+      tab.valid.add(tab.store.get('access_token'));
+      const answer = globalThis.fetch;
+      const sent = [];
+      globalThis.fetch = (url, options) => { sent.push(options.headers['Idempotency-Key']); return new Promise(() => {}); };
+      let result;
+      save(tab).then((saved) => { result = saved; });
+      await turn();
+      assert.equal(sent.length, 1);
+      mock.timers.tick(29_999);
+      await turn();
+      assert.equal(result, undefined, '느린 답은 기다린다');
+      mock.timers.tick(1);
+      await turn();
+      assert.equal(result, false);
+      assert.match(tab.alerts.at(-1), lost);
+      globalThis.fetch = answer;
+      assert.equal(await save(tab), true);
+      assert.equal(tab.keys.at(-1) ?? undefined, sent[0]);
+    });
+  }
 });

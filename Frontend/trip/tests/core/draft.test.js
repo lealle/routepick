@@ -649,3 +649,36 @@ test('같은 밀리초에 쓴 서로 다른 로그인 전 초안은 작성 탭�
   useTab(second);
   assert.equal(findDraft(7, null, now)?.content, '4');
 });
+
+test('저장을 기다리는 동안에는 고칠 수 없어, 저장에 들어가지 않은 내용이 생기지 않는다', async (t) => {
+  const draw = async (ui) => { await ui.press(ui.find('rp-day')[0]); await add(ui, searched(3)); await ui.press(ui.find('tab-button')[1]); };
+  const move = async (ui) => {
+    ui.find('drag-context')[0].props.onDragEnd({ type: 'PLACE', source: { droppableId: 'day1', index: 0 }, destination: { droppableId: 'day1', index: 1 } });
+    ui.refresh();
+    await ui.settle();
+  };
+  for (const [name, options, edit] of [['새 일정', {}, draw], ['저장된 일정', { routeId: 'hash-55' }, move]]) {
+    await t.test(name, async (inner) => {
+      useStorage(inner);
+      const answers = [];
+      const wait = () => new Promise((resolve, reject) => { answers.push({ resolve, reject }); });
+      const ui = await open({ ...options, api: { get: () => savedRoute([[1, 2]]), post: wait, put: wait } });
+      inner.after(ui.close);
+      await edit(ui);
+      const isLocked = () => ui.find('mappage-container')[0].props.inert === true;
+      assert.equal(isLocked(), false);
+      const press = () => ui.press(ui.find('rp-primary')[0]);
+      await press();
+      assert.equal(answers.length, 1);
+      assert.equal(isLocked(), true);
+      answers[0].reject(Object.assign(new Error('timeout'), { code: 'ECONNABORTED', request: {} }));
+      await ui.settle();
+      assert.equal(isLocked(), false, '저장하지 못하면 다시 고칠 수 있다');
+      await press();
+      assert.equal(isLocked(), true);
+      answers[1].resolve(55);
+      await ui.settle();
+      assert.equal(isLocked(), false);
+    });
+  }
+});

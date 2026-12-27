@@ -55,9 +55,10 @@ const route = () => ({
 });
 
 test('저장한 일정과 편집 화면에서 맞지 않는 곳 아래에 이유를, 하루 합계에 곳 수를 보인다', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12) }); // 떠나기 전. 여행 중이면 상세의 시계가 계속 돌아 검사가 끝나지 않는다
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12) }); // 떠나기 전
   for (const [path, params] of [['mapdetail.jsx', { id: 'hash-55' }], ['map.jsx', { routeId: 'hash-55' }]]) {
     const ui = await openScreen(path, { params, nested, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, api: { get: route, google } });
+    t.after(ui.close); // 상세의 시계가 계속 돌아 검사가 끝나지 않는다
     await ui.settle();
     assert.deepEqual(ui.find('rp-hours-problem').map((node) => node.props.children), ['12:00에 열어요 · 그 전에 도착해요', '쉬는 날이에요'], path);
     assert.equal(ui.find('rp-hours-note').length, 2, path);

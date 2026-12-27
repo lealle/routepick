@@ -23,6 +23,9 @@ const encodeId = (id) => (id ? hashids.encode(id) : id);
 // =====================================================================
 // 반복되는 서버 URL과 헤더 설정을 미리 정의해두는 곳입니다.
 
+// 저장하는 동안에는 편집 화면을 잠그므로 답이 없으면 끝낸다. 저장됐는지 모르는 때로 다룬다(lib/routeError.js의 isResponseLost).
+const SAVE_TIMEOUT_MS = 30_000;
+
 // 토큰 첨부와 만료 시 갱신은 lib/authSession.js가 맡습니다.
 const simpleAxios = axios.create({
   baseURL: '/sts/api/route', 
@@ -41,7 +44,7 @@ const api = {
   // [POST] 일정 생성: 데이터(DTO)를 body에 담아 보냄 -> 생성된 ID 반환
   // 같은 saveKey로 다시 보내면 서버가 새로 만들지 않고 처음 ID를 돌려줌
   createRoute: (data, saveKey) =>
-    simpleAxios.post('', data, { headers: { 'Idempotency-Key': saveKey } }).then(res => res.data),
+    simpleAxios.post('', data, { headers: { 'Idempotency-Key': saveKey }, timeout: SAVE_TIMEOUT_MS }).then(res => res.data),
 
   // data 형태 -> createPayload 임(객체)
 
@@ -53,7 +56,7 @@ const api = {
   getMyRoutes: (memberId) => simpleAxios.get(`/member/${memberId}`).then(res => res.data),
 
   // [PUT] 일정 수정: ID와 수정할 데이터를 보냄
-  updateRoute: (id, data) => simpleAxios.put(`/${id}`, data).then(res => res.data),
+  updateRoute: (id, data) => simpleAxios.put(`/${id}`, data, { timeout: SAVE_TIMEOUT_MS }).then(res => res.data),
 
   // [DELETE] 일정 삭제: ID에 해당하는 일정 삭제
   deleteRoute: (id) => simpleAxios.delete(`/${id}`).then(res => res.data),

@@ -1181,7 +1181,8 @@ const MapPage = ({
 
   return (
     <Provider {...providerProps}>
-      <div className="mappage-container" data-phone-sheet={mobileSheet ? (isSidebarOpen ? 'editor' : 'map') : undefined} data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
+      {/* 저장을 기다리는 동안 고친 내용은 저장에도 초안에도 남지 않으므로, 끝날 때까지 고치지 못하게 한다. */}
+      <div className="mappage-container" inert={isSaving} data-phone-sheet={mobileSheet ? (isSidebarOpen ? 'editor' : 'map') : undefined} data-stop-info={(!isPhone && opened && openPlace.id === pinSelection?.id) || undefined}>
         {/* 🔍 검색창 */}
         <div className="searchbox-overlay" ref={searchBox} style={{
           left: isSidebarOpen ? 'calc(50% + 200px)' : '50%',

@@ -22,7 +22,7 @@ import Button from 'react-bootstrap/Button';
 import { scrollToStop } from '../lib/scrollToStop';
 import { switchPlan } from '../lib/dayPlans';
 import { writtenEnd } from '../lib/dayTime';
-import { calendarDay, daySpan, sortedDayKeys } from '../lib/itinerary';
+import { calendarDay, daySpan, localDate, sortedDayKeys } from '../lib/itinerary';
 import { dayEnds, lodgingsOf } from '../lib/lodging';
 import { hasOptional } from '../lib/needs';
 import { holdTop } from '../lib/holdTop';
@@ -53,7 +53,7 @@ const MapDetailPage = ({
   const calendar = dayKeys.map((_, i) => calendarDay(scheduleData?.startDate, i));
   const showNeeds = hasOptional(itineraryByDay, dayInfo);
 
-  // 여행 중에는 오늘부터 보인다. 분이 바뀔 때만 다시 그리고, 화면을 켜 둔 채 날이 바뀌면 다음 날로 옮긴다.
+  // 여행 중에는 오늘부터 보인다. 분이 바뀔 때만 다시 그리고, 화면을 켜 둔 채 날이 바뀌면 다음 날로 옮긴다. 떠나기 전에 열어 둔 화면도 첫날이 되면 1일차로 옮긴다.
   const [now, setNow] = useState(() => new Date());
   // 마지막 날 일정이 자정을 넘기면 끝날 때까지 그날이 오늘이다. 다른 안을 눌러 봐도 바뀌지 않게 저장한 안으로 본다.
   const { startDate, endDate } = scheduleData ?? {};
@@ -65,16 +65,17 @@ const MapDetailPage = ({
   const tripDay = late === null ? tripDayOn(startDate, endDate, now) : lastDay;
   const today = tripDay && itineraryByDay[`day${tripDay}`] ? tripDay : null;
   const isTravelling = today !== null;
+  const isWaiting = startDate > localDate(now);
   // 여행이 끝나 오늘이 없어져도 보던 날을 1일차나 전체로 되돌리지 않는다.
   const [lastToday, setLastToday] = useState(today);
   if (isTravelling && today !== lastToday) setLastToday(today);
   const openDay = today ?? lastToday;
   useEffect(() => {
-    if (!isTravelling) return undefined;
+    if (!isTravelling && !isWaiting) return undefined;
     const minuteOf = (date) => Math.floor(date / 60000);
     const timer = setInterval(() => setNow((last) => { const next = new Date(); return minuteOf(next) === minuteOf(last) ? last : next; }), CLOCK_MS);
     return () => clearInterval(timer);
-  }, [isTravelling]);
+  }, [isTravelling, isWaiting]);
   useEffect(() => {
     const list = itineraryList.current;
     const box = today && list?.querySelector(`[data-day="day${today}"]`);
