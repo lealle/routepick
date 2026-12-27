@@ -188,7 +188,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
   const [datesOpen, setDatesOpen] = useState(false);
   const [focus, setFocus] = useState(null);
   const title = useMemo(() => displayTitle(schedule, itinerary), [schedule, itinerary]);
-  const heading = <div className="rt-heading"><b title={title}>{title}</b><small>{tripRange(schedule)}</small></div>;
+  const heading = <div className="rt-day-heading"><b title={title}>{title}</b><small>{tripRange(schedule)}</small></div>;
 
   const map = useRef(null);
   const pinPhoto = usePinPhoto(map, expanded && photos && !demo);
@@ -286,7 +286,7 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
           <div onClick={e => { e.currentTarget.parentElement.open = false; }}>
             <button onClick={() => switchView(view === 'detail' ? 'list' : 'detail')}>{view === 'detail' ? '간단히 보기' : '일정 상세 · 플랜'}</button>
             <button onClick={() => { keepShowPhotos(!photos); setPhotos(!photos); }}>사진 {photos ? '끄기' : '켜기'}</button>
-            {day < calendar.length && <button className="rt-next" onClick={() => pickDay(day + 1)}>
+            {day < calendar.length && <button className="rt-day-next" onClick={() => pickDay(day + 1)}>
               <span>다음 날</span><b>{day+1}일차</b><span>{dateOf(day+1)} · {countOf(day+1)}</span><FiChevronRight aria-hidden="true" /></button>}
             {editTo && <Link to="/history">내 일정 목록</Link>}
           </div>

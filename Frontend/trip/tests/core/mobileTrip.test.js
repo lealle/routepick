@@ -219,9 +219,9 @@ test('날짜 단추에 며칠째인지와 오늘이 보이고, 목록 위에는 
 
 test('목록 끝에서 다음 날로 이어 보고, 마지막 날에는 없다',async t=>{
   const ui=await second(t,new Date(2026,11,28,9,30));
-  await ui.press(ui.find('rt-next')[0]);
+  await ui.press(ui.find('rt-day-next')[0]);
   assert.match(current(ui),/3일차/);
-  assert.equal(ui.find('rt-next').length,0);
+  assert.equal(ui.find('rt-day-next').length,0);
 });
 
 test('빈 날에는 만든 사람에게만 장소를 담는 곳으로 가는 길이 있다',async t=>{
