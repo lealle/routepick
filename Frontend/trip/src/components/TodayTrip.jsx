@@ -41,12 +41,11 @@ const TodayTrip = ({ phone = false } = {}) => {
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (!phone) return;
     const tick = () => setNow(new Date());
     const timer = setInterval(tick, 30000);
     window.addEventListener('pageshow', tick);
     return () => { clearInterval(timer); window.removeEventListener('pageshow', tick); };
-  }, [phone]);
+  }, []);
   // 마지막 날 전에 받은 목록에는 그 여행이 끝나는 시각이 없다. 켜 둔 채 마지막 날이 되면 다시 받고, 받지 못하면 보던 목록을 두고 다음 시각에 또 묻는다.
   // 마지막 날에 받은 목록이면 자정을 넘겨도 다시 묻지 않는다.
   const isStale = trips.some(({ endDate }) => load.homeDate < endDate && [1, 2].includes(daySpan(endDate, localDate(now))));

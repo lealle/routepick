@@ -5,7 +5,7 @@ import { useAuth } from '../Login/AuthContext';
 import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
 import { askYes } from '../../lib/ask';
-import { assertSameAccount, authAdapter, authMessage } from '../../lib/authSession';
+import { assertSameAccount, authAdapter, authMessage, needsLogin } from '../../lib/authSession';
 import { fromResponse, placeIdsOf, toPayload, unsavablePlaces } from '../../lib/dayInfo';
 import { daySpan, fitDays, fromDays } from '../../lib/itinerary';
 import { createFailure, detailFailure, isEditConflict, isResponseLost, isSaveKeyReused, listFailure, LOGIN_REQUIRED, updateFailure } from '../../lib/routeError';
@@ -111,12 +111,20 @@ const useRouteLogic = () => {
   const [detailError, setDetailError] = useState(null); // 마지막 상세 조회가 실패한 이유
   const latestDetailRequest = useRef(null);
 
-  // 작성 중인 새 일정의 저장 키. 처음 저장할 때 만들고 성공할 때까지 바꾸지 않습니다. 메모리에만 있어 새로고침하면 사라집니다.
+  // 작성 중인 새 일정의 저장 키. 처음 저장할 때 만들고 성공할 때까지 바꾸지 않습니다.
+  // sent { key, title(그때의 제목) }는 화면이 초안과 함께 보관합니다. 탭을 닫았다 이어서 저장해도 같은 키를 보내 일정이 두 개가 되지 않습니다.
   const saveKey = useRef(null);
+  const [sent, setSent] = useState(null);
   const [saveKeyReused, setSaveKeyReused] = useState(false); // 그 키로 만든 일정이 이미 있어 저장이 거절됐는지
   // 일정을 연 뒤 다른 곳에서 먼저 고쳐 수정이 거절됐는지. 응답을 받지 못한 내 저장 때문일 수도 있으면 'unsure'
   const [editConflict, setEditConflict] = useState(false);
   const updateLost = useRef(false); // 마지막 수정 요청의 응답을 받지 못했는지
+  const [loginLost, setLoginLost] = useState(false); // 로그인이 끝나 마지막 저장을 마치지 못했는지
+  const restoreSent = (next) => {
+    saveKey.current = next?.key ?? null;
+    setSent(next);
+    setSaveKeyReused(false);
+  };
 
 
   // -------------------------------------------------------------------
@@ -192,8 +200,10 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
       const reason = authMessage(err);
       console.error("저장 실패", err?.response?.status, err?.code); // 오류 객체에는 토큰이 들어 있다.
       notify(reason ? `저장하지 못했습니다. ${reason}` : explain(err), 'error');
+      setLoginLost(needsLogin(err));
       return false;
     }
+    setLoginLost(false);
     onSaved(result);
     return true;
   };
@@ -225,15 +235,10 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
     if (!payload) return false;
 
     return save(() => {
-      if (asNew) {
-        saveKey.current = null;
-        setSaveKeyReused(false);
-      }
-      saveKey.current ??= newSaveKey();
+      if (asNew || !saveKey.current) restoreSent({ key: newSaveKey(), title: payload.title });
       return api.createRoute(payload, saveKey.current);
     }, (newRouteId) => {
-      saveKey.current = null;
-      setSaveKeyReused(false);
+      restoreSent(null);
       notify("일정이 저장되었습니다!", 'success');
       navigate(`/mapdetail/${encodeId(newRouteId)}`);
     }, (err) => {
@@ -427,6 +432,8 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
     detailError,    // 상세 조회 실패 안내
     editConflict,   // 다른 곳에서 먼저 고쳐 수정이 거절됐는지
     saveKeyReused,  // 앞서 저장한 일정이 있어 새 저장이 거절됐는지
+    sent, restoreSent, // 새 일정의 저장 키를 초안에 보관하고 되돌리는 데 쓴다
+    loginLost, setLoginLost,
 
     // Helper 함수들 (UI 조작용)
     // addDay,

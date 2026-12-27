@@ -21,7 +21,7 @@ import { planNames } from '../lib/planNames';
 import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import { timeBetween } from '../lib/routeTimes';
 import { isDemoPlace, registerDemoPlaces } from '../lib/demoPlaces';
-import { authMessage } from '../lib/authSession';
+import { authMessage, needsLogin } from '../lib/authSession';
 import { draftPlaceIds, draftReset, draftSize, dropFound, findDraft, findOther, isFirstLogin, isGuestCopy, keepDraft, loginCount, offerDraft, openDraft } from '../lib/draft';
 import { confirmLeave, warnBeforeLeave } from '../lib/leaveGuard';
 import { hasPosition, loadPlaceDetails } from '../lib/placeDetails';
@@ -450,7 +450,7 @@ const MapPage = ({
   }, [location, setActiveTab, setSearchResults, setMapCenter]);
   
   // 12/16 저장 로직
-  const { schedules, savedDayInfo, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, editConflict, title,
+  const { schedules, savedDayInfo, currentRoute, loadedRouteId, detailError, checkAccount, handleGetRouteDetail, handleCreateRoute, handleUpdateRoute, saveKeyReused, sent, restoreSent, loginLost, setLoginLost, editConflict, title,
     startDate, endDate } = useRouteLogic();
   const { routeId } = useParams(); // URL에서 id 가져오기 (ex: /map/55)
   const { isLoggedIn, user } = useAuth();
@@ -669,6 +669,7 @@ const MapPage = ({
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
   const [saveFailed, setSaveFailed] = useState(false); // 마지막 저장을 마치지 못했는지. 이유는 알림으로 보여 준다
+  const [failedContent, setFailedContent] = useState(null); // 그때 보낸 내용
   // 서버 응답(일정 조회, 장소 등록)으로 저장을 확인한 장소. 예제 장소를 다시 등록하지 않는 데만 쓴다.
   const storedPlaces = useRef(new Set());
   useEffect(() => {
@@ -697,6 +698,7 @@ const MapPage = ({
         checkAccount(); // 여기서 멈추면 저장 확인이 남아, 돌아왔을 때 장소를 다시 등록하지 않는다
       } catch (err) {
         notify(authMessage(err) ?? "예제 장소를 등록하지 못해 일정을 저장하지 않았습니다. 다시 시도해주세요.", 'error');
+        setLoginLost(needsLogin(err));
         return;
       }
       // 실패 원인이 사라진 장소일 수 있으므로 다음 시도에서는 모두 다시 등록한다.
@@ -711,6 +713,7 @@ const MapPage = ({
       saving.current = false;
       setIsSaving(false);
       setSaveFailed(!saved);
+      setFailedContent(saved ? null : content);
     }
   };
 
@@ -829,8 +832,12 @@ const MapPage = ({
     return isOther;
   };
   useEffect(() => {
-    window.addEventListener('storage', hasOtherAccount);
-    return () => window.removeEventListener('storage', hasOtherAccount);
+    const onStorage = (event) => {
+      hasOtherAccount();
+      if (event?.key === 'access_token' && event.newValue) setLoginLost(false); // 새 탭에서 다시 로그인했다
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
     // 계정이 바뀔 때만 다시 등록한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberId]);
@@ -841,18 +848,25 @@ const MapPage = ({
   const isSame = draft?.content === content;
   const isPending = isReady && !isLoading && draft !== null && draft.viewer === memberId && (!isSame || isGuestCopy(draft, memberId, routeId));
   const asking = isPending && !isOtherAccount;
+  const viewer = useRef(memberId); // 초안을 마지막으로 찾아 본 회원
   useEffect(() => {
     if (mobileSheet && (asking || draftStopped || generationError || isLoading)) setIsSidebarOpen(true);
   }, [mobileSheet, asking, draftStopped, generationError, isLoading]);
   useEffect(() => {
     if (!isReady || isLoading || stopIfLoggedOut()) return;
+    const isNewMember = memberId !== null && viewer.current !== memberId;
+    viewer.current = memberId;
     if (draft && draft.viewer !== memberId) { setDraft(findDraft(memberId, routeId)); return; } // 로그인하기 전에 찾은 것이다
+    if (!draft && isNewMember && !unsaved) { // 화면을 열 때는 로그인하지 않아 이 회원의 초안을 찾지 않았다
+      const found = findDraft(memberId, routeId);
+      if (found) { setDraft(found); return; }
+    }
     if (memberId === null) guestWork.current = unsaved ? { login: loginCount() } : null;
     const isHeld = isGuestWork() && unsaved;
     if (isPending && !isHeld) return;
     // 날짜를 고르지 않은 새 일정은 언제나 오늘부터 시작한다.
     const dates = trip ?? (!routeId && scheduleData ? { title: '', startDate: schedule.startDate, endDate: schedule.endDate } : null);
-    const info = { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion };
+    const info = { itinerary: itineraryByDay, dayInfo, count: dayCount, trip: dates, content, reviewed: reviewing, editVersion: baseVersion, ...(sent && { sent }) };
     if (isHeld) { // 로그인만으로는 회원 것이 되지 않는다. 고를 때까지 로그인 전 초안에 이어서 보관한다
       const canTake = isFirstLogin(guestWork.current, memberId);
       if (!findOther(null, routeId, [kept.current, taken.current])) kept.current = keepDraft(null, routeId, info, undefined, guestWork.current) ?? kept.current;
@@ -862,6 +876,7 @@ const MapPage = ({
     if (draft) { // 보관한 것과 같은 내용이 이미 열려 있다
       taken.current = draft;
       setDraft(null);
+      if (draft.sent && !sent) restoreSent(draft.sent);
     }
     if (!unsaved) { dropMine(); return; }
     // 다른 탭에서 고쳤거나 로그인하기 전의 것을 이어받을 때 이미 있던 것은 덮지 않고 먼저 묻는다.
@@ -875,7 +890,7 @@ const MapPage = ({
     }
     // 일정에서 저장되는 값은 모두 content에 들어 있다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, isLoading, draft, isPending, unsaved, content, reviewing, dayCount, baseVersion, memberId, routeId]);
+  }, [isReady, isLoading, draft, isPending, unsaved, content, reviewing, dayCount, baseVersion, sent, memberId, routeId]);
   const resumeDraft = async () => {
     if (hasOtherAccount()) return;
     if (isGuestWork() && isSame) { // 로그인하기 전부터 열려 있던 내용이라 다시 받지 않는다
@@ -908,6 +923,8 @@ const MapPage = ({
     if (draft.trip) setTrip(draft.trip);
     if (draft.reviewed) setReview({ source: 'manual', itinerary: opened.itinerary });
     setEditVersion(draft.editVersion);
+    restoreSent(draft.sent ?? null);
+    if (draft.sent) draftTitle.current = draft.sent.title;
     const first = Object.values(opened.itinerary).flat().find(hasPosition);
     if (first && !routeId) setMapCenter({ lat: first.lat, lng: first.lng }); // 저장한 일정은 경로에 맞춰 이미 옮겼다
     setActiveTab('itinerary');
@@ -1074,8 +1091,9 @@ const MapPage = ({
   });
   const isOver = onPhoneMap && !demo && (Boolean(openPlace) || isFinding);
   useEffect(() => (isOver ? closeOnBack(window, () => closeTop.current()) : undefined), [isOver]);
-  // 저장이 충돌하면 고를 단추가 목록 아래에 있다.
-  useEffect(() => { if (isPhone && (editConflict || saveKeyReused)) setIsSidebarOpen(true); }, [isPhone, editConflict, saveKeyReused]);
+  // 저장이 충돌하면 고를 단추가, 로그인이 끝났으면 로그인하는 길이 목록 아래에 있다.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isPhone && (editConflict || saveKeyReused || loginLost)) openPlanner(); }, [isPhone, editConflict, saveKeyReused, loginLost]);
   // 미지정 장소가 있으면 저장을 막는 대신 그 자리에서 날짜를 고르고 이어서 저장한다. 자동으로 나누면 결과를 본 뒤 직접 저장한다.
   const saveNext = useRef(null); // { stay }
   const placeAndSave = async (stay = false) => {
@@ -1121,6 +1139,8 @@ const MapPage = ({
   };
   const notice = getNotice();
 
+  // 거절된 내용 그대로이거나 순서를 다시 확인했을 때만 하나 더 만드는 것을 권한다.
+  const isReused = saveKeyReused && (reviewing || content === failedContent);
   const getNote = () => {
     // 고친 뒤 바로 저장하다 거절된 때도 이유와 다음 선택지를 먼저 보여 준다.
     if (editConflict === 'unsure') return "앞서 보낸 저장이 이미 반영됐을 수 있습니다. 최신 일정을 확인하고, 지금 내용과 다르면 덮어써주세요.";
@@ -1129,12 +1149,10 @@ const MapPage = ({
     if (pending) return demo
       ? "날짜로 끌어 놓거나 예제로 나눠 보세요. 실제 경로 계산이 아닙니다."
       : "날짜로 끌어 놓거나 코스 최적화로 전체를 배치하세요.";
+    if (isReused) return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
     if (!reviewing && review) return "일정이 바뀌었습니다. 저장하면 지금 순서 그대로 반영됩니다.";
     if (!reviewing) {
       return demo ? "더 보기에서 예제 규칙으로 날짜만 나눌 수 있습니다. 실제 경로 계산이 아닙니다." : "지금 순서 그대로 저장합니다. 동선을 줄이려면 더 보기에서 최적화하세요.";
-    }
-    if (saveKeyReused) {
-      return "앞서 저장한 일정이 이미 있을 수 있습니다. 먼저 확인해주세요.";
     }
     return {
       optimized: demo
@@ -1350,7 +1368,7 @@ const MapPage = ({
                     demo={demo} onClose={() => setComparing(false)} onRestore={restore} />
                 )}
                 {!notice && <p className={pending || !totalItineraryCount || demo || saveKeyReused || editConflict || (!reviewing && review) ? 'rp-note' : 'rp-note rp-brief'} role="status">{note}
-                  {reviewing && saveKeyReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
+                  {isReused && <> <a href="/history" target="_blank" rel="noopener noreferrer">나의 여행지 새 탭으로 열기</a></>}
                   {editConflict && <> <a href={`/mapdetail/${routeId}`} target="_blank" rel="noopener noreferrer">최신 일정 새 탭으로 열기</a></>}</p>}
                 <div ref={itineraryList} className={showPhotos ? 'itinerary-scroll' : 'itinerary-scroll rp-compact'}>
                   {notice ? (
@@ -1399,7 +1417,7 @@ const MapPage = ({
                 {!notice && (
                   <div className="rp-actions">
                     {undo && <UndoRemove {...undo} busy={isBusy} />}
-                    {!isLoggedIn && (
+                    {(!isLoggedIn || loginLost) && (
                       <p className="rp-login-tip">
                         <span>저장 전까지 이 탭은 열어 두세요.</span>
                         <a href="/login" target="_blank" rel="noopener noreferrer">새 탭에서 로그인<FiArrowUpRight aria-hidden="true" /></a>
@@ -1449,7 +1467,7 @@ const MapPage = ({
                         {pinGuide && <p className="rp-pin-guide" id="rp-pin-guide">{pinGuide}</p>}
                       </>
                     )}
-                    {reviewing && saveKeyReused && (
+                    {isReused && (
                       <button type="button" className="rp-secondary" disabled={isBusy}
                         onClick={firstClick(() => onSaveClick(true))}>새 일정으로 저장</button>
                     )}

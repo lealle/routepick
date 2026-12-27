@@ -32,6 +32,10 @@ export function authMessage(error) {
   return [401, 403].includes(statusOf(error)) ? `권한이 없거나 로그인이 끊겼습니다. ${RELOGIN}` : null;
 }
 
+/** 다시 로그인해야 풀리는 오류인지. 화면에 로그인하는 길을 함께 보일 때 쓴다. */
+export const needsLogin = (error) => (error instanceof AuthError
+  ? ['AUTH_REQUIRED', 'ACCOUNT_MISMATCH'].includes(error.code) : [401, 403].includes(statusOf(error)));
+
 function read(key) {
   const value = globalThis.localStorage?.getItem(key);
   return value && value !== 'null' && value !== 'undefined' ? value : null;

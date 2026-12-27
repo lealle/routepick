@@ -387,3 +387,16 @@ test('마지막 날에 목록을 다시 받지 못하면 보던 여행을 그대
   assert.match(ui.text, /3일차.*다음 장소 · 00:20/);
   assert.equal(ui.lists().length, asked, '받은 뒤에는 다시 묻지 않는다');
 });
+
+test('넓은 첫 화면도 켜 두면 날이 바뀔 때 새 오늘을 보이고, 여행이 끝나면 거둔다', async (t) => {
+  setNow(28, 23, 50);
+  const ui = await home(t, { phone: false, trips: (url, { params: { homeDate } }) => [homeDate === '2026-12-29' ? night(1) : listed(1)] });
+  const shown = () => ui.find('today-trip').map(textOf).join();
+  assert.match(shown(), /오늘 12\/28 \(월\) · 2일차/);
+  await ui.pass(20);
+  assert.match(shown(), /오늘 12\/29 \(화\) · 3일차/);
+  await ui.pass(1440);
+  assert.match(shown(), /진행 중 · 12\/29 \(화\) · 3일차/);
+  await ui.pass(40);
+  assert.equal(shown(), '');
+});
