@@ -76,3 +76,13 @@ test('장소로 이동은 선택 좌표를 넘기고 다음 날짜에 이전 좌
   await ui.press(ui.find(n => n.props['aria-label'] === '다음 날')[0]);
   assert.equal(ui.find('recenter')[0].props.focus, null);
 });
+test('여행 홈의 표지와 다음 일정 스타일이 저장 일정의 제목과 메뉴에 섞이지 않는다', async t => {
+  const ui = await trip(t);
+  assert.equal(ui.find('rt-heading').length, 0);
+  assert.equal(ui.find('rt-next').length, 0);
+  const toggle = () => ui.find('rt-strip')[0].props.children.find(child => child?.type === 'button');
+  await ui.press(toggle());
+  assert.equal(ui.find('rt-day')[0].props['data-view'], 'list');
+  await ui.press(toggle());
+  assert.equal(ui.find('rt-day')[0].props['data-view'], 'map');
+});
