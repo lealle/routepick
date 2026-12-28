@@ -19,7 +19,7 @@
 
 | 문제 | 결과 | 문서와 테스트 |
 | --- | --- | --- |
-| 일정 목록이 일정 수만큼 SQL을 더 실행 | 일정 10개 기준 31회에서 3회로 줄임(지금은 2회) | [R5 쿼리 수](docs/upgrade/R5-query-performance.md) · [`QueryCountTest`](Backend/sts/SmartRoutePlanner/src/test/java/com/example/project/perf/QueryCountTest.java) |
+| 일정 목록이 일정 수만큼 SQL을 더 실행 | 일정 10개 기준 31회에서 2회로 줄임. 1,000개에서도 2회(H2, 쿼리 횟수만 측정) | [R5 쿼리 수](docs/upgrade/R5-query-performance.md) · [`QueryCountTest`](Backend/sts/SmartRoutePlanner/src/test/java/com/example/project/perf/QueryCountTest.java) |
 | 같은 조건의 AI 일정 요청 10개가 동시에 들어오면 작업도 10개 생김 | 작업 1개만 만들고 나머지는 그 작업을 함께 기다림 | [R3 AI 작업](docs/upgrade/R3-ai-generation-async.md) · [`AiGenerationJobServiceTest`](Backend/sts/SmartRoutePlanner/src/test/java/com/example/project/ai/AiGenerationJobServiceTest.java) |
 | Google 장소 조회가 느리거나 실패하면 화면도 멈춤 | 시간 제한과 재시도, 캐시 추가 | [R1 외부 API](docs/upgrade/R1-external-api-resilience.md) · [R2 캐시](docs/upgrade/R2-place-cache.md) |
 
