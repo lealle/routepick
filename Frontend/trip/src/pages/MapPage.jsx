@@ -62,7 +62,7 @@ import PhoneFinder from '../components/PhoneFinder';
 import PlanComparison from '../components/PlanComparison';
 import { sheetGrip } from '../lib/sheetGrip';
 import './PhoneSheet.css';
-import { closeOnBack } from '../lib/backClose';
+import { closeOnBack, dropLeftover } from '../lib/backClose';
 import { areaOf } from '../lib/mapView';
 import { NEARBY_KINDS } from '../lib/nearbyKinds';
 import { hoursOn } from '../lib/openingHours';
@@ -934,6 +934,7 @@ const MapPage = ({
   // 경로 조회는 구간마다 Google 요청을 쓰므로, 직접 정한 순서는 누를 때만 지도에 잇는다.
   const canShowRoutes = reviewing && !isOptimized && !demo && DAY_KEYS.some((key) => itineraryByDay[key]?.length > 1);
   const [comparing, setComparing] = useState(false);
+  const [restored, setRestored] = useState(null); // 복원할 때마다 새 객체
   // 다른 안을 보는 동안 복원하면 최적화한 안에는 결과가 남으므로, 그때 고른 안일 때만 비교하고 되돌린다.
   const before = reviewing && review.before?.plans === chosenPlans(dayInfo) && review.before;
   const restore = () => {
@@ -947,6 +948,7 @@ const MapPage = ({
     setLockedIds(before.lockedIds);
     setIsOptimized(before.isOptimized);
     setReview(before.source ? { source: before.source, itinerary: before.itinerary } : null);
+    setRestored({});
   };
   const changePlan = (change, day, plan) => {
     const next = change({ itinerary: itineraryByDay, dayInfo, locks: lockedIds }, day, plan);
@@ -1083,6 +1085,7 @@ const MapPage = ({
     };
   });
   const isOver = isComparing || (onPhoneMap && !demo && (Boolean(openPlace) || isFinding));
+  useEffect(() => dropLeftover(window), []);
   useEffect(() => (isOver ? closeOnBack(window, () => closeTop.current()) : undefined), [isOver]);
   // 저장이 충돌하면 고를 단추가, 로그인이 끝났으면 로그인하는 길이 목록 아래에 있다.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1133,6 +1136,14 @@ const MapPage = ({
   const notice = getNotice();
   const phonePlan = mobileSheet && activeTab === 'itinerary' && !notice && !editingTrip;
   const photoView = phonePlan && showPhotos && album && !(reviewing && showMerged);
+  // 최적화하거나 복원하면 날짜마다 길이가 달라져, 같은 스크롤 자리에 다른 날이 온다. 휴대폰에서는 탭에 표시한 날로 맞춘다.
+  // moved는 최적화할 때마다 새로 만들고 결과를 고치는 동안에는 그대로다.
+  const moved = review?.moved;
+  const showChosenDay = () => { if (phonePlan) scrollToDay(itineraryList.current, addDay === 'day0' ? 'day1' : addDay, 'instant'); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (moved) showChosenDay(); }, [moved]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (restored) showChosenDay(); }, [restored]);
   const editorView = phonePlan && isSidebarOpen ? (photoView ? 'album' : 'timeline') : undefined;
 
   // 거절된 내용 그대로이거나 순서를 다시 확인했을 때만 하나 더 만드는 것을 권한다.

@@ -2,6 +2,24 @@
 // 그동안 새 창은 기록을 추가하지 않고, 정리가 끝나면 그때 뒤로 가기를 받는다.
 const pending = new WeakMap();
 
+/** 창의 자리에서 한 칸 돌아간다. 다 돌아가기 전에 열린 창은 그때부터 뒤로 가기를 받는다. */
+function stepBack(view) {
+  const closing = {};
+  pending.set(view, closing);
+  const finish = () => {
+    view.removeEventListener('popstate', finish);
+    pending.delete(view);
+    closing.resume?.();
+  };
+  view.addEventListener('popstate', finish);
+  view.history.back();
+}
+
+/** 창을 연 채 새로고침하면 창은 사라지고 기록만 남는다. 화면을 열 때 그 자리를 거두어, 뒤로 한 번이 헛돌지 않게 한다. */
+export function dropLeftover(view) {
+  if (view.history.state?.over && !pending.has(view)) stepBack(view);
+}
+
 /**
  * 휴대폰의 뒤로 가기로 화면을 나가기 전에 위에 뜬 것부터 닫는다. 뜬 것이 생겼을 때 부르고, 다 사라지면 돌려받은 함수를 부른다.
  * closeTop은 맨 위에 뜬 것을 닫고, 아직 뜬 것이 남았으면 참을 돌려준다.
@@ -16,7 +34,7 @@ export function closeOnBack(view, closeTop) {
   }
   const add = () => view.history.pushState({ ...view.history.state, over: true }, '');
   let added = true;
-  if (!view.history.state?.over) add(); // 앞으로 가기나 새로고침으로 남은 자리는 재사용한다
+  if (!view.history.state?.over) add(); // 앞으로 가기로 돌아온 자리는 재사용한다
   const onPop = () => {
     if (view.history.state?.over) return;
     added = closeTop();
@@ -26,14 +44,6 @@ export function closeOnBack(view, closeTop) {
   return () => {
     view.removeEventListener('popstate', onPop);
     if (!added || !view.history.state?.over) return;
-    const closing = {};
-    pending.set(view, closing);
-    const finish = () => {
-      view.removeEventListener('popstate', finish);
-      pending.delete(view);
-      closing.resume?.();
-    };
-    view.addEventListener('popstate', finish);
-    view.history.back();
+    stepBack(view);
   };
 }

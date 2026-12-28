@@ -168,9 +168,10 @@ test('예제 배치는 최적화라고 부르지 않고, 바뀐 것이 없으면
 });
 
 // 뒤로 가기. 저장한 1, 3, 2 순서를 다시 최적화해 저장하지 않은 결과(1, 2, 3)가 있는 편집 화면. same이면 저장한 순서와 결과가 같다
-const openEditor = async (t, { same = false } = {}) => {
+const openEditor = async (t, { same = false, leftover = false, phone = false } = {}) => {
   const asked = [];
-  const view = fakeWindow({ entries: [{ url: '/history', state: { idx: 0 } }, { url: '/map/55', state: { idx: 1, key: 'editor' } }],
+  const view = fakeWindow({ entries: [{ url: '/history', state: { idx: 0 } }, { url: '/map/55', state: { idx: 1, key: 'editor' } },
+    ...(leftover ? [{ url: '/map/55', state: { idx: 1, key: 'editor', over: true } }] : [])],
     confirm: (text) => { asked.push(text); return false; } });
   watchHistory(view); // main.jsx처럼 화면보다 먼저
   const { fetch } = globalThis;
@@ -183,6 +184,7 @@ const openEditor = async (t, { same = false } = {}) => {
     params: { routeId: 'hash-55' }, window: view, viteEnv: { VITE_GOOGLE_MAPS_API_KEY: 'test-only' }, api: { get: () => savedRoute([same ? [1, 2, 3] : [1, 3, 2], [4]]) },
     nested: { TabButton: 'components/TabButton.jsx', ItineraryListOptimized: 'components/ItineraryListOptimized.jsx',
       PlanComparison: 'components/PlanComparison.jsx', MapPage: 'pages/MapPage.jsx' },
+    ...(phone && { modules: { phoneLayout: { phoneSize: () => true, watchSize: () => () => {} } } }),
   });
   t.after(ui.close);
   await ui.settle();
@@ -242,4 +244,41 @@ test('다시 최적화해도 저장한 순서와 같으면, 비교 창을 닫은
   assert.deepEqual([isOpen(), view.url()], [false, '/map/55']);
   await back();
   assert.deepEqual([asked, view.url()], [[], '/history']);
+});
+
+test('비교 창을 연 채 새로고침해도, 뒤로 한 번에 저장하지 않은 일정을 묻는다', async (t) => {
+  const { view, asked, back } = await openEditor(t, { leftover: true });
+  assert.deepEqual(view.history.state, { idx: 1, key: 'editor' }, '창이 없으면 창의 자리도 없다');
+  await back();
+  assert.deepEqual([asked.length, view.url()], [1, '/map/55']);
+});
+
+const scrolledDays = (ui) => (ui.log.scrolls ?? []).map(({ node }) => node.props['data-day']).filter(Boolean);
+
+test('휴대폰에서 최적화하거나 복원하면, 고른 날짜의 일정으로 목록을 맞춘다', async (t) => {
+  const { ui, press } = await openEditor(t, { phone: true });
+  assert.deepEqual(scrolledDays(ui), ['day1'], '고른 날이 없으면 탭에 표시한 1일차를 보인다');
+  await ui.press(ui.find('rp-day')[1]);
+  const before = scrolledDays(ui).length;
+  await press('다시 최적화');
+  assert.deepEqual(scrolledDays(ui).slice(before), ['day2']);
+  assert.equal(ui.find('rp-day')[1].props['aria-pressed'], true, '고른 날짜는 그대로다');
+  await press('전후 비교');
+  await press('이전 일정으로 복원');
+  assert.deepEqual(scrolledDays(ui).slice(before), ['day2', 'day2']);
+});
+
+test('최적화한 뒤 일정을 고치는 동안에는 보던 자리를 지킨다', async (t) => {
+  const { ui } = await openEditor(t, { phone: true });
+  const before = scrolledDays(ui).length;
+  ui.find('drag-context')[0].props.onDragEnd({ type: 'PLACE', reason: 'DROP', draggableId: 'x',
+    source: { droppableId: 'day1', index: 0 }, destination: { droppableId: 'day1', index: 1 } });
+  ui.refresh();
+  await ui.settle();
+  assert.equal(scrolledDays(ui).length, before);
+});
+
+test('넓은 화면의 탭은 담을 날짜라, 최적화해도 목록을 옮기지 않는다', async (t) => {
+  const { ui } = await openEditor(t);
+  assert.deepEqual(scrolledDays(ui), []);
 });
