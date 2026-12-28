@@ -4,7 +4,7 @@ import io
 import unittest
 from unittest import mock
 
-from google.api_core.exceptions import DeadlineExceeded, ResourceExhausted
+from google.api_core.exceptions import DeadlineExceeded, NotFound, ResourceExhausted
 
 from modules import enricher
 
@@ -48,6 +48,21 @@ class GeminiTimeoutTest(unittest.TestCase):
         place, calls, _ = self.process(DeadlineExceeded("504 Deadline Exceeded"))
         self.assert_defaults(place)
         self.assertEqual(len(calls), 1)
+
+    def test_failure_leaves_only_task_type_and_status_in_the_log(self):
+        for answers, line in (([NotFound("provider-secret 경복궁")], "Gemini failed: places NotFound status=404"),
+                              ([ResourceExhausted("Please retry in 3600s.")], "Gemini failed: places ResourceExhausted status=429"),
+                              ([ResourceExhausted("Please retry in 1s.")] * 9, "Gemini failed: places ResourceExhausted status=429")):
+            with self.subTest(line=line, answers=len(answers)), self.assertLogs("gemini", "WARNING") as logs:
+                place, _, _ = self.process(*answers)
+                self.assert_defaults(place)
+                self.assertEqual([record.getMessage() for record in logs.records], [line], "마지막에 한 번만 남긴다")
+
+    def test_one_model_that_is_still_served(self):
+        # gemini-2.5-flash-lite는 2026-12-28에 404로 거절됐다.
+        with mock.patch("google.generativeai.GenerativeModel") as model, mock.patch("google.generativeai.configure"):
+            enricher.PlaceProcessor("fake-gemini-key")
+        model.assert_called_once_with("gemini-3.5-flash-lite")
 
     def test_long_retry_hint_is_not_waited_for(self):
         place, calls, clock = self.process(ResourceExhausted("Please retry in 3600s."))

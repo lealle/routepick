@@ -1,14 +1,25 @@
 import json
+import logging
 import time
 import re
 import google.generativeai as genai
 from google.api_core.exceptions import ResourceExhausted, ServiceUnavailable
 from modules.places_v1 import photo_credit
 
+logger = logging.getLogger("gemini")
+
+# Google이 모델을 내리면 404로 거절하고 화면에는 기본값이 나온다. 로그에 status=404가 보이면 이 이름을 바꾼다.
+MODEL = "gemini-3.5-flash-lite"
 # 한 번 부를 때의 제한(초). 정하지 않으면 라이브러리가 600초까지 기다린다.
 CALL_SECONDS = 20
 # 다시 부르려고 기다리는 시간까지 합친 제한(초). Spring은 90초가 지나면 답을 받지 않는다.
 TOTAL_SECONDS = 60
+
+
+def log_failure(task, error):
+    """작업, 오류 종류, 상태 코드만 남긴다. 오류 글에는 장소명이나 키가 섞일 수 있고, print()는 providers_entry.py가 버린다."""
+    logger.warning("Gemini failed: %s %s status=%s", task, type(error).__name__, getattr(error, "code", None))
+
 
 class PlaceProcessor:
     def __init__(self, api_key):
@@ -17,9 +28,9 @@ class PlaceProcessor:
         if self.api_key:
             try:
                 genai.configure(api_key=self.api_key)
-                self.model = genai.GenerativeModel('gemini-2.5-flash-lite') 
+                self.model = genai.GenerativeModel(MODEL)
             except Exception as e:
-                print(f"⚠️ Gemini 초기화 실패: {e}")
+                log_failure("init", e)
 
     def process(self, raw_data_list):
         # 1. 데이터 구조화
@@ -121,8 +132,9 @@ class PlaceProcessor:
                     # 구글이 시키는 시간 + 1초 여유
                     wait_time = float(match.group(1)) + 1.0
 
-                if time.monotonic() + wait_time > deadline:
-                    print("❌ AI 분석 제한 시간 초과 (기본값 사용)")
+                # 더 부를 수 없으면 기다리지 않고 기본값을 쓴다
+                if retry_count >= max_retries or time.monotonic() + wait_time > deadline:
+                    log_failure("places", e)
                     break
 
                 print(f"⏳ [API 한도 초과] {wait_time:.1f}초 대기 후 재시도합니다... ({retry_count}/{max_retries})")
@@ -131,7 +143,7 @@ class PlaceProcessor:
                 time.sleep(wait_time)
                 
             except Exception as e:
-                print(f"❌ AI 분석 중 알 수 없는 오류 (기본값 사용): {e}")
+                log_failure("places", e)
                 break 
 
         return places
