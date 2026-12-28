@@ -91,3 +91,18 @@ button.result-index[aria-pressed="true"] { outline: 2px solid currentColor; outl
   .itinerary-scroll .rp-stay-time { letter-spacing: -.045em; } /* '선택으로'와 한 줄에 들어가게 */
   button.result-index::after { inset: -10px -8px; }
 }
+
+/* 머무는 시간 추천은 펼친 장소 안에만 표시한다. */
+.rp-stop-row:has(.rp-stay-advice) { flex-wrap:wrap; }
+.rp-stop-row:has(.rp-stay-advice) > .rp-time { flex-basis:100%; }
+.rp-stay-advice { margin:5px 0 10px; text-align:left; }
+.rp-stay-advice small { display:block; color:#526780; font-size:13px; line-height:1.55; }
+.rp-stay-advice > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:8px; }
+.itinerary-scroll .rp-time .rp-stay-advice button {
+  display:flex; flex-direction:column; justify-content:center; min-height:44px;
+  border-radius:10px !important; font-weight:600; padding:7px 4px !important; color:#145bd5; background:#edf4ff;
+}
+.itinerary-scroll .rp-time .rp-stay-advice .rp-stay-ask { padding:0 14px !important; margin-bottom:5px; }
+.itinerary-scroll .rp-time .rp-stay-advice .rp-stay-option { font-size:13px !important; line-height:1.55 !important; white-space:normal; }
+.itinerary-scroll .rp-time .rp-stay-advice .rp-stay-option[aria-pressed=true] { color:#fff; background:#145bd5; }
+.rp-stay-option b { font-size:14px; }

@@ -26,7 +26,7 @@ const FAKES = {
   'react-modal': { default: ({ isOpen, children }) => (isOpen ? children : null) },
   fa: { FaHeart: 'heart-on', FaRegHeart: 'heart-off' },
   fi: { FiArrowRight: 'arrow', FiShare: 'share', FiTrash2: 'trash' },
-  OwnCalendar: host('calendar'), PlacePhoto: host('photo'), GoogleCredit: host('google-credit'), 'RoutePick.png': {},
+  NearbyStops: host('nearby-stops'), OwnCalendar: host('calendar'), PlacePhoto: host('photo'), GoogleCredit: host('google-credit'), 'RoutePick.png': {},
   dnd: { DragDropContext: ({ onDragEnd, children }) => h('drag-context', { onDragEnd }, children), Droppable: passDrag, Draggable: passDrag },
   SearchResultItem: host('place-card'), Button: host('button'), 'react-google-maps': { Map: 'map', Marker: 'marker', APIProvider: 'google-provider' },
   MapRecenter: host('recenter'), DirectionsPolyline: host('directions'), MapClickHandler: host('map-click'), PlaceInfo: host('place-info'), PlaceReviews: host('place-reviews'), PlacePin: host('map-pin'), NearbyFoodController: host('food-search'), SearchBox: { default: () => h('input', { 'aria-label': '장소 검색' }) }, FoodSidebar: host('food-panel'), DemoPlaces: { DemoMap: 'demo-map', DemoSearchBox: () => h('input', { 'aria-label': '예제 장소 검색' }), ApiTargetNotice: 'api-target' },

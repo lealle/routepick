@@ -1,6 +1,6 @@
 // AI 요청은 FastAPI(/py)를 직접 부르지 않고 Spring(/sts/api/ai)을 거칩니다.
 // - POST /api/ai/generations      : 일정 생성 작업 등록(202) → GET /api/ai/generations/{jobId} 폴링, DONE이면 result
-// - POST /api/ai/optimize, /nearby : 동기 호출, 응답 본문을 그대로 돌려줌
+// - POST /api/ai/optimize, /nearby, /stay : 동기 호출, 응답 본문을 그대로 돌려줌
 // 브라우저 의존(localStorage, fetch, setTimeout)은 주입 가능하게 두어 node --test로 검증합니다.
 // 요청·응답 본문은 로그로 남기지 않습니다.
 // 401이면 토큰을 한 번 갱신해 같은 요청을 다시 보냅니다. 편집 중인 일정을 잃지 않도록 화면은 옮기지 않습니다.
@@ -48,8 +48,9 @@ export function createAiClient({
     return h;
   };
 
-  const request = (method, path, body) => authorized(async (token) => {
+  const request = (method, path, body, signal) => authorized(async (token) => {
     const init = { method, headers: headers(body !== undefined, token) };
+    if (signal) init.signal = signal;
     if (body !== undefined) init.body = JSON.stringify(body);
     const response = await fetchImpl(`${BASE}${path}`, init);
     let data = null;
@@ -102,6 +103,7 @@ export function createAiClient({
     generate,
     optimize: (body) => request('POST', '/optimize', body),
     nearby: (body) => request('POST', '/nearby', body),
+    stay: (body, signal) => request('POST', '/stay', body, signal),
   };
 }
 
