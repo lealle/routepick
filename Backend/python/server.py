@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated
 import uvicorn
 import os
 from dotenv import load_dotenv
@@ -14,6 +15,7 @@ from modules.recommender import PlaceRecommender
 from modules.generator_v2 import CourseGeneratorV2
 from modules.places_v1 import PlacesSearchError, call_limit
 from modules.optimizer_v2 import RouteOptimizer 
+from modules.stay import recommend_minutes
 
 # 1. 환경 변수 로드
 load_dotenv()
@@ -188,6 +190,19 @@ def nearby(data: dict):
     except Exception as e:
         print(f"❌ Nearby Error: {type(e).__name__}")
         raise HTTPException(status_code=500, detail="NEARBY_FAILED")
+
+
+# =========================================================
+#  4. Stay API (장소 한 곳의 체류 시간 추천)
+# =========================================================
+class StayRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    types: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,50}$")]] = Field(max_length=8)
+
+@app.post("/stay")
+def stay(request: StayRequest):
+    # 추천하지 못해도 오류가 아니라 null 로 답해 화면이 기존 체류 시간을 유지하게 한다.
+    return {"minutes": recommend_minutes(enricher.model, request.name, request.types)}
 
 
 if __name__ == "__main__":

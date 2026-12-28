@@ -6,8 +6,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,9 +26,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.example.project.ai.client.AiServerClient;
+import com.example.project.ai.controller.AiAssistController;
+import com.example.project.ai.ratelimit.AiRateLimiter;
 import com.example.project.global.hashid.HashidsConfig;
 import com.example.project.member.controller.MemberLikeRouteController;
 import com.example.project.member.domain.TravelUser;
@@ -43,7 +49,7 @@ import com.example.project.security.token.TokenRepository;
  * DB 는 쓰지 않고 저장소를 mock 으로 바꿔, 저장소 호출 수 = 요청당 쿼리 수로 셉니다.
  */
 @WebMvcTest(
-        controllers = { MemberLikeRouteController.class, AdminController.class },
+        controllers = { MemberLikeRouteController.class, AdminController.class, AiAssistController.class },
         properties = {
                 // 테스트 전용 값(256비트 base64). 운영 키 아님.
                 "application.security.jwt.secret-key=dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLWp3dC0zMi1ieXRlcyEhIQ==",
@@ -65,6 +71,8 @@ class SecurityEntryPointTest {
     @MockBean TravelUserRepository userRepository;
     @MockBean TokenRepository tokenRepository;
     @MockBean MemberLikeRouteService likeService;
+    @MockBean AiServerClient aiClient;
+    @MockBean AiRateLimiter aiRateLimiter;
 
     TravelUser me;
 
@@ -103,6 +111,14 @@ class SecurityEntryPointTest {
     void 인증이_필요한_API에_토큰이_없으면_401() throws Exception {
         mvc.perform(get("/api/v1/users/1/likes"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 체류_시간_추천은_토큰이_없으면_401이고_AI를_부르지_않는다() throws Exception {
+        mvc.perform(post("/api/ai/stay").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"a\",\"types\":[]}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(aiClient, aiRateLimiter);
     }
 
     @Test

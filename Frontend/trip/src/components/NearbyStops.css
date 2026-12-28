@@ -1,0 +1,27 @@
+.rt-near {
+  display:flex; align-items:center; grid-column:1/-1; flex:none;
+  margin:0 16px; border-top:1px solid var(--edge);
+}
+.rt-day[data-on-map] .rt-near { margin-top:8px; }
+.rt-near>button {
+  flex:1; min-height:44px; display:flex; align-items:center; justify-content:center; gap:7px;
+  font-size:14px; font-weight:650; color:var(--blue);
+}
+.rt-near>button:active { background:#edf4ff; border-radius:10px; }
+.rt-near>button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.rt-near-dialog {
+  width:min(100%,520px); max-width:100%; max-height:70dvh; margin:auto auto 0; padding:0;
+  overscroll-behavior:contain; border:none; border-radius:22px 22px 0 0; color:#142746;
+}
+.rt-near-dialog::backdrop { background:#081c3859; }
+.rt-near-dialog>div { padding:0 20px calc(18px + env(safe-area-inset-bottom)); }
+.rt-near-dialog header,.rt-near-dialog a { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.rt-near-dialog header { position:sticky; top:0; background:white; padding:18px 0 14px; }
+.rt-near-dialog h2 { margin:4px 0 0; font-size:21px; }
+.rt-near-dialog :is(small,h2 span) { color:var(--muted); font-size:13px; font-weight:450; overflow-wrap:anywhere; }
+.rt-near-dialog button { min-width:44px; min-height:44px; color:var(--blue); font-weight:650; margin-left:8px; }
+.rt-near-dialog header button { font-size:26px; font-weight:400; margin-right:-10px; color:var(--muted); }
+.rt-near-dialog>div>a { border-top:1px solid var(--edge); padding:15px 0; color:inherit; overflow-wrap:anywhere; }
+.rt-near-dialog a small { display:block; margin-top:4px; line-height:1.5; }
+.rt-near-dialog a span:last-child { flex:none; color:var(--blue); font-size:14px; font-weight:650; }
+.rt-near-dialog p { margin:14px 0 22px; color:var(--muted); }

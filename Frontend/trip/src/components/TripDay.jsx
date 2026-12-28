@@ -12,6 +12,7 @@ import { hasPosition } from '../lib/placeDetails';
 import { holdTop } from '../lib/holdTop';
 import { keepShowPhotos, readShowPhotos } from '../lib/listPhotos';
 import { startSwipe } from '../lib/daySwipe';
+import NearbyStops from './NearbyStops';
 import MapLink from './MapLink';
 import MapRecenter from './MapRecenter';
 import PlacePin from './PlacePin';
@@ -336,6 +337,8 @@ function TripDay({ schedule, calendar, itinerary, dayInfo, now, today, center, d
         {single && <button className="rt-plan" onClick={() => switchView('detail')}><FiMap />상세 플랜</button>}
         {direction && <MapLink href={direction} label={nameOf(selected)+'까지 길찾기'}><FiNavigation />길찾기</MapLink>}
       </div>}
+      {!demo && !over && hasPosition(selected) &&
+        <NearbyStops key={day + ':' + selected.id} place={selected} />}
     </div>
   </div>;
 }
