@@ -85,3 +85,10 @@ test('검색 하나가 실패해도 나머지로 순위를 그리고, 모두 실
   const none = await open(viteEnv, { search: () => { throw new Error('합성 실패'); } });
   assert.equal(none.ui.find('error-text').length, 1);
 });
+
+test('사진 없는 랭킹은 빈 사진 칸을 생략하고 지도 버튼에 장소명을 읽어 준다', async () => {
+  const { ui } = await open({ VITE_GOOGLE_MAPS_API_KEY: 'test-only' });
+  assert.equal(ui.find('ranking-img-box').length, 0);
+  assert.deepEqual(ui.find('btn-rank-add').map(node => node.props['aria-label']),
+    ['장소 p2 지도에서 보기', '장소 p1 지도에서 보기']);
+});

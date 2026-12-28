@@ -11,12 +11,15 @@ export const StyledCalendarWrapper = styled.div`
   .react-calendar__navigation { margin:0 0 4px; }
   .react-calendar__navigation button { font-size:17px; font-weight:700; color:#142744; border-radius:10px; }
   .react-calendar__navigation__label:disabled { background:white; }
-  .react-calendar__navigation__arrow { color:#145bd5; font-size:26px; }
-  .react-calendar__month-view__weekdays abbr { text-decoration:none; color:#63748a; }
+  .react-calendar__navigation .react-calendar__navigation__arrow { color:#145bd5; font-size:26px; }
+  .react-calendar__month-view__weekdays abbr { text-decoration:none; color:var(--rp-muted); font-size:13px; }
   .react-calendar__tile { position:relative; padding:0; height:44px; font-size:15px; color:#172743; }
-  .react-calendar__month-view__days__day--weekend { color:#bc4146; }
+  .rp-sunday { color:#bc4146; }
   .react-calendar__month-view__days__day--neighboringMonth { color:#758196; }
-  .react-calendar__tile--now { background:white; font-weight:bold; color:#145bd5; text-decoration:underline; text-underline-offset:5px; }
+  .react-calendar__tile--now { background:white; font-weight:bold; color:#145bd5; text-decoration:none; }
+  .react-calendar__tile--now::after {
+    content:""; position:absolute; bottom:5px; left:calc(50% - 2px);
+    width:4px; height:4px; border-radius:50%; background:currentColor; }
   .react-calendar__tile:enabled:hover, .react-calendar__tile--range,
   .react-calendar__tile--hover { background:#eaf2ff; color:#1451b5; }
   .react-calendar__tile--rangeStart { border-radius:24px 0 0 24px; }

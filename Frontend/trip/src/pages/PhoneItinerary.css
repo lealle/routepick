@@ -40,8 +40,6 @@
 [data-plan-view] .rp-planner .rp-day .rp-calendar-number { display:inline; width:auto; height:auto; font-size:17px; color:#54637b; }
 [data-plan-view] .rp-planner .rp-day .rp-weekday { font-size:14px; }
 [data-plan-view] .rp-planner .rp-day:is([aria-pressed=true],[data-current]) :is(.rp-calendar-number,.rp-weekday) { color:var(--plan-blue); background:transparent; font-weight:750; }
-[data-plan-view="album"] .rp-planner .rp-day:is([aria-pressed=true],[data-current]) { background:#132943; border-color:transparent; border-radius:10px; }
-[data-plan-view="album"] .rp-planner .rp-day:is([aria-pressed=true],[data-current]) :is(.rp-calendar-number,.rp-weekday) { color:#fff; }
 [data-plan-view] .rp-planner .itinerary-tab { display:flex; flex-direction:column; flex:1 1 0; min-height:0; overflow:visible; }
 [data-plan-view] .rp-planner .itinerary-scroll { display:flex; flex-direction:column; flex:1 1 0; min-height:0; overflow:visible; padding:0 var(--rp-pad); }
 [data-plan-view] .itinerary-scroll > .itinerary-wrapper:not(.rp-unassigned),
@@ -116,7 +114,7 @@
 [data-plan-view] .rp-edit-grip.rp-sheet-grip { height:44px; border-bottom:1px solid var(--sheet-edge); }
 [data-plan-view] .rp-planner .rp-days { position:static; }
 [data-plan-view] .rp-planner .rp-calendar-heading { position:static; }
-[data-plan-view] .rp-planner .rp-photo-switch { position:absolute; top:0; right:86px; z-index:110; padding:0; margin:0; min-height:44px; font-size:12px; }
+[data-plan-view] .rp-planner .rp-photo-switch { position:absolute; top:0; right:86px; z-index:110; padding:0; margin:0; min-height:44px; font-size:13px; color:var(--rp-muted); }
 [data-plan-view] .rp-photo-switch b { display:none; }
 [data-plan-view] .rp-photo-switch[aria-checked=true]::after { content:" 끄기"; }
 [data-plan-view] .rp-photo-switch[aria-checked=false]::after { content:" 켜기"; }
