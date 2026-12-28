@@ -1,4 +1,5 @@
 // Keep the itinerary's existing view model independent of the Maps JS SDK.
+import { diningFirst } from './diningFirst.js';
 import { datedHours, rememberHours } from './openingHours.js';
 
 // 평점과 두 영업시간은 같은 요금 등급(Enterprise)이고 시차는 그보다 낮다. 항목을 바꾸면 요금 등급도 확인한다.
@@ -57,12 +58,13 @@ export async function searchText({ Place }, query, limit = 20, bounds = null) {
   return places.map(normalize).filter(Boolean);
 }
 
+/** 맛집은 음식점이 본업인 곳부터, 나머지는 Google이 준 순서로 준다. */
 export async function nearby({ Place }, center, radius, type) {
   const { places } = await Place.searchNearby({
     fields: [...fields], locationRestriction: { center, radius: Number(radius) },
     includedTypes: [type], maxResultCount: 20, language: 'ko',
   });
-  return places.map(normalize).filter(Boolean);
+  return diningFirst(places.map(normalize).filter(Boolean), type);
 }
 
 /** 새로고침하기 전까지 같은 key는 한 번만 묻는다. 실패한 요청은 다시 물을 수 있다. */

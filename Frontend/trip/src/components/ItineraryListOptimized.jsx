@@ -1,5 +1,5 @@
 // components/ItineraryListOptimized.jsx
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import SearchResultItem from "./SearchResultItem";
 import LodgingStop from "./LodgingStop";
@@ -8,6 +8,8 @@ import StayTime from "./StayTime";
 import DayTotal from "./DayTotal";
 import NeedMark from "./NeedMark";
 import MapLink from "./MapLink";
+import { ask } from "../lib/ask";
+import { moveQuestion, spotOf } from "../lib/dayDrop";
 import { clockText, dayTime, durationText } from "../lib/dayTime";
 import { dayEnds } from "../lib/lodging";
 import { googlePlaceIdOf } from "../lib/itinerary";
@@ -16,6 +18,7 @@ import { isDated, knownHours, visitProblem } from "../lib/openingHours";
 import { subscribe, timeBetween, timesVersion } from "../lib/routeTimes";
 import { UNASSIGNED_COLOR } from "../lib/routePalette.js";
 import "./DayTimeline.css";
+import "./DayMove.css";
 
 const ItineraryListOptimized = ({
   dayColors,
@@ -49,6 +52,8 @@ const ItineraryListOptimized = ({
   useSyncExternalStore(subscribe, timesVersion, timesVersion); // 경로 선이 이동 시간을 받으면 다시 그린다
   const [expandedId, setExpandedId] = useState(null);
   const [restFrom, setRestFrom] = useState(null); // 남은 시간을 펼친 장소의 id
+  const now = useRef(null); // 날짜를 묻는 사이 일정이 바뀌면 바뀐 일정에서 옮긴다
+  useEffect(() => { now.current = { itineraryByDay, onAssignDay }; });
   // 1) 방어 코드
   if (!itineraryByDay) return null;
 
@@ -57,6 +62,11 @@ const ItineraryListOptimized = ({
     .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const pending = itineraryByDay.day0?.length > 0;
   const movable = inEditor && (pending || Object.values(itineraryByDay).flat().length > (dayKeys.length > 1 ? 0 : 1));
+  const askDay = async (place, from) => {
+    const day = await ask(moveQuestion({ place, from, days: dayKeys, itinerary: itineraryByDay, calendar }));
+    const source = day && spotOf(now.current.itineraryByDay, place.id);
+    if (source) now.current.onAssignDay(source, day);
+  };
   const renderPlaces = (dayKey, dayPlaces, time, problems = []) => (
     <Droppable droppableId={dayKey} type="PLACE">
       {(listProvided, snapshot) => (
@@ -140,6 +150,13 @@ const ItineraryListOptimized = ({
                           aria-label={`${place.name || '장소'} ${addDay.slice(3)}일차에 추가`}
                           onClick={event => { event.stopPropagation(); onAssignDay({ day: dayKey, index }, addDay); }}>
                           {addDay.slice(3)}일차에 추가
+                        </button>
+                      )}
+                      {phonePlan && expandedId === place.id && dayKeys.some(key => key !== dayKey) && (
+                        <button type="button" className="rp-move-day" disabled={busy}
+                          aria-label={`${place.name || '장소'} ${dayKey === 'day0' ? '날짜 정하기' : '다른 날짜로 이동'}`} aria-haspopup="dialog"
+                          onClick={event => { event.stopPropagation(); askDay(place, dayKey); }}>
+                          {dayKey === 'day0' ? '날짜 정하기' : '다른 날짜로 이동'}
                         </button>
                       )}
                       {inEditor && dayKey !== 'day0' && dayKeys.length > 1 && (

@@ -40,6 +40,7 @@ export function fakeWindow({ entries = [{ url: '/', state: { idx: 0 } }], confir
           fire('popstate');
         });
       },
+      back() { this.go(-1); },
     },
   };
 }

@@ -138,7 +138,7 @@ async function openEditor(options = {}) {
 test('구간, 머무는 시간, 합계를 보이고 직접 적은 값을 저장해 다시 연다', async () => {
   const ui = await openEditor();
   assert.deepEqual(lines(ui, 'rp-leg-time'), ['버스 24분', '전철시간 적기', '전철시간 적기']);
-  assert.match(lines(ui, 'rp-day-total')[0], /1시간 51분 남음미입력 1구간 제외이동 24분.*머무름 1시간 45분/);
+  assert.match(lines(ui, 'rp-day-total')[0], /남는 시간 계산 전미입력 1구간 제외.*1시간 51분이 넘으면 18:00.*이동 24분.*머무름 1시간 45분/);
   assert.deepEqual(lines(ui, 'rp-clock'), ['14:00 도착', '15:24 도착'], '도착 시각은 왼쪽 칸에 따로 세운다');
 
   await press(ui, /버스 24분/);
@@ -167,6 +167,27 @@ test('구간, 머무는 시간, 합계를 보이고 직접 적은 값을 저장�
     [[90, null, null], [45, manual('CAR', 30), manual('TRANSIT', 20)]]);
   assert.deepEqual([places[1][0].stayMin, places[1][0].travel], [null, null], '기본값은 저장하지 않는다');
   assert.deepEqual([days[0].startTime, days[0].endTime], ['14:00', '16:45']);
+});
+
+test('이동 시간이 비어 있으면 남는 시간을 말하지 않고, 빈 구간에 쓸 수 있는 시간을 알린다', async () => {
+  // 09시에 숙소에서 나가 9시간 머물고 19시까지 돌아온다. 가는 길과 오는 길에 적은 분을 받는다
+  const show = async (...legs) => {
+    const [travel, returnTravel] = legs.map((min) => (min === null ? null : manual('TRANSIT', min)));
+    const [startTime, endTime] = ['09:00', '19:00'];
+    const time = dayTime({ places: [at('usj', 9, { stayMin: 540, travel, returnTravel })], start: HOTEL, end: HOTEL, startTime, endTime });
+    const ui = await openScreen('components/DayTotal.jsx', { props: { time, day: 3, startTime, endTime } });
+    return lines(ui, 'rp-day-total')[0];
+  };
+  const empty = await show(null, null);
+  assert.match(empty, /남는 시간 계산 전미입력 2구간 제외.*1시간이 넘으면 19:00/);
+  assert.doesNotMatch(empty, /남음|이동 0분/, '모르는 시간을 0분이나 여유로 보이지 않는다');
+  assert.match(await show(40, null), /남는 시간 계산 전미입력 1구간 제외.*20분이 넘으면 19:00.*이동 40분/);
+  assert.match(await show(60, null), /이동할 시간 없음미입력 1구간 제외/);
+  assert.match(await show(65, null), /최소 5분 초과미입력 1구간 제외/);
+  const [over, left] = [await show(40, 40), await show(20, 20)];
+  assert.match(over, /까지 돌아가기20분 초과/);
+  assert.match(left, /까지 돌아가기20분 남음/);
+  for (const known of [over, left]) assert.doesNotMatch(known, /미입력|최소|계산 전|넘으면/);
 });
 
 test('경로를 그리며 받은 도보 시간은 화면에만 쓰고 저장하지 않는다', async () => {

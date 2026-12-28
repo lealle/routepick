@@ -1,0 +1,28 @@
+/* 장소를 다른 날짜로 옮기는 화면. 휴대폰 편집에서만 쓴다. */
+
+/* 손잡이나 지우기 단추가 목록 밖으로 나가면 끄는 동안 목록이 가로로 밀려 왼쪽 번호가 잘린다. */
+[data-plan-view] .itinerary-scroll .itinerary-wrapper .day-box .day-header { padding-right: 14px; }
+[data-plan-view] .itinerary-scroll .itinerary-wrapper .place-item[data-expanded] .result-card .result-add-btn { width: 38px !important; }
+
+/* 끌려오는 행은 z-index가 5000이다. 날짜 탭을 덮으면 어느 날에 놓는지 보이지 않으므로 탭을 그 위에 둔다. */
+[data-plan-view] .rp-planner:has(.place-item.dragging) .rp-day-options { position: relative; z-index: 5001; background: white; box-shadow: 16px 0 white, -16px 0 white; }
+[data-plan-view] .rp-planner .rp-day-options .rp-day[data-drop-target] { background: var(--plan-blue); border-color: transparent; border-radius: 10px; }
+[data-plan-view] .rp-planner .rp-day-options .rp-day[data-drop-target] :is(.rp-calendar-number, .rp-weekday, .rp-day-label, small) { background: transparent; box-shadow: none; color: white; }
+/* 앞서 누른 탭의 초점 테두리가 남으면 옮긴 뒤 두 날을 고른 것처럼 보인다. 키보드 초점은 그대로 보인다. */
+[data-plan-view] .rp-planner .rp-day-options .rp-day:focus:not(:focus-visible) { outline: none; }
+
+/* ⋯ 편집을 펼친 장소의 날짜 고르기 */
+[data-plan-view] .itinerary-scroll .rp-stop-card .result-card .rp-move-day {
+  grid-area: 7 / 2 / auto / -1;
+  justify-self: start;
+  width: auto !important;
+  height: auto !important;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--plan-blue);
+  font: 650 14px var(--sheet-face);
+  font-size: 14px !important;
+}
+[data-plan-view] .itinerary-scroll .rp-stop-card .result-card .rp-move-day:disabled { color: #59697c; }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { diningFirst } from '../lib/diningFirst';
 import { nearbyOnce } from '../lib/mapsPlaces';
 import { hasMoved, inView, panIntoSight, searchArea } from '../lib/mapView';
 import { NEARBY_KINDS } from '../lib/nearbyKinds';
@@ -50,11 +51,11 @@ export default function PhoneFinder({ find, results, stops, isShown, selected, f
     // Google은 원 안에서만 찾아 준다. 화면을 다 덮는 원으로 찾고 화면 밖의 장소는 뺀다.
     nearbyOnce(lib, { lat: view.lat, lng: view.lng }, Math.ceil(view.radius), find.type).then((places) => {
       if (!active) return;
-      const far = (p) => calcDistance(find.place.lat, find.place.lng, p.lat, p.lng);
-      const found = places.filter((p) => p.rating >= 3.5 && p.user_ratings_total >= (find.place ? 10 : 50))
-        .map(toFound(find.type)).filter((p) => inView(view, p));
-      if (find.place) found.sort((a, b) => far(a) - far(b));
-      onResults(found);
+      const far = ({ geometry: { location } }) => calcDistance(find.place.lat, find.place.lng, location.lat(), location.lng());
+      const good = places.filter((p) => p.rating >= 3.5 && p.user_ratings_total >= (find.place ? 10 : 50));
+      // 가까운 순서로 바꿔도 맛집은 음식점이 먼저다
+      const sorted = find.place ? diningFirst(good.sort((a, b) => far(a) - far(b)), find.type) : good;
+      onResults(sorted.map(toFound(find.type)).filter((p) => inView(view, p)));
       setAnswer({ find, view });
     }).catch(() => { if (active) setAnswer({ find, view, failed: true }); });
     return () => { active = false; };
