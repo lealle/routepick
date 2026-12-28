@@ -11,7 +11,13 @@ import { useAuth } from "../Login/AuthContext";
 import PlacePhoto from "../../components/PlacePhoto";
 import { loginPath } from '../../lib/loginReturn.js';
 import { notify } from '../../lib/notify';
-import RoutePick from "./../../../src/resources/img/RoutePick.png";
+
+function TripCover({ routeId, place }) {
+  const [failed, setFailed] = useState(false);
+  const fallback = routeId % 2 ? "/trip-city.svg" : "/trip-hills.svg";
+  if (failed) return <img src={fallback} alt="" />;
+  return <PlacePhoto place={place} alt="" fallback={fallback} overlay onError={() => setFailed(true)} />;
+}
 
 const HistoryComponent = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,8 +49,7 @@ const HistoryComponent = () => {
   const { user } = useAuth();
   const likesUrl = `/sts/api/v1/users/${user?.memberId}`;
 
-  const cards = myRoutes.map((item, idx) => ({
-    id: idx + 1,
+  const cards = myRoutes.map((item) => ({
     title: item.title,
     placeId: item.place_id,
     routeId: item.routeId,
@@ -103,15 +108,15 @@ const HistoryComponent = () => {
     setShare({ ...share, copied });
   };
 
-  const openShare = async (routeId) => {
+  const openShare = async (routeId, title) => {
     const request = {};
     latestShare.current = request;
     const id = encodeId(routeId);
-    setShare({ id, step: "checking" });
+    setShare({ id, title, step: "checking" });
     setModalType("share");
     setIsOpen(true);
     const isPublic = await isRoutePublic(id);
-    if (latestShare.current === request) setShare({ id, step: isPublic ? "public" : "ask" });
+    if (latestShare.current === request) setShare({ id, title, step: isPublic ? "public" : "ask" });
   };
 
   const changeSharing = async (isPublic) => {
@@ -156,6 +161,9 @@ const HistoryComponent = () => {
     });
   };
 
+  const guest = !user?.memberId && listLoad.failure?.kind === "login";
+  const shareHeading = share?.step === "ask" ? `‘${share.title || "내 여행"}’ 일정을 공개할까요?` : "링크 만들기";
+
   return (
     <div className="history-wrapper">
       <button
@@ -177,7 +185,15 @@ const HistoryComponent = () => {
       {listLoad.status === "ready" && cards.length === 0 && (
         <div className="history-notice" role="status">아직 저장한 일정이 없습니다. 새로운 여행 일정을 만들어보세요.</div>
       )}
-      {listLoad.status === "failed" && (
+      {listLoad.status === "failed" && guest && (
+        <div className="history-notice history-guest" role="status">
+          <img src="/trip-hills.svg" width="104" height="104" alt="" />
+          <strong>로그인하고 내 여행을 확인하세요</strong>
+          <p>저장해 둔 일정이 여기에 표시돼요.</p>
+          <Link to={loginPath(window.location)}>로그인하기</Link>
+        </div>
+      )}
+      {listLoad.status === "failed" && !guest && (
         <div className="history-notice" role="alert">
           <strong>내 일정을 불러오지 못했습니다.</strong>
           <p>{listLoad.failure.message}</p>
@@ -189,9 +205,9 @@ const HistoryComponent = () => {
       )}
 
       {cards.map((item) => (
-        <div key={item.id} className="history-card">
+        <div key={item.routeId} className="history-card">
           <div className="history-img-box">
-            <PlacePhoto place={item.mainPlace} alt="" fallback={RoutePick} overlay />
+            <TripCover key={item.mainPlace.place_id} routeId={item.routeId} place={item.mainPlace} />
           </div>
 
           <div className="history-info">
@@ -209,7 +225,7 @@ const HistoryComponent = () => {
               </button>
             </div>  
             <div className="history-time-temp">
-              <span>{item.starttime} ~ {item.endtime}</span>
+              <span>{item.starttime?.replaceAll("-", ".")} – {item.endtime?.replaceAll("-", ".")}</span>
             </div>
 
             <div className="history-btn-area">
@@ -229,7 +245,7 @@ const HistoryComponent = () => {
                 className="btn-share"
                 title="공유하기"
                 aria-label={`${item.title || '여행'} 공유하기`}
-                onClick={() => openShare(item.routeId)}
+                onClick={() => openShare(item.routeId, item.title)}
               >
                 <FiShare aria-hidden="true" /><span>공유하기</span>
               </button>
@@ -240,7 +256,7 @@ const HistoryComponent = () => {
                 aria-label={`${item.title || '여행'} 삭제`}
                 onClick={async (e) => {
                   e.stopPropagation();
-                  if (await handleDeleteRoute(item.routeId)) await handleGetMyRoutes();
+                  if (await handleDeleteRoute(item.routeId, item.title)) await handleGetMyRoutes();
                 }}
               >
                 <FiTrash2 aria-hidden="true" />
@@ -254,17 +270,19 @@ const HistoryComponent = () => {
         onRequestClose={closeModal}
         isOpen={isOpen}
         className="custom-modal rp-trip-modal"
-        contentLabel={modalType === "create" ? "새로운 일정 생성" : "링크 만들기"}
+        contentLabel={modalType === "create" ? "새로운 일정 생성" : shareHeading}
         overlayClassName="custom-modal-overlay rp-trip-overlay"
       >
         {modalType === "share" && (
           <>
-            <h2>링크 만들기</h2>
-            <br />
+            <h2>{shareHeading}</h2>
 
             {share.step === "checking" && <p role="status">공개 여부를 확인하는 중입니다...</p>}
             {share.step === "ask" && (
-              <p>링크를 만들면 이 일정이 공개됩니다. 링크를 아는 사람은 누구나 로그인하지 않고도 볼 수 있습니다. 숙소와 지도에서 직접 찍은 장소의 이름과 위치도 함께 보입니다.</p>
+              <>
+                <p>링크를 아는 사람은 누구나 로그인 없이 볼 수 있어요.</p>
+                <p><strong>숙소와 지도에서 직접 찍은 장소의 이름과 위치도</strong> 함께 공개돼요.</p>
+              </>
             )}
             {share.step === "public" && (
               <p role="status">이 일정은 공개 상태입니다. 링크를 아는 사람은 누구나 볼 수 있습니다. 숙소와 지도에서 직접 찍은 장소의 이름과 위치도 함께 보입니다.</p>
@@ -305,14 +323,14 @@ const HistoryComponent = () => {
             {share.copied === false && <p role="alert">복사하지 못했습니다. 위 링크를 선택해 직접 복사해주세요.</p>}
             {share.error && <p role="alert">{share.error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "center", gap: "20px", marginTop: "20px" }}>
+            <div className="rp-share-actions">
+              <button disabled={Boolean(share.busy)} onClick={closeModal}>{share.step === "ask" ? "취소하기" : "닫기"}</button>
               {share.step === "ask" && (
                 <button disabled={Boolean(share.busy)} onClick={() => changeSharing(true)}>공개하고 링크 만들기</button>
               )}
               {share.step === "public" && (
                 <button disabled={Boolean(share.busy)} onClick={() => changeSharing(false)}>비공개로 되돌리기</button>
               )}
-              <button disabled={Boolean(share.busy)} onClick={closeModal}>{share.step === "ask" ? "취소하기" : "닫기"}</button>
             </div>
           </>
         )}

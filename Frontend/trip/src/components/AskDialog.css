@@ -65,3 +65,16 @@
 .rp-ask .rp-ask-ok { padding-inline: 26px; background: #1556cf; color: #fff; }
 .rp-ask .rp-ask-ok:active { background: #0d3f9c; }
 .rp-ask .rp-ask-ok:disabled { background: #edf1f6; color: #59697c; cursor: default; }
+
+.rp-ask[data-danger] .rp-ask-title { font-size:22px; letter-spacing:-.05em; color:var(--rp-ink); }
+.rp-ask[data-danger] .rp-ask-text { color:var(--rp-muted); margin-top:8px; }
+.rp-ask[data-danger] .rp-ask-buttons { display:grid; grid-template-columns:1fr 1.8fr; gap:10px; margin-top:20px; }
+.rp-ask[data-danger] button {
+  min-height:50px; padding:0; border-radius:12px; background:#f0f4fa; color:#344b67; font-size:15px; font-weight:700;
+}
+.rp-ask[data-danger] .rp-ask-ok { background:#b52c3e; color:white; }
+.rp-ask[data-danger] .rp-ask-ok:active { background:#922032; }
+@media (max-width:600px) {
+  .rp-ask[data-danger] { width:100%; max-width:100%; margin:auto 0 0; border-radius:22px 22px 0 0; }
+  .rp-ask[data-danger] form { padding:24px 20px calc(18px + env(safe-area-inset-bottom)); }
+}

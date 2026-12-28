@@ -109,7 +109,7 @@ test('실제 일정만 순서대로 그리고, 요청은 한 번이며 상세로
   await ui.settle();
   assert.deepEqual(urls, ['/member/hash-7']);
   assert.deepEqual(titles(ui), ['합성 일정 3', '합성 일정 1', '합성 일정 2']);
-  assert.match(ui.text, /2026-12-01 ~ 2026-12-03/);
+  assert.match(ui.text, /2026\.12\.01 – 2026\.12\.03/);
   await ui.press(ui.find('btn-detail')[1]);
   assert.deepEqual(ui.log.navigate, ['/mapdetail/hash-1']);
 });
@@ -349,4 +349,31 @@ test('새 일정과 여행별 동작은 키보드로 누를 수 있는 이름 �
   const names = ui.find('button').map((node) => node.props['aria-label']).filter(Boolean);
   assert.deepEqual(names, ['합성 일정 1 하트', '합성 일정 1 자세히 보기', '합성 일정 1 공유하기', '합성 일정 1 삭제']);
   assert.equal(heartButtons(ui)[0].props['aria-pressed'], false);
+});
+
+test('로그인 전에는 조회 실패 대신 내 여행을 확인하는 방법을 안내한다', async () => {
+  const ui = await open(() => [], { user: null });
+  await ui.settle();
+  assert.doesNotMatch(ui.text, /불러오지 못했습니다/);
+  assert.match(ui.text, /로그인하고 내 여행/);
+});
+
+test('공개 전에는 선택한 여행 이름과 취소를 먼저 보여 준다', async () => {
+  const { ui, share } = await openShare();
+  await share(2);
+  assert.match(ui.text, /합성 일정 2.{0,12}공개할까요/);
+  assert.ok(ui.text.indexOf('취소하기') < ui.text.indexOf(PUBLISH));
+});
+
+test('여행 표지를 열지 못하면 해당 여행에만 기본 그림을 표시한다', async () => {
+  const ui = await open(() => [route(1), route(2)]);
+  await ui.settle();
+  const photos = () => ui.find(node => node.type === 'photo');
+  const [first, second] = photos();
+  assert.notEqual(first.props.fallback, second.props.fallback);
+  first.props.onError();
+  await ui.settle();
+  assert.equal(ui.find(node => node.type === 'img' && node.props.src === first.props.fallback).length, 1);
+  assert.equal(photos().length, 1);
+  assert.equal(photos()[0].props.place.place_id, second.props.place.place_id);
 });

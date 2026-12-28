@@ -23,10 +23,10 @@ export function subscribe(listener) {
  * - input(처음 값): 적은 글자. 빈칸만으로는 답할 수 없다
  * - choices([{ value, label, note }]): 고른 value
  */
-export function ask({ title, text, ok = '확인', cancel = '취소', input, choices }) {
+export function ask({ title, text, ok = '확인', cancel = '취소', input, choices, danger }) {
   question?.answer(null);
   return new Promise((resolve) => {
-    const own = { id: ++serial, title, text, ok, cancel, input, choices, answer(value) {
+    const own = { id: ++serial, title, text, ok, cancel, input, choices, danger, answer(value) {
       if (question === own) publish(null);
       resolve(value);
     } };

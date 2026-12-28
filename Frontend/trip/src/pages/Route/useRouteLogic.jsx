@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../Login/AuthContext';
 import { attachAuthInterceptor } from '../Login/authInterceptor';
 import Hashids from 'hashids';
-import { askYes } from '../../lib/ask';
+import { ask } from '../../lib/ask';
 import { assertSameAccount, authAdapter, authMessage, needsLogin } from '../../lib/authSession';
 import { fromResponse, placeIdsOf, toPayload, unsavablePlaces } from '../../lib/dayInfo';
 import { daySpan, fitDays, fromDays } from '../../lib/itinerary';
@@ -401,10 +401,15 @@ const createPayload = (paramTitle, paramStart, paramEnd, paramSchedule, paramDay
   
 
   // 4. [Delete] 일정 삭제. Promise<boolean> 삭제하기로 했는지
-  const handleDeleteRoute = async (routeId) => {
+  const handleDeleteRoute = async (routeId, title) => {
     const hashedMemberId = encodeId(routeId);
 
-    if (!await askYes("이 일정을 삭제할까요? 일정에 달린 리뷰와 좋아요도 함께 지워지며 복구할 수 없습니다.", "삭제")) return false;
+    if (!await ask({
+      title: title ? `‘${title}’ 일정을 삭제할까요?` : "이 일정을 삭제할까요?",
+      text: "일정에 달린 리뷰와 좋아요도 함께 지워지며 복구할 수 없습니다.",
+      ok: "일정 삭제",
+      danger: true,
+    })) return false;
     api.deleteRoute(hashedMemberId)
       .then(() => {
         notify("삭제되었습니다.", 'success', { carry: true }); // 곧바로 새로고침하므로 이어서 보여 준다

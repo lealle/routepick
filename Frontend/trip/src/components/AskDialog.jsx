@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { getQuestion, subscribe } from '../lib/ask';
 import './AskDialog.css';
 
-function Question({ title, text, ok, cancel, input, choices, answer }) {
+function Question({ title, text, ok, cancel, input, choices, danger, answer }) {
   const dialog = useRef(null);
   const label = useId();
   const [value, setValue] = useState(input ?? '');
@@ -20,7 +20,8 @@ function Question({ title, text, ok, cancel, input, choices, answer }) {
   }, []);
 
   return (
-    <dialog ref={dialog} className="rp-ask" aria-labelledby={label}
+    <dialog ref={dialog} className="rp-ask" data-danger={danger || undefined} aria-labelledby={label}
+      aria-describedby={title && text ? `${label}-description` : undefined}
       onCancel={(event) => { event.preventDefault(); answer(null); }}
       onClick={(event) => { if (event.target === event.currentTarget) answer(null); }}>
       <form onSubmit={(event) => {
@@ -29,7 +30,7 @@ function Question({ title, text, ok, cancel, input, choices, answer }) {
         else if (typed) answer(typed);
       }}>
         <p id={label} className="rp-ask-title">{title ?? text}</p>
-        {title && text && <p className="rp-ask-text">{text}</p>}
+        {title && text && <p id={`${label}-description`} className="rp-ask-text">{text}</p>}
         {input !== undefined && (
           <input aria-labelledby={label} value={value} maxLength={100} enterKeyHint="done" autoComplete="off"
             onChange={({ target }) => setValue(target.value)} />

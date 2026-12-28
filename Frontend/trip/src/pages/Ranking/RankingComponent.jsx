@@ -136,53 +136,47 @@ const RankingComponent = () => {
 
             return (
               <div key={p.place_id} className="ranking-item">
-                {/* 왼쪽: 텍스트 정보 */}
-                <div className="ranking-info">
-                  <div className="ranking-header-row">
-                    <span className="ranking-rank">{index + 1}</span>
-                    <h3 className="ranking-name">{p.name}</h3>
-                    {/* 일정 담기 버튼 */}
-                    <button 
-                      className="btn-rank-add"
-                      onClick={(e) => handleAddToItinerary(e, p)}
-                    >
-                      🗺️ 지도에서 보기
-                    </button>
-                  </div>
-
-                  <p
-                    className={`ranking-desc ${isExpanded ? "expanded" : ""}`}
-                    onClick={() => toggleReview(p.place_id)}
-                    title="클릭하면 리뷰 전체를 볼 수 있습니다."
-                  >
-                    {p.review || "등록된 한줄평이 없습니다."}
-                  </p>
-                  {p.reviewSource?.text && <GoogleCredit label="리뷰" {...creditOf(p.reviewSource)} />}
-
-                  <div className="ranking-meta">
-                    <span className="star">★</span>
-                    <span className="rating-score">{p.rating || "0.0"}</span>
-                    <span className="review-count">({p.user_ratings_total})</span>
-                    {/* 주소 간략화 (앞 두 단어만) */}
-                    <span className="location-text">
-                      {p.formatted_address
-                        ? p.formatted_address.split(" ").slice(1, 3).join(" ")
-                        : "위치 정보 없음"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 오른쪽: 이미지 */}
-                <div className="ranking-img-box">
-                  {p.photoUrl ? (
-                    <>
-                      <img src={p.photoUrl} alt={p.name} className="ranking-img" />
-                      <GoogleCredit {...photoCreditOf(p)} overlay />
-                    </>
-                  ) : (
-                    <div className="no-img">사진 없음</div>
+                <span className="ranking-rank">{index + 1}</span>
+                <h3 className="ranking-name">{p.name}</h3>
+                <button
+                  className="btn-rank-add"
+                  aria-label={`${p.name} 지도에서 보기`}
+                  onClick={(e) => handleAddToItinerary(e, p)}
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                    <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+                    <circle cx="12" cy="10" r="2.6" />
+                  </svg>
+                  지도
+                </button>
+                <div className="ranking-meta">
+                  <span className="star">★</span>
+                  <span className="rating-score">{p.rating || "0.0"}</span>
+                  <span className="review-count">({p.user_ratings_total?.toLocaleString("ko-KR")})</span>
+                  {p.formatted_address && (
+                    <span className="location-text">{p.formatted_address.split(" ").slice(1, 3).join(" ")}</span>
                   )}
                 </div>
+                {p.reviewSource?.text && (
+                  <div className="ranking-review">
+                    <button
+                      type="button"
+                      className={`ranking-desc ${isExpanded ? "expanded" : ""}`}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleReview(p.place_id)}
+                      title="클릭하면 리뷰 전체를 볼 수 있습니다."
+                    >
+                      {p.review}
+                    </button>
+                    <GoogleCredit label="리뷰" {...creditOf(p.reviewSource)} />
+                  </div>
+                )}
+                {p.photoUrl && (
+                  <div className="ranking-img-box">
+                    <img src={p.photoUrl} alt={p.name} className="ranking-img" />
+                    <GoogleCredit {...photoCreditOf(p)} overlay />
+                  </div>
+                )}
               </div>
             );
           })}

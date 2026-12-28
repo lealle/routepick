@@ -69,6 +69,7 @@ const OwnCalendar = ({onDateSelectComplete}) => {
         formatMonthYear={(locale, date) => moment(date).format("YYYY. MM")}
         formatShortWeekday={(locale, date) => '일월화수목금토'[date.getDay()]}
         calendarType="gregory"
+        tileClassName={({ date }) => date.getDay() === 0 ? "rp-sunday" : null}
         showNeighboringMonth={true}
         next2Label={null}
         prev2Label={null}
