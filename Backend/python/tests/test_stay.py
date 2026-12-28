@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest import mock
 
-from google.api_core.exceptions import DeadlineExceeded, ResourceExhausted, ServiceUnavailable
+from google.api_core.exceptions import DeadlineExceeded, NotFound, ResourceExhausted, ServiceUnavailable
 
 from tests.fake_places import post, server
 
@@ -75,6 +75,15 @@ class StayTest(unittest.TestCase):
                 post(app, "/stay", OSAKA)
                 for text in ("오사카성", "answer-secret", "provider-secret", "fake-gemini-key"):
                     self.assertNotIn(text, output.getvalue())
+
+    def test_failure_leaves_only_task_type_and_status_in_the_log(self):
+        for answer, line in ((NotFound("provider-secret 오사카성"), "Gemini failed: stay NotFound status=404"),
+                             (RuntimeError("provider-secret"), "Gemini failed: stay RuntimeError status=None"),
+                             (says("answer-secret"), "Gemini failed: stay JSONDecodeError status=None")):
+            with self.subTest(line=line), stay(answer) as (app, *_), self.assertLogs("gemini", "WARNING") as logs:
+                post(app, "/stay", OSAKA)
+                self.assertEqual([record.getMessage() for record in logs.records], [line])
+                self.assertTrue(all(record.exc_info is None for record in logs.records))
 
     def test_input_limits(self):
         accepted = ({"name": "가" * 100, "types": []}, {"name": " " * 60 + "a" * 100 + " ", "types": ["a" * 50]},
