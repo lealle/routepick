@@ -62,4 +62,3 @@ cd Backend/sts/SmartRoutePlanner && gradle test --tests 'com.example.project.ai.
 - **프론트를 함께 바꿔야 합니다.** 지금 프론트는 `/py/generate`, `/py/optimize`, `/py/nearby`를 직접 부르므로, 이 PR이 들어가면 키가 없어 모두 401이 됩니다.
   `/sts/api/ai/generations`(R3 문서의 폴링 예시), `/sts/api/ai/optimize`, `/sts/api/ai/nearby`로 바꿔야 합니다. 요청·응답 모양은 같습니다.
 - 버킷은 서버 메모리에 있어 서버가 한 대일 때만 정확합니다. 여러 대가 되면 bucket4j-redis 등으로 바꿉니다.
-- `ARCHITECTURE.md`의 "Python 인증 없음 ⚠️" 줄은 병합 후 고쳐야 합니다(면접 문서라 직접 고치지 않았습니다).

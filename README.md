@@ -1,14 +1,12 @@
 # RoutePick 🧭
 
-**[두 사람의 Git·Docker 개발 안내](docs/LOCAL-PAIR.md)** · 안정판 `main` · 공용 개발판 `develop` · 기능 PR 대상 `develop`
-
 > AI 기반 여행 일정 생성 & 지도 기반 경로 최적화 웹 서비스
 
 여행지를 하나씩 검색하고 동선을 직접 짜는 번거로움을 줄이기 위해 만든 팀 프로젝트입니다. (2025.12 ~ 2026.01)
 사용자가 여행 조건을 입력하면 AI가 일정을 만들고, 지도에서 이동 경로를 바로 확인할 수 있습니다.
 
-이 저장소는 팀 저장소(Frontend·Backend 분리)에 있던 코드를 개인 포트폴리오용으로 옮겨 한곳에 모은 사본입니다.
-옮긴 뒤의 보안·버그 수정과 검증 기록은 Pull Request로 남깁니다.
+이 저장소는 팀 프로젝트가 끝난 뒤 Frontend·Backend 코드를 개인 저장소 한곳에 모아 고치고 검증해 온 코드의 공개본입니다.
+커밋 메시지의 `lab-12` 같은 표시는 비공개 작업 저장소의 PR·이슈 번호입니다.
 
 ## 내 역할
 
@@ -16,6 +14,17 @@
 - **백엔드**: Spring Boot REST API, Spring Security + JWT 인증/인가, Hashids로 DB id 노출 방지
 - **AI 서비스 연동**: Python AI 서버와 백엔드 간 REST 통신 설계
 - **프론트엔드 일부**: React 화면 개발 참여
+
+## 대표 사례
+
+| 문제 | 결과 | 문서와 테스트 |
+| --- | --- | --- |
+| 일정 목록이 일정 수만큼 SQL을 더 실행 | 일정 10개 기준 31회에서 3회로 줄임(지금은 2회) | [R5 쿼리 수](docs/upgrade/R5-query-performance.md) · [`QueryCountTest`](Backend/sts/SmartRoutePlanner/src/test/java/com/example/project/perf/QueryCountTest.java) |
+| 같은 조건의 AI 일정 요청 10개가 동시에 들어오면 작업도 10개 생김 | 작업 1개만 만들고 나머지는 그 작업을 함께 기다림 | [R3 AI 작업](docs/upgrade/R3-ai-generation-async.md) · [`AiGenerationJobServiceTest`](Backend/sts/SmartRoutePlanner/src/test/java/com/example/project/ai/AiGenerationJobServiceTest.java) |
+| Google 장소 조회가 느리거나 실패하면 화면도 멈춤 | 시간 제한과 재시도, 캐시 추가 | [R1 외부 API](docs/upgrade/R1-external-api-resilience.md) · [R2 캐시](docs/upgrade/R2-place-cache.md) |
+
+**부하 측정(2026-12-24):** 회원 299명 동시 사용에서 요청 4,437건 실패 0건, p95 11ms, 최대 42ms. CPU 2개, 메모리 1.5GB, H2 환경이고 Google 호출은 뺐습니다.
+**아직 확인하지 않은 것:** 실제 Oracle에서의 부하, 실제 Google·Gemini를 포함한 부하.
 
 ## 주요 기능
 
