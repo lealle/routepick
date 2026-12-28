@@ -8,7 +8,8 @@ const load = () => import('../../src/lib/dayPlans.js');
 const REAL = { VITE_GOOGLE_MAPS_API_KEY: 'test-only' };
 const nested = {
   TabButton: 'components/TabButton.jsx', ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', DayPlans: 'components/DayPlans.jsx',
-  TripInfoForm: 'components/TripInfoForm.jsx', MapDetailPage: 'pages/MapDetailPage.jsx', MapPage: 'pages/MapPage.jsx',
+  TripInfoForm: 'components/TripInfoForm.jsx', MapDetailPage: 'pages/MapDetailPage.jsx',
+  PlanComparison: 'components/PlanComparison.jsx', MapPage: 'pages/MapPage.jsx',
 };
 const [a, b, c, d] = [1, 2, 3, 4].map(searched);
 const names = (places) => places.map((place) => Number(place.name.replace('장소 ', '')));

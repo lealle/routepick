@@ -10,7 +10,8 @@ import { addFromMap, httpError, lostConnection, openScreen } from './screenHarne
 
 const nested = {
   TabButton: 'components/TabButton.jsx', ItineraryListNormal: 'components/ItineraryListNormal.jsx',
-  ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', DayPlans: 'components/DayPlans.jsx', MapPage: 'pages/MapPage.jsx',
+  ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', DayPlans: 'components/DayPlans.jsx',
+  PlanComparison: 'components/PlanComparison.jsx', MapPage: 'pages/MapPage.jsx',
 };
 const PLAN = [[1, 2], [3], [], [4, 5], [6, 7]];
 

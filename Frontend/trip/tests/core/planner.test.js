@@ -11,7 +11,8 @@ const DEMO = { DEV: true, MODE: 'docker', SSR: true, ROUTEPICK_LOCAL_API: true }
 const nested = {
   RouteLegend: 'components/RouteLegend.jsx',
   TabButton: 'components/TabButton.jsx', ItineraryListNormal: 'components/ItineraryListNormal.jsx',
-  ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', TripInfoForm: 'components/TripInfoForm.jsx', MapPage: 'pages/MapPage.jsx',
+  ItineraryListOptimized: 'components/ItineraryListOptimized.jsx', TripInfoForm: 'components/TripInfoForm.jsx',
+  PlanComparison: 'components/PlanComparison.jsx', MapPage: 'pages/MapPage.jsx',
 };
 const trip = (startDate, endDate, diffDays) => ({ schedule: { startDate, endDate, diffDays } });
 const FIVE_DAYS = trip('2026-12-29', '2027-01-02', 4);

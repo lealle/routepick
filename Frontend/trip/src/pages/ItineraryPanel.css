@@ -911,10 +911,9 @@
   .rp-planner .rp-day-options { padding-top: 0; }
 }
 
-/* 일정의 장소별 날짜 고정과 직전 버전 비교 */
+/* 일정의 장소별 날짜 고정과 직전 버전 비교. 비교 창은 components/PlanComparison.css에 있다. */
 .rp-planner .rp-pin,
-.rp-planner .rp-compare-link,
-.rp-planner .rp-comparison button {
+.rp-planner .rp-compare-link {
   border: 0;
   background: transparent;
   color: var(--rp-muted);
@@ -947,100 +946,8 @@
   font-weight: 700;
 }
 .rp-planner .rp-compare-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.rp-planner .rp-comparison {
-  width: min(770px, calc(100vw - 36px));
-  max-height: min(86vh, 850px);
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  box-shadow: 0 18px 58px #101e3836;
-  background: white;
-  color: var(--rp-ink);
-  font-size: 14px;
-  text-align: left;
-  line-height: 1.45;
-}
-.rp-planner .rp-comparison[open] { display: flex; flex-direction: column; }
-.rp-planner .rp-comparison::backdrop { background: rgb(18 36 61 / 40%); }
-.rp-planner .rp-compare-head { padding: 26px 32px 21px; position: relative; }
-.rp-planner .rp-compare-period { font-size: 13px; font-weight: 600; color: var(--rp-blue); }
-.rp-planner .rp-compare-head h2 { margin: 5px 0 6px; font-size: 25px; line-height: 1.38; letter-spacing: -.045em; }
-.rp-planner .rp-compare-head p { margin: 0; color: var(--rp-muted); white-space: pre-wrap; }
-.rp-planner .rp-compare-head button {
-  position: absolute;
-  right: 18px;
-  top: 18px;
-  width: 40px;
-  height: 40px;
-  font: 27px/1 Arial, sans-serif;
-}
-.rp-planner .rp-compare-body { overflow: auto; padding: 0 32px; scrollbar-width: thin; }
-.rp-planner .rp-comparison table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
-.rp-planner .rp-comparison :is(th, td) {
-  padding: 13px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--rp-line);
-  text-align: left;
-  vertical-align: top;
-  font-size: 14px;
-  line-height: 1.5;
-  background: white;
-}
-.rp-planner .rp-comparison thead th {
-  position: sticky;
-  top: 0;
-  background: #f3f6fa;
-  color: var(--rp-muted);
-  font-size: 13px;
-  padding-block: 10px;
-}
-.rp-planner .rp-comparison th:first-child { width: 15%; }
-.rp-planner .rp-comparison thead th:last-child { color: var(--rp-blue); background: var(--rp-tint); }
-.rp-planner .rp-comparison small, .rp-planner .rp-no-stops { font-size: 12px; color: var(--rp-muted); font-weight: 500; }
-.rp-planner .rp-comparison th small { display: block; margin-top: 2px; }
-.rp-planner .rp-comparison th b { display: block; color: var(--rp-blue); overflow-wrap: anywhere; }
-.rp-planner .rp-comparison ol { margin: 0; padding: 0; counter-reset: visits; }
-.rp-planner .rp-comparison li {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: 7px;
-  padding-left: 19px;
-  counter-increment: visits;
-}
-.rp-planner .rp-comparison li::before {
-  content: counter(visits);
-  color: var(--rp-muted);
-  font: 12px/1 Arial, sans-serif;
-  margin-left: -19px;
-  width: 12px;
-}
-.rp-planner .rp-comparison li + li { margin-top: 7px; }
-.rp-planner .rp-comparison li span { overflow-wrap: anywhere; }
-.rp-planner .rp-comparison li small { color: var(--rp-blue); }
-.rp-planner .rp-comparison .rp-fixed { font-weight: 650; color: #086750; }
-.rp-planner .rp-compare-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 32px;
-  border-top: 1px solid var(--rp-line);
-}
-.rp-planner .rp-compare-footer button { padding: 11px 0; color: var(--rp-ink); font-weight: 600; }
-.rp-planner .rp-compare-footer button:first-child:hover { text-decoration: underline; }
-.rp-planner .rp-compare-footer button:last-child {
-  padding-inline: 28px;
-  border-radius: 7px;
-  color: white;
-  background: var(--rp-blue);
-}
-.rp-planner .rp-compare-footer button:last-child:hover { background: #114e96; }
 @media (max-width: 840px) {
   .rp-planner .rp-compare-link { margin: 6px var(--rp-pad) 0; }
-  .rp-planner .rp-comparison :is(.rp-compare-head, .rp-compare-body, .rp-compare-footer) { padding-inline: 12px; }
-  .rp-planner .rp-comparison :is(th, td) { padding-inline: 4px; font-size: 13px; }
-  .rp-planner .rp-comparison th:first-child { width: 21%; }
 }
 
 /* 저장하지 않은 일정을 이어서 할지 묻는 자리. 상자 대신 아래 선으로 나눈다. */
