@@ -66,6 +66,13 @@ describe('편집 화면의 끄는 자리', () => {
     expect(css).toMatch(/\.rp-grip::after\s*{[^}]*inset:\s*-10px/);
     expect(css).toMatch(/\.rp-day-grip\s*{[^}]*width:\s*44px;[^}]*height:\s*44px/);
   });
+
+  it('끌려오는 행이 날짜 탭을 덮지 않고, 날짜 이동 단추는 손가락 크기다', () => {
+    const css = readFileSync(new URL('./DayMove.css', import.meta.url), 'utf8');
+    const ROW = 5000; // 끌기 라이브러리가 끌려오는 행에 주는 z-index
+    expect(Number(css.match(/:has\(\.place-item\.dragging\) \.rp-day-options\s*{[^}]*z-index:\s*(\d+)/)?.[1])).toBeGreaterThan(ROW);
+    expect(css).toMatch(/\.rp-move-day\s*{[^}]*min-height:\s*44px/);
+  });
 });
 
 it('저장한 일정을 볼 때는 아무것도 끌리지 않는다', () => {

@@ -8,11 +8,14 @@ import { useLocation, useParams } from 'react-router-dom'; // 1. useLocation 추
 import { aiClient, aiErrorMessage, itineraryFromResult, resolveInitialCourse } from './lib/aiClient.js';
 import { applyDateLocks, dayCountOf, fitDays, fromDays, googlePlaceIdOf, hasPlace, mergeOptimized, sortedDayKeys, toDays, tripEnds, unlockDay } from './lib/itinerary.js';
 import { dropStaleTravel } from './lib/dayInfo.js';
+import { easeConflicts } from './lib/easeCourse.js';
 import { orderByLodging } from './lib/lodging.js';
 import { chosenPlans, sameItinerary } from './lib/dayPlans.js';
 import { isApiTargetUnconfirmed, isDemoMode } from './lib/demoPlaces.js';
 import { notify } from './lib/notify.js';
 import { hasPosition } from './lib/placeDetails.js';
+import { timeBetween } from './lib/routeTimes.js';
+import { tripDayOn } from './lib/today.js';
 import { ApiTargetNotice } from './components/DemoPlaces';
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -87,7 +90,7 @@ const App = () => {
   const [isOptimized, setIsOptimized] = useState(false); // 지도에 날짜별 경로를 그릴지
   const [lockedIds, setLockedIds] = useState(() => new Map()); // 날짜를 고정한 장소(lib/itinerary.js의 lockDay)
 
-  // 사용자가 결과로 확인하는 일정. { source: 'optimized' | 'manual' | 'saved' | 'ai', itinerary }
+  // 사용자가 결과로 확인하는 일정. { source: 'optimized' | 'manual' | 'saved' | 'ai', itinerary }. 최적화한 결과에는 before와 moved(lib/easeCourse.js)도 있다.
   // 장소나 순서가 바뀌면 itineraryByDay가 새 객체가 되므로, itinerary와 다르면 낡은 결과다.
   const [review, setReview] = useState(() =>
     generateRequest && location.state?.aiResult ? { source: 'ai', itinerary: itineraryByDay } : null);
@@ -195,7 +198,8 @@ const App = () => {
  /* ============================================================
    📍 n일코스 최적화 요청 → Day별로 자동 배분된 결과 생성
 ============================================================ */
-const handleOptimize = async () => {
+// getCalendar()는 지금 여행의 날짜별 calendarDay(lib/itinerary.js)다. 기다리는 동안 여행 날짜를 고쳐도 맞는 요일로 본다.
+const handleOptimize = async (getCalendar) => {
   if (optimizing.current) return;
 
   // 전체 장소 합치기 (동적 처리)
@@ -253,8 +257,15 @@ const handleOptimize = async () => {
     // 서버가 fixed_day를 모르는 경우(예제 AI)에도 날짜는 지킨다. 이미 지켜졌으면 아무것도 바꾸지 않는다.
     const assigned = fromDays(applyDateLocks(optimizedDays, itineraryByDay, lockedIds));
     // 서버는 숙소와 떠나는 공항을 모른다. 숙소에서 출발해 돌아오고, 고정한 첫날의 첫 장소와 마지막 날의 끝 장소를 지키는 순서로 다시 정한다.
-    const optimized = dropStaleTravel(itineraryByDay,
-      orderByLodging(assigned, latestDayInfo.current, dayCount, tripEnds(itineraryByDay, dayCount, lockedIds)));
+    const ends = tripEnds(itineraryByDay, dayCount, lockedIds);
+    // 서버는 휴무와 하루 한도도 모른다. 앱이 이미 아는 만큼은 고정하지 않은 장소를 다른 날로 옮겨 줄인다.
+    const calendar = getCalendar();
+    const eased = easeConflicts({
+      before: itineraryByDay, itinerary: orderByLodging(assigned, latestDayInfo.current, dayCount, ends),
+      dayInfo: latestDayInfo.current, calendar, count: dayCount, locks: lockedIds, ends,
+      today: tripDayOn(calendar[0]?.iso, calendar.at(-1)?.iso, new Date()),
+    }, timeBetween);
+    const optimized = dropStaleTravel(itineraryByDay, eased.itinerary);
     // 직전 버전 하나만 보관한다. 다시 최적화해도 이력이 계속 쌓이지 않는다.
     const before = {
       itinerary: itineraryByDay, lockedIds, isOptimized, plans: chosenPlans(dayInfo),
@@ -262,7 +273,7 @@ const handleOptimize = async () => {
       after: optimized, // 결과를 그대로 두었는지 본다
     };
     setItineraryByDay(optimized);
-    setReview({ source: 'optimized', itinerary: optimized, before });
+    setReview({ source: 'optimized', itinerary: optimized, before, moved: eased.moved });
     setIsOptimized(true);
     if (DEMO) notify(`예제 규칙으로 ${dayCount}일에 나눠 담았습니다. 실제 이동 경로는 계산하지 않았습니다.`, 'success');
 

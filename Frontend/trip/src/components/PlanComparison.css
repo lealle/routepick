@@ -1,0 +1,160 @@
+/* 최적화 전후 비교. 좁은 화면은 아래에서 올라온 창에 한 일정씩, 넓은 화면은 두 일정을 나란히 놓는다. */
+.rp-planner .rp-comparison {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: min(60vh, 480px);
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: white;
+  color: var(--rp-ink);
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: left;
+}
+.rp-planner .rp-comparison[open] { display: flex; flex-direction: column; }
+.rp-planner .rp-comparison::backdrop { background: #07192c80; }
+.rp-comparison :is(h2, h3, h4, p, ol) { margin: 0; padding: 0; letter-spacing: -.035em; }
+.rp-planner .rp-comparison button {
+  min-height: 44px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* 손가락이나 마우스로 누른 단추에는 테두리를 남기지 않는다. 키보드로 옮긴 초점은 편집기 공통 테두리로 보인다. */
+.rp-planner .rp-comparison :is(button, .rp-compare-body):focus:not(:focus-visible),
+.rp-comparison h2:focus { outline: none; }
+.rp-planner .rp-comparison :is(button, .rp-compare-body):focus-visible { outline: 3px solid #103967; outline-offset: -3px; }
+
+.rp-compare-head { position: relative; flex: none; padding: 20px 20px 12px; }
+.rp-comparison .rp-compare-head h2 { padding-right: 44px; color: inherit; font-size: 21px; font-weight: 750; line-height: 1.35; }
+.rp-planner .rp-comparison .rp-compare-close {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: #45576c;
+  font-size: 23px;
+}
+.rp-compare-head p { margin-top: 3px; color: var(--rp-muted); font-size: 14px; }
+.rp-comparison .rp-compare-summary { margin-top: 2px; color: var(--rp-ink); font-size: 15px; font-weight: 600; }
+.rp-compare-views { display: flex; margin-top: 14px; padding: 3px; border-radius: 13px; background: #edf1f6; }
+.rp-planner .rp-compare-views button { flex: 1; padding: 0 6px; border-radius: 10px; color: var(--rp-muted); font-weight: 600; }
+.rp-planner .rp-compare-views button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #172a4026; color: var(--rp-blue); font-weight: 700; }
+
+.rp-compare-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 20px; scrollbar-width: thin; }
+.rp-comparison h3 { display: none; }
+@media (max-width: 699px) {
+  .rp-compare-body[data-view=result] [data-plan=original], .rp-compare-body[data-view=original] [data-plan=result] { display: none; }
+}
+
+/* 하루. 제목은 그날 목록을 넘기는 동안 위에 남는다. 색은 지도 핀과 목록의 날짜 색이다. */
+.rp-compare-day { --soft: #d3deec; }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .rp-compare-day { --soft: color-mix(in srgb, var(--day) 30%, white); }
+}
+.rp-compare-day + .rp-compare-day { margin-top: 10px; border-top: 1px solid var(--rp-line); }
+.rp-comparison h4 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 12px 0 8px;
+  background: white;
+  color: var(--rp-muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.rp-compare-day h4 b { color: var(--day); font-size: 18px; font-weight: 750; }
+.rp-compare-day h4 em { color: var(--rp-ink); font-style: normal; font-weight: 600; overflow-wrap: anywhere; }
+.rp-compare-day h4 small { margin-left: auto; color: var(--rp-muted); font-size: 14px; }
+.rp-comparison ol { list-style: none; }
+.rp-comparison li { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; padding: 5px 0 11px; }
+.rp-comparison li:not(:last-child)::before { content: ""; position: absolute; top: 18px; bottom: -8px; left: 12px; width: 2px; background: var(--soft); }
+.rp-comparison li > i {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--day);
+  color: white;
+  font: 700 13px/26px Arial, sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+}
+.rp-comparison li strong { display: block; font-size: 16px; font-weight: 650; line-height: 26px; overflow-wrap: anywhere; }
+.rp-compare-move { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--rp-muted); font-size: 14px; }
+.rp-compare-move b { color: #34475d; font-weight: 600; }
+.rp-compare-move svg { margin: 0 5px; font-size: 13px; vertical-align: -2px; }
+.rp-compare-move .rp-fixed { display: inline-flex; align-items: center; gap: 3px; color: #086750; font-weight: 650; }
+.rp-compare-move .rp-fixed svg { margin: 0; }
+.rp-compare-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 화살표 대신 읽어 주는 말 */
+/* 이전 일정은 테두리만 있는 번호로 결과와 구분한다 */
+[data-plan=original] li > i { box-shadow: inset 0 0 0 1.5px var(--soft); background: white; color: var(--day); }
+[data-plan=original] li strong { font-weight: 500; }
+
+.rp-compare-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rp-line);
+  background: white;
+}
+.rp-planner .rp-compare-footer button { min-height: 50px; margin-left: -6px; padding: 0 6px; border-radius: 12px; color: #34475d; font-weight: 600; white-space: nowrap; }
+.rp-planner .rp-compare-footer .rp-compare-keep { flex: 1; margin: 0; background: var(--rp-blue); color: white; font-size: 16px; font-weight: 700; }
+@media (hover: hover) {
+  .rp-planner .rp-comparison .rp-compare-close:hover { background: #edf1f6; }
+  .rp-planner .rp-compare-footer button:hover { background: #edf1f6; }
+  .rp-planner .rp-compare-footer .rp-compare-keep:hover { background: #104f9c; }
+}
+
+@media (min-width: 700px) {
+  .rp-planner .rp-comparison {
+    inset: 0;
+    width: min(840px, calc(100vw - 48px));
+    height: fit-content;
+    min-height: 0;
+    max-height: min(88vh, 860px);
+    margin: auto;
+    border-radius: 18px;
+    box-shadow: 0 18px 58px #101e3836;
+  }
+  .rp-compare-head { padding: 26px 32px 16px; }
+  .rp-comparison .rp-compare-head h2 { font-size: 25px; }
+  .rp-planner .rp-comparison .rp-compare-close { top: 20px; right: 20px; }
+  .rp-compare-views { display: none; }
+  .rp-compare-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); padding: 0 32px 24px; }
+  .rp-compare-body section + section { padding-left: 32px; border-left: 1px solid var(--rp-line); }
+  .rp-compare-body section:first-child { padding-right: 32px; }
+  .rp-comparison h3 { position: sticky; top: 0; z-index: 2; display: block; padding: 8px 0; background: white; color: var(--rp-muted); font-size: 15px; font-weight: 700; }
+  .rp-comparison [data-plan=result] h3 { color: var(--rp-blue); }
+  .rp-comparison h4 { top: 38px; }
+  .rp-compare-footer { justify-content: space-between; padding: 14px 32px; }
+  .rp-planner .rp-compare-footer button { min-height: 46px; }
+  .rp-planner .rp-compare-footer .rp-compare-keep { flex: none; padding: 0 30px; font-size: 15px; }
+}
+@media (max-height: 480px) {
+  .rp-compare-head { padding-block: 12px 8px; }
+  .rp-compare-head p:not(.rp-compare-summary) { display: none; }
+  .rp-comparison .rp-compare-close, .rp-planner .rp-comparison .rp-compare-close { top: 6px; }
+  .rp-compare-footer { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+}

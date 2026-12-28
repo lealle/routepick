@@ -1,6 +1,7 @@
 // 못 가게 된 장소 대신 갈 근처 장소를 찾아 고르고, 같은 자리에 바꿔 넣는다. 받은 정보는 저장하지 않는다.
 import { calcDistance } from '../utils/calcDistance.js';
 import { dropStaleTravel } from './dayInfo.js';
+import { diningRank } from './diningFirst.js';
 import { findPlace, hasPlace, lockDay, unlockDay } from './itinerary.js';
 import { nearbyOnce, receivedPlace } from './mapsPlaces.js';
 import { hoursOn } from './openingHours.js';
@@ -34,9 +35,13 @@ const scoreOf = ({ place, distance }) => {
   return ((place.rating || 0) * reviews + 3.5 * 50) / (reviews + 50) - distance / 1000;
 };
 
+const isDining = ({ place }) => diningRank(place.types) === 0;
+const isVenue = ({ place }) => place.type === 'restaurant' && diningRank(place.types) === 2; // 음식점으로 찾았지만 호텔이나 쇼핑몰인 곳
+
 /**
  * 대신 갈 곳을 세 곳까지 고른다. [{ place, distance(m), hours }]
  * 일정에 있는 곳과 방문할 날(요일 weekday, 날짜 date)에 쉬는 곳은 뺀다. 관광지와 음식점이 모두 있으면 적어도 한 곳씩 넣는다.
+ * 남은 곳에 음식점이 본업인 곳이 있으면 음식점이 딸린 호텔이나 쇼핑몰은 맨 뒤로 보낸다.
  */
 export function pickAlternatives(found, { center, itinerary, weekday, date }) {
   const ranked = found
@@ -47,8 +52,13 @@ export function pickAlternatives(found, { center, itinerary, weekday, date }) {
     }))
     .filter(({ hours }) => !hours?.closed)
     .sort((a, b) => scoreOf(b) - scoreOf(a));
-  const picked = ranked.slice(0, LIMIT);
-  const other = ranked.slice(LIMIT).find(({ place }) => picked.every((item) => item.place.type !== place.type));
+  const hasDining = ranked.some(isDining);
+  const ordered = hasDining ? [...ranked.filter((item) => !isVenue(item)), ...ranked.filter(isVenue)] : ranked;
+  const picked = ordered.slice(0, LIMIT);
+  const rest = ordered.slice(LIMIT);
+  let other = rest.find(({ place }) => picked.every((item) => item.place.type !== place.type));
+  // 음식점이 관광지로도 나와 관광지로 남아 있으면 음식점 자리를 호텔 대신 그곳으로 채운다
+  if (hasDining && other && isVenue(other)) other = picked.some(isDining) ? null : rest.find(isDining);
   return other ? [...picked.slice(0, -1), other] : picked;
 }
 
